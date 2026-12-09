@@ -3337,6 +3337,16 @@ async function initializeDesktop() {
     storage: credentialStorage(safeStorage),
     enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
     clocksEnabled: () => skillEnabled('capri.timers'),
+    memoryEnabled: () => skillEnabled('capri.owner-memory'),
+    executeMemory: (requestId, command, input, signal) => {
+      signal.throwIfAborted();
+      skillSettings.require('capri.telegram');
+      skillSettings.require('capri.owner-memory');
+      if (sessionLocked || shuttingDown || maintenance || characterChanging)
+        throw new Error('Remote memory operation unavailable.');
+      if (!['save', 'read'].includes(command)) throw new Error('Unsupported remote memory command.');
+      return skills.call({ skillId: 'capri.owner-memory', command, input, requestId }, { source: 'telegram', signal });
+    },
     executeClock: async (requestId, args, signal) => {
       signal.throwIfAborted();
       skillSettings.require('capri.telegram');
@@ -4542,6 +4552,7 @@ async function initializeDesktop() {
         if (!enabled || (voiceAvailable && voiceVolume.value.volume > 0)) changeVoice(enabled);
         break;
       case 'capri.owner-memory':
+        telegram.invalidateMenu();
         memoryWarmup?.abort();
         memoryWarmup = null;
         if (!enabled) setCoreCapability('memory', { phase: 'off' });
