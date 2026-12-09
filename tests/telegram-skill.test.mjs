@@ -80,7 +80,8 @@ test('menus expose only role-authorized names, never reply text', async () => {
   const {menuCommands}=await import('../packages/skills/src/telegram/commands.mjs');
   const custom=[{name:'private',action:'reply',access:'owner',text:'SECRET'},{name:'shared',action:'ping',access:'all',text:''}];
   assert.equal(menuCommands(custom,'owner').length,6);
-  assert.equal(menuCommands(custom,'guest').length,5);
+  assert(menuCommands(custom,'owner').some(x=>x.command==='custom'));
+  assert.equal(menuCommands(custom,'guest').length,6);
   assert(!menuCommands(custom,'guest').some(x=>x.command==='private'));
   assert(!JSON.stringify(menuCommands(custom,'owner')).includes('SECRET'));
   assert.deepEqual(menuCommands(custom,'unknown'),[]);
@@ -135,11 +136,11 @@ test('saving commands visibly invalidates the previously synchronized menu snaps
 test('native clock menu follows enabled skill, guest scope and reserved legacy aliases', async () => {
   const { menuCommands, commandReply, nativeClockReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'timer', action: 'reply', access: 'all', text: 'old alias' }];
-  assert.equal(menuCommands(custom, 'owner', false).length, 4);
-  assert.equal(menuCommands(custom, 'owner', true).length, 12);
-  assert(menuCommands(custom, 'owner', true).some((row) => row.command === 'notify_on'));
-  assert(!menuCommands(custom, 'guest', true).some((row) => row.command === 'notify_on'));
-  assert.equal(menuCommands(custom, 'guest', true).length, 4);
+  assert.equal(menuCommands(custom, 'owner', false).length, 5);
+  assert.equal(menuCommands(custom, 'owner', true).length, 6);
+  assert(menuCommands(custom, 'owner', true).some((row) => row.command === 'clock'));
+  assert(!menuCommands(custom, 'guest', true).some((row) => row.command === 'clock'));
+  assert.equal(menuCommands(custom, 'guest', true).length, 5);
   assert.match(commandReply('/help', 'owner', 'en', custom, true), /\/timer 5m/);
   assert(!commandReply('/help', 'guest', 'en', custom, true).includes('/timer'));
   let calls = 0;
@@ -159,9 +160,38 @@ test('native clock menu follows enabled skill, guest scope and reserved legacy a
 test('ordinary memory commands follow the enabled skill and never appear in guest menus', async () => {
   const { menuCommands, commandReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'remember', action: 'reply', access: 'all', text: 'old alias' }];
-  assert.equal(menuCommands(custom, 'owner', false, false).length, 4);
-  assert.equal(menuCommands(custom, 'owner', false, true).length, 9);
-  assert.equal(menuCommands(custom, 'guest', true, true).length, 4);
+  assert.equal(menuCommands(custom, 'owner', false, false).length, 5);
+  assert.equal(menuCommands(custom, 'owner', false, true).length, 6);
+  assert.equal(menuCommands(custom, 'guest', true, true).length, 5);
   assert.match(commandReply('/help', 'owner', 'en', [], false, true), /\/recall query/);
   assert(!commandReply('/help', 'guest', 'en', custom, true, true).includes('/remember'));
+});
+
+
+test('hierarchical menu renders only available categories and safe callbacks', async () => {
+  const { inlineMenu, callbackRole } = await import('../packages/skills/src/telegram/commands.mjs');
+  const custom = [{ name: 'hello', action: 'reply', access: 'owner', text: 'private reply' }];
+  const options = { role: 'owner', lang: 'ru', clocksEnabled: true, memoryEnabled: true, custom };
+  const home = inlineMenu('home', options);
+  assert.deepEqual(Object.keys(home.actions), ['capri:n:clock', 'capri:n:memory', 'capri:n:custom', 'capri:a:ping', 'capri:a:status']);
+  const clock = inlineMenu('clock', options);
+  assert.equal(clock.actions['capri:a:timers'].command, '/timers');
+  assert(clock.markup.inline_keyboard.flat().some((button) => button.copy_text?.text === '/timer 5m'));
+  assert(!clock.actions['capri:a:timer']);
+  const notices = inlineMenu('notifications', options);
+  assert(!notices.actions['capri:a:notify_on']);
+  const memory = inlineMenu('memory', options);
+  assert(!memory.actions['capri:a:remember']);
+  assert(!memory.actions['capri:a:memory_on']);
+  assert(!JSON.stringify(inlineMenu('custom', options)).includes('private reply'));
+  const guest = { ...options, role: 'guest' };
+  assert.equal(inlineMenu('clock', guest), null);
+  assert.equal(inlineMenu('memory', guest), null);
+  assert.equal(inlineMenu('custom', guest), null);
+  assert.equal(inlineMenu('clock', { ...options, clocksEnabled: false }), null);
+  const query = { id: 'query', data: 'capri:n:clock', from: { id: 111, is_bot: false },
+    message: { chat: { id: 111, type: 'private' }, from: { id: 123, is_bot: true }, message_id: 7, date: 101 } };
+  assert.equal(callbackRole(query, config, '123'), 'owner');
+  assert.equal(callbackRole({ ...query, from: { id: 222, is_bot: false } }, config, '123'), null);
+  assert.equal(callbackRole({ ...query, data: 'capri:a:../../shell' }, config, '123'), null);
 });
