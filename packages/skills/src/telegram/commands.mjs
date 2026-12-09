@@ -12,10 +12,10 @@ export function commandReply(text,role,lang,custom=[],clocksEnabled=false){
  const ru=typeof lang==='string'&&(lang==='ru'||lang.startsWith('ru-'));
  const help=ru?'CapriCore Telegram (BETA). /ping — проверка связи; /status — состояние; /help — команды. Обычный диалог и управление ПК пока не подключены.':'CapriCore Telegram (BETA). /ping — connection check; /status — status; /help — commands. Conversation and PC control are not connected yet.';
  const trimmed = text.trim();
- const entry = custom.find(row => !CLOCK_COMMAND_NAMES.includes(row.name) && '/'+row.name === trimmed && (role === 'owner' || row.access === 'all'));
+ const entry = custom.find(row => !NATIVE_COMMAND_NAMES.includes(row.name) && '/'+row.name === trimmed && (role === 'owner' || row.access === 'all'));
  if (entry) return entry.action === 'reply' ? entry.text : commandReply('/'+entry.action,role,lang);
  switch(trimmed){
- case '/start':case '/help':return [help,...(role==='owner'&&clocksEnabled ? ['/timer 5m [title]','/remind 2m text','/timers','/remaining [ID]','/cancel_clock ID'] : []),...custom.filter(row=>!CLOCK_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>'/'+row.name)].join('\n');
+ case '/start':case '/help':return [help,...(role==='owner'&&clocksEnabled ? ['/timer 5m [title]','/remind 2m text','/timers','/remaining [ID]','/cancel_clock ID','/notify_on — send future timer and reminder titles to this chat','/notify_off','/notifications'] : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>'/'+row.name)].join('\n');
  case '/ping':return 'PONG — CapriCore Telegram online';
  case '/status':return ru?'Telegram подключён. Доступ: '+(role==='owner'?'владелец':'гость')+'.':'Telegram connected. Access: '+role+'.';
  default:return ru?'На этом этапе доступны только команды /help, /ping и /status.':'Only /help, /ping and /status are available in this preview.';
@@ -61,7 +61,7 @@ export function menuCommands(custom,role,clocksEnabled=false) {
     {command:'status',description:'Show connection status'},
   ];
   const descriptions = {reply:'Custom reply',ping:'Check connection',status:'Show connection status'};
-  return [...builtins,...(role==='owner'&&clocksEnabled ? clockCommands.map(row=>({...row})) : []),...custom.filter(row=>!CLOCK_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>({command:row.name,description:descriptions[row.action]}))];
+  return [...builtins,...(role==='owner'&&clocksEnabled ? [...clockCommands, ...notificationCommands].map(row=>({...row})) : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>({command:row.name,description:descriptions[row.action]}))];
 }
 
 const clockCommands = [
@@ -72,6 +72,13 @@ const clockCommands = [
   { command: 'cancel_clock', description: 'Cancel a clock: /cancel_clock ID' },
 ];
 export const CLOCK_COMMAND_NAMES = Object.freeze(clockCommands.map(({ command }) => command));
+const notificationCommands = [
+  { command: 'notify_on', description: 'Allow future timer and reminder titles in Telegram' },
+  { command: 'notify_off', description: 'Disable automatic Telegram notifications' },
+  { command: 'notifications', description: 'Show notification delivery status' },
+];
+export const NOTIFICATION_COMMAND_NAMES = Object.freeze(notificationCommands.map(({ command }) => command));
+export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES]);
 const isRussian = (language) => typeof language === 'string' && (language === 'ru' || language.startsWith('ru-'));
 const clockId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const active = (object) => ['running', 'paused', 'due'].includes(object.state);
