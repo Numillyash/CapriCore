@@ -5,6 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { TelegramService } from '../apps/desktop/telegram-service.mjs';
+import { TimeService } from '../packages/runtime/src/time/service.mjs';
+import { nativeClockReply } from '../packages/skills/src/telegram/commands.mjs';
+import { timerSkill, timerClient } from '../packages/skills/src/timers/index.mjs';
+import { CapriCore } from '../packages/core/src/index.mjs';
 
 test('main-process bot: encrypted configuration, authorized commands, owner-only test, disable', async () => {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'capri-telegram-'));
@@ -69,4 +73,42 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
     await service.disconnect();assert(!fs.existsSync(service.file));
     assert.deepEqual(deleted.map(x=>x.scope.chat_id).sort(),['111','222']);
   } finally {await service.close();fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('Telegram structured commands operate on the native durable clock via source-scoped SDK', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-clock-'));
+  const core = new CapriCore();
+  const clock = new TimeService({ file: path.join(root, 'time.sqlite') });
+  core.register(timerSkill, {
+    createTimeService: () => clock,
+    formatElapsed: String,
+    formatClock: String,
+  });
+  const client = timerClient(core);
+  let enabled = true;
+  const execute = (id, args, signal) => client.execute(id, args, { source: 'telegram', signal });
+  const reply = (text, requestId, role = 'owner') => nativeClockReply(text, { role, enabled, execute, requestId });
+  try {
+    assert.match(await reply('/timer 5m Tea', 'telegram:123:1'), /Created: 00:05:00/);
+    const timer = client.snapshot()[0];
+    assert.equal(timer.title, 'Tea');
+    assert.equal(timer.kind, 'timer');
+    assert.match(await reply('/timer 5m Tea', 'telegram:123:1'), new RegExp(timer.id));
+    assert.equal(client.snapshot().length, 1);
+    assert.match(await reply('/remind 2m Test', 'telegram:123:2'), /Created:/);
+    assert.equal(client.snapshot().length, 2);
+    assert.match(await reply('/timers', 'telegram:123:3'), /Tea/);
+    assert.match(await reply('/remaining ' + timer.id, 'telegram:123:4'), /Remaining:/);
+    assert.match(await reply('/timers', 'telegram:123:5', 'guest'), /unavailable/);
+    enabled = false;
+    assert.match(await reply('/timer 2m', 'telegram:123:6'), /Enable/);
+    assert.equal(client.snapshot().length, 2);
+    enabled = true;
+    assert.match(await reply('/cancel_clock ' + timer.id, 'telegram:123:7'), /Cancelled/);
+    assert.equal(client.snapshot().find((row) => row.id === timer.id).state, 'cancelled');
+    await assert.rejects(async () => client.execute('deny', { action: 'stopwatch' }, { source: 'telegram' }), /Unsupported/);
+  } finally {
+    await core.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
