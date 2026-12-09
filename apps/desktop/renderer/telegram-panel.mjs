@@ -53,12 +53,15 @@ export class TelegramPanel {
       return status;
     });
     this.commandRows = [];
+    this.selectedCommand = 0;
+    this.commandsLoading = false;
     this.commandsLoaded = false;
     this.commandsDirty = false;
     this.get('add-command').onclick = () => {
       if (!this.commandsLoaded || this.commandsSaving || this.commandRows.length >= 20) return;
       this.commandsDirty = true;
       this.commandRows.push({ name: '', action: 'reply', access: 'owner', text: '' });
+      this.selectedCommand = this.commandRows.length - 1;
       this.renderCommands();
     };
     this.get('save-commands').onclick = async () => {
@@ -119,12 +122,32 @@ export class TelegramPanel {
   renderCommands() {
     const list = this.get('command-list');
     list.replaceChildren();
-    for (const [index, row] of this.commandRows.entries()) {
+    if (this.commandRows.length) {
+      this.selectedCommand = Math.min(this.selectedCommand, this.commandRows.length - 1);
+      const chooserLabel = document.createElement('label');
+      chooserLabel.textContent = this.ui.text('Custom commands');
+      chooserLabel.htmlFor = 'telegram-command-select';
+      const chooser = document.createElement('select');
+      chooser.id = 'telegram-command-select';
+      for (const [i, command] of this.commandRows.entries()) {
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = command.name ? '/' + command.name.replace(/^\//, '') : this.ui.text('New command') + ' ' + (i + 1);
+        chooser.append(option);
+      }
+      chooser.value = String(this.selectedCommand);
+      chooser.onchange = () => { this.selectedCommand = Number(chooser.value); this.renderCommands(); };
+      list.append(chooserLabel, chooser);
+      const index = this.selectedCommand;
+      const row = this.commandRows[index];
       const card = document.createElement('div');
       card.className = 'settings-card';
       const field = (label, element) => {
-        const wrapper = document.createElement('label');
-        const title = document.createElement('span');
+        const wrapper = document.createElement('div');
+        const title = document.createElement('label');
+        element.id = 'telegram-edit-' + label.toLowerCase().replace(/ /g, '-');
+        title.htmlFor = element.id;
+        if (element.tagName === 'INPUT') element.type = 'text';
         title.textContent = this.ui.text(label);
         wrapper.append(title, element);
         card.append(wrapper);
@@ -135,7 +158,7 @@ export class TelegramPanel {
       name.maxLength = 33;
       name.placeholder = '/hello';
       name.setAttribute('data-untranslated', '');
-      name.oninput = () => { row.name = name.value; this.commandsDirty = true; };
+      name.oninput = () => { row.name = name.value; this.commandsDirty = true; chooser.options[index].textContent = row.name ? '/' + row.name.replace(/^\//, '') : this.ui.text('New command') + ' ' + (index + 1); };
       const select = (label, key, options) => {
         const control = field(label, document.createElement('select'));
         for (const [value, caption] of options) {
@@ -178,11 +201,15 @@ export class TelegramPanel {
   }
   async open() {
     await this.action(() => this.api.telegramStatus());
-    if (this.commandsDirty || this.commandsSaving) return;
+    if (this.commandsDirty || this.commandsSaving || this.commandsLoading) return;
+    this.commandsLoading = true;
     try {
-      this.commandRows = await this.api.telegramCommands();
+      const rows = await this.api.telegramCommands();
+      if (this.commandsDirty || this.commandsSaving) return;
+      this.commandRows = rows;
       this.commandsLoaded = true;
       this.renderCommands();
     } catch (error) { this.onError(error.message); }
+    finally { this.commandsLoading = false; }
   }
 }

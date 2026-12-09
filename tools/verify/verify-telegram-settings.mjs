@@ -57,6 +57,27 @@ try {
   assert.equal(await page.locator('#telegram-remove').isDisabled(), true);
   report.checks.push('Actual Settings panel, default-off status, masked empty token, disabled test/remove');
   await page.screenshot({ path: path.join(folder, 'telegram-settings.png') });
+  await page.locator('#telegram-add-command').click();
+  await page.locator('#telegram-edit-command-name').fill('hello');
+  await page.locator('#telegram-edit-reply-text').fill('Synthetic fixture');
+  await page.locator('#telegram-add-command').click();
+  await page.locator('#telegram-edit-command-name').fill('check');
+  await page.locator('#telegram-edit-command-action').selectOption('ping');
+  await page.locator('#telegram-edit-command-access').selectOption('all');
+  await page.locator('#telegram-save-commands').click();
+  await page.waitForFunction(async () => (await window.capri.telegramCommands()).length === 2);
+  assert.deepEqual(await page.evaluate(() => window.capri.telegramCommands()), [
+    { name: 'hello', action: 'reply', access: 'owner', text: 'Synthetic fixture' },
+    { name: 'check', action: 'ping', access: 'all', text: '' },
+  ]);
+  await page.locator('#telegram-command-select').selectOption('0');
+  assert.equal(await page.locator('#telegram-edit-command-name').inputValue(), 'hello');
+  await page.screenshot({ path: path.join(folder, 'telegram-commands.png') });
+  await page.locator('#telegram-command-list button').click();
+  await page.locator('#telegram-save-commands').click();
+  await page.waitForFunction(async () => (await window.capri.telegramCommands()).length === 1);
+  assert.equal((await page.evaluate(() => window.capri.telegramCommands()))[0].name, 'check');
+  report.checks.push('Create, edit, select, save and remove custom commands through actual Settings IPC');
   report.passed = true;
   if (process.argv.includes('--inspect')) {
     console.log('Isolated verification window. Do not enter real credentials.');
