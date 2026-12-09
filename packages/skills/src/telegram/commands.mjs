@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure, host-independent validation and deterministic Telegram commands.
 export function positiveId(v){return typeof v==='string'&&/^[1-9]\d{0,15}$/.test(v)&&Number.isSafeInteger(Number(v));}
-export function validConfiguration(v){return !!v&&typeof v==='object'&&Object.keys(v).sort().join(',')==='guestId,ownerId,token'&&typeof v.token==='string'&&/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(v.token)&&positiveId(v.ownerId)&&(v.guestId===''||(positiveId(v.guestId)&&v.guestId!==v.ownerId));}
+export function validConfiguration(v){return !!v&&typeof v==='object'&&['guestId,ownerId,token','guestId,ownerId,proxy,token'].includes(Object.keys(v).sort().join(','))&&validProxy(v.proxy)&&typeof v.token==='string'&&/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(v.token)&&positiveId(v.ownerId)&&(v.guestId===''||(positiveId(v.guestId)&&v.guestId!==v.ownerId));}
 export function roleFor(message,config,since){
  if(message?.chat?.type!=='private'||message.from?.is_bot!==false||String(message.chat.id)!==String(message.from.id)||message.forward_origin||message.via_bot||message.business_connection_id||!Number.isInteger(message.date)||message.date<=since||typeof message.text!=='string'||!message.text.trim()||message.text.length>2000)return null;
  const id=String(message.from.id);
@@ -38,3 +38,16 @@ export function validCustomCommands(value) {
   }
   return true;
 }
+
+export function proxyOptions(value) {
+  if (!value || Object.keys(value).sort().join(',') !== 'mode,uri') throw Error('Invalid Telegram proxy settings.');
+  if (['system','direct'].includes(value.mode) && value.uri === '') return {mode:value.mode};
+  if (value.mode !== 'explicit' || typeof value.uri !== 'string' || value.uri.length > 256)
+    throw Error('Invalid Telegram proxy settings.');
+  const match = /^(http|https|socks5):\/\/([a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):([0-9]{1,5})\/?$/.exec(value.uri);
+  if (!match || Number(match[3]) < 1 || Number(match[3]) > 65535)
+    throw Error('Invalid Telegram proxy settings.');
+  return {mode:'fixed_servers',proxyRules:match[1]+'://'+match[2]+':'+Number(match[3])};
+}
+
+function validProxy(value) { if (value === undefined) return true; try { proxyOptions(value); return true; } catch { return false; } }

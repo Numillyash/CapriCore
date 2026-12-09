@@ -17,6 +17,11 @@ export class TelegramPanel {
         <input id="telegram-owner" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated>
         <label for="telegram-guest">Guest Telegram user ID (optional)</label>
         <input id="telegram-guest" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated>
+        <label for="telegram-proxy-mode">Proxy mode</label>
+        <select id="telegram-proxy-mode"><option value="system">System proxy</option><option value="direct">Direct connection</option><option value="explicit">Manual proxy</option></select>
+        <label for="telegram-proxy-uri">Proxy URL (HTTP, HTTPS or SOCKS5)</label>
+        <input id="telegram-proxy-uri" type="text" placeholder="http://127.0.0.1:8080" maxlength="256" autocomplete="off" data-untranslated disabled>
+        <p>Use a trusted proxy without credentials. Proxy settings apply only to Telegram.</p>
         <p>Credentials are stored using secure system storage. To change the connection, enter the token and both account IDs again.</p>
         <div class="settings-actions">
           <button id="telegram-save" type="button">Save bot connection</button>
@@ -38,11 +43,13 @@ export class TelegramPanel {
       </div></div>`;
     document.getElementById('companion').append(this.panel);
     this.get = (name) => this.panel.querySelector('#telegram-' + name);
+    this.get('proxy-mode').onchange = () => { this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit'; };
     this.get('save').onclick = () => this.action(() => {
       const input = {
         token: this.get('token').value.trim(),
         ownerId: this.get('owner').value.trim(),
         guestId: this.get('guest').value.trim(),
+        proxy: { mode: this.get('proxy-mode').value, uri: this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '' },
       };
       this.get('token').value = '';
       return api.configureTelegram(input);

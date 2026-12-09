@@ -3329,6 +3329,11 @@ async function initializeDesktop() {
     storage: credentialStorage(safeStorage),
     enabled: () => !verification && skillEnabled('capri.telegram'),
     fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options),
+    applyProxy: async (options) => {
+      const transport = session.fromPartition('capri-telegram', { cache: false });
+      await transport.setProxy(options);
+      await transport.closeAllConnections();
+    },
   });
   skills.register(telegramSkill, {
     start: () => telegram.start(),

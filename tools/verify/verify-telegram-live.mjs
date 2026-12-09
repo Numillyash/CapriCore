@@ -39,7 +39,7 @@ writeFileSync(entry, [
   "const preview = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });",
   "await preview.loadURL('about:blank');",
   "let enabled = false;",
-  "const service = new TelegramService({ root, storage: credentialStorage(safeStorage), enabled: () => enabled, fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options) });",
+  "const service = new TelegramService({ root, storage: credentialStorage(safeStorage), enabled: () => enabled, fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options), applyProxy: async options => { const transport = session.fromPartition('capri-telegram', { cache: false }); await transport.setProxy(options); await transport.closeAllConnections(); } });",
   "const core = new CapriCore();",
   "core.register(telegramSkill, { start:()=>service.start(), stop:()=>service.stop(), snapshot:()=>service.snapshot(), configure:(input,operation)=>service.configure(input,operation), disconnect:()=>service.disconnect(), test:(input,operation)=>service.test(input,operation), close:()=>service.close(), listCommands:()=>service.listCommands(), saveCommands:input=>service.saveCommands(input) });",
   "const call = (command,input,source='settings') => core.call({skillId:'capri.telegram',command,input},{source});",
@@ -86,6 +86,9 @@ try {
   stage = 'credentials';
   const ownerId = (await terminal.question('Owner Telegram user ID: ')).trim();
   const guestId = (await terminal.question('Guest Telegram user ID (optional): ')).trim();
+  const mode = (await terminal.question('Proxy mode [system/direct/explicit, default system]: ')).trim() || 'system';
+  if (!['system','direct','explicit'].includes(mode)) throw new Error('Invalid proxy mode.');
+  const uri = mode === 'explicit' ? (await terminal.question('Trusted proxy URL (no credentials): ')).trim() : '';
   process.stdout.write('Test bot token (hidden): ');
   muted = true;
   let token;
@@ -99,7 +102,7 @@ try {
         { name: 'hello', action: 'reply', access: 'owner', text: 'Owner test command.' },
         { name: 'check', action: 'ping', access: 'all', text: '' },
       ]);
-    }, { token, ownerId, guestId });
+    }, { token, ownerId, guestId, proxy: { mode, uri } });
   } finally { token = ''; }
   stage = 'start';
   await application.evaluate(() => globalThis.telegramLive.start());

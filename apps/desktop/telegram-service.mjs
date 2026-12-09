@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -42,8 +42,8 @@ async function boundedJson(response) {
 
 /** Main-process adapter. No renderer network access, model calls, tools, or private-memory access. */
 export class TelegramService {
-  constructor({ root, storage, enabled, fetchImpl, now = Date.now, wait = sleep }) {
-    Object.assign(this, { storage, enabled, fetchImpl, now, wait });
+  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep }) {
+    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait });
     this.file = path.join(root, 'data/secrets/telegram.json');
     this.cursorRoot = path.join(root, 'data/desktop/telegram');
     this.commandsFile = path.join(this.cursorRoot, 'commands.json');
@@ -97,6 +97,8 @@ export class TelegramService {
     }
   }
   async identity(config, signal) {
+    await this.applyProxy(proxyOptions(config.proxy ?? {mode:'system',uri:''}));
+    signal.throwIfAborted();
     const me = await this.request(config.token, 'getMe', {}, signal);
     const botId = String(me?.id);
     if (!positiveId(botId) || me?.is_bot !== true || botId !== config.token.split(':')[0])

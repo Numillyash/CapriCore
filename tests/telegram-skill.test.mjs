@@ -55,3 +55,12 @@ test('custom commands are validated, role scoped and never execute arbitrary act
   assert(!commandReply('/help','guest','en',[row,alias]).includes('/hello'));
   assert(commandReply('/check','guest','en',[alias]).startsWith('PONG'));
 });
+
+test('Telegram proxy configuration validates trusted endpoints', async () => {
+  const {proxyOptions}=await import('../packages/skills/src/telegram/commands.mjs');
+  assert.deepEqual(proxyOptions({mode:'system',uri:''}),{mode:'system'});
+  assert.deepEqual(proxyOptions({mode:'direct',uri:''}),{mode:'direct'});
+  assert.equal(proxyOptions({mode:'explicit',uri:'http://127.0.0.1:8080'}).proxyRules,'http://127.0.0.1:8080');
+  assert.equal(proxyOptions({mode:'explicit',uri:'socks5://127.0.0.1:1080'}).proxyRules,'socks5://127.0.0.1:1080');
+  for(const uri of ['http://u:p@localhost:8080','http://localhost:8080/path','http://localhost:8080?x','http://localhost','file:///tmp/x','http://localhost:99999']) assert.throws(()=>proxyOptions({mode:'explicit',uri}));
+});
