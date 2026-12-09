@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -43,12 +43,13 @@ async function boundedJson(response) {
 
 /** Main-process transport; only explicitly registered owner command adapters can execute native actions. */
 export class TelegramService {
-  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep, clocksEnabled = () => false, executeClock = async () => { throw Error('Clock unavailable.'); } }) {
-    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait, clocksEnabled, executeClock });
+  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep, clocksEnabled = () => false, executeClock = async () => { throw Error('Clock unavailable.'); }, memoryEnabled = () => false, executeMemory = async () => { throw Error('Memory unavailable.'); } }) {
+    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait, clocksEnabled, executeClock, memoryEnabled, executeMemory });
     this.file = path.join(root, 'data/secrets/telegram.json');
     this.cursorRoot = path.join(root, 'data/desktop/telegram');
     this.commandsFile = path.join(this.cursorRoot, 'commands.json');
     this.notificationsFile = path.join(this.cursorRoot, 'notifications.json');
+    this.memoryAccessFile = path.join(this.cursorRoot, 'memory-access.json');
     this.phase = 'off';
     this.sendFailures = 0;
     this.menuPhase = 'off';
@@ -110,9 +111,10 @@ export class TelegramService {
     const revision = this.menuRevision;
     const commands = this.listCommands();
     const clocksEnabled = this.clocksEnabled();
+    const memoryEnabled = this.memoryEnabled();
     const results = await Promise.all(['owner','guest'].filter(role => role === 'owner' || config.guestId).map(async role => {
       const id = role === 'owner' ? config.ownerId : config.guestId;
-      const desired = menuCommands(commands, role, clocksEnabled);
+      const desired = menuCommands(commands, role, clocksEnabled, memoryEnabled);
       const key = JSON.stringify(desired);
       const previous = cache.get(id);
       if (previous?.key === key && previous.ok) return true;
@@ -132,7 +134,7 @@ export class TelegramService {
         return false;
       }
     }));
-    if (!signal.aborted && revision === this.menuRevision && clocksEnabled === this.clocksEnabled())
+    if (!signal.aborted && revision === this.menuRevision && clocksEnabled === this.clocksEnabled() && memoryEnabled === this.memoryEnabled())
       this.menuPhase = results.every(Boolean) ? 'synced' : 'partial';
   }
   async clearMenus(previous, next, signal) {
@@ -183,8 +185,10 @@ export class TelegramService {
       effective.throwIfAborted();
       const encrypted = await this.storage.encrypt(JSON.stringify(config));
       effective.throwIfAborted();
-      if (!previous || this.notificationBinding(previous) !== this.notificationBinding(config))
+      if (!previous || this.notificationBinding(previous) !== this.notificationBinding(config)) {
         this.clearNotificationState();
+        this.clearMemoryAccess();
+      }
       noLinks(this.file);
       writeJsonAtomic(this.file, { schemaVersion: 1, ciphertext: Buffer.from(encrypted).toString('base64') });
       committed = true;
@@ -210,6 +214,7 @@ export class TelegramService {
       noLinks(this.file);
       if (existsSync(this.file)) unlinkSync(this.file);
       this.clearNotificationState();
+      this.clearMemoryAccess();
       this.phase = 'setup-required';
       return this.snapshot();
     } finally {
@@ -280,6 +285,63 @@ export class TelegramService {
       throw new Error('Telegram delivery not confirmed.');
   }
 
+
+  clearMemoryAccess() {
+    noLinks(this.memoryAccessFile);
+    if (existsSync(this.memoryAccessFile)) unlinkSync(this.memoryAccessFile);
+  }
+  memoryAccess(config) {
+    const record = readRecord(this.memoryAccessFile);
+    return record?.schemaVersion === 1 &&
+      record.binding === this.notificationBinding(config) && record.enabled === true;
+  }
+  async memoryReply(text, role, lang, config, requestId, signal) {
+    const match = /^\/([a-z0-9_]+)(?:\s+([\s\S]*))?$/u.exec(text.trim());
+    if (!match || !MEMORY_COMMAND_NAMES.includes(match[1])) return null;
+    const ru = lang === 'ru' || (typeof lang === 'string' && lang.startsWith('ru-'));
+    const say = (en, russian) => ru ? russian : en;
+    if (role !== 'owner') return say('Command unavailable.', 'Команда недоступна.');
+    const name = match[1], arg = (match[2] ?? '').trim();
+    if (['memory_on', 'memory_off', 'memories'].includes(name) && arg)
+      return 'Usage: /' + name;
+    if (name === 'memory_off') {
+      this.clearMemoryAccess();
+      return say('Telegram memory access revoked. Saved facts were not deleted.', 'Доступ к памяти из Telegram отключён. Сохранённые факты не удалены.');
+    }
+    if (!this.memoryEnabled()) return say('Enable the ordinary owner memory skill in CapriCore Settings.', 'Включите навык обычной памяти владельца в настройках CapriCore.');
+    if (name === 'memory_on') {
+      signal?.throwIfAborted();
+      noLinks(this.memoryAccessFile);
+      writeJsonAtomic(this.memoryAccessFile, { schemaVersion: 1, binding: this.notificationBinding(config), enabled: true });
+      return say('Telegram access to ordinary saved facts enabled. These facts can be sent to this chat. Private Memory remains inaccessible. /memory_off revokes access.', 'Доступ к обычной памяти включён. Сохранённые факты могут передаваться в этот чат. Private Memory недоступна. /memory_off отключает доступ.');
+    }
+    if (!this.memoryAccess(config)) return say('Memory access is off. /memory_on explicitly allows ordinary saved facts in this chat.', 'Доступ к памяти выключен. /memory_on разрешает передачу обычных сохранённых фактов в этот чат.');
+    if (name === 'remember' && (!arg || arg.length > 1200 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(arg)))
+      return say('Usage: /remember one short fact (up to 1200 characters, no credentials).', 'Формат: /remember один короткий факт (до 1200 символов, без секретов).');
+    if (name === 'recall' && (!arg || arg.length > 200 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(arg)))
+      return say('Usage: /recall search text (up to 200 characters).', 'Формат: /recall поисковый текст (до 200 символов).');
+    try {
+      signal?.throwIfAborted();
+      const result = await this.executeMemory(requestId, name === 'remember' ? 'save' : 'read', name === 'remember' ? arg : undefined, signal);
+      signal?.throwIfAborted();
+      if (!this.memoryEnabled() || !this.memoryAccess(config)) return say('Memory access revoked.', 'Доступ к памяти отозван.');
+      if (name === 'remember') {
+        if (result?.saved !== true) throw Error('Memory write not confirmed.');
+        return say('Saved in ordinary owner memory.', 'Сохранено в обычной памяти владельца.');
+      }
+      if (!Array.isArray(result?.items) || result.unavailable) throw Error('Memory read unavailable.');
+      const normalize = (value) => value.normalize('NFKC').toLowerCase();
+      const rows = result.items.filter((item) => typeof item?.text === 'string' &&
+        (name !== 'recall' || normalize(item.text).includes(normalize(arg))));
+      if (!rows.length) return say('No matching saved facts in the available memory snapshot.', 'В доступном снимке памяти нет подходящих сохранённых фактов.');
+      const lines = rows.slice(0, 5).map((item) => '- ' + (item.text.length > 300 ? item.text.slice(0, 299) + '…' : item.text));
+      return [say('Saved facts:', 'Сохранённые факты:'), ...lines,
+        ...(rows.length > 5 || result.truncated || rows.slice(0, 5).some((item) => item.text.length > 300)
+          ? [say('Results limited; see Desktop Memory for full contents.', 'Результаты ограничены; полный список в памяти Desktop.')] : [])].join('\n');
+    } catch {
+      return say('Memory operation not confirmed. Check Desktop Memory and skill settings.', 'Операция с памятью не подтверждена. Проверьте память Desktop и настройки навыка.');
+    }
+  }
   notificationBinding(config) {
     return createHash('sha256').update(JSON.stringify([config.token, config.ownerId])).digest('hex');
   }
@@ -497,12 +559,14 @@ export class TelegramService {
         try {
           const lang = update.message.from.language_code;
           const clocksEnabled = this.clocksEnabled();
-          const text = this.notificationReply(update.message.text, role, lang, config) ?? await nativeClockReply(update.message.text, {
+          const requestId = 'telegram:' + botId + ':' + update.update_id;
+          const text = await this.memoryReply(update.message.text, role, lang, config, requestId, signal)
+            ?? this.notificationReply(update.message.text, role, lang, config) ?? await nativeClockReply(update.message.text, {
             role, lang, enabled: clocksEnabled,
             execute: this.executeClock,
-            requestId: 'telegram:' + botId + ':' + update.update_id,
+            requestId,
             signal,
-          }) ?? commandReply(update.message.text, role, lang, this.listCommands(), clocksEnabled);
+          }) ?? commandReply(update.message.text, role, lang, this.listCommands(), clocksEnabled, this.memoryEnabled());
           await this.send(config, role, text, signal);
         } catch (error) {
           this.sendFailures++;
