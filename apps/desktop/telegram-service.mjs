@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { existsSync, lstatSync, readFileSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -47,6 +48,7 @@ export class TelegramService {
     this.file = path.join(root, 'data/secrets/telegram.json');
     this.cursorRoot = path.join(root, 'data/desktop/telegram');
     this.commandsFile = path.join(this.cursorRoot, 'commands.json');
+    this.notificationsFile = path.join(this.cursorRoot, 'notifications.json');
     this.phase = 'off';
     this.sendFailures = 0;
     this.menuPhase = 'off';
@@ -181,6 +183,8 @@ export class TelegramService {
       effective.throwIfAborted();
       const encrypted = await this.storage.encrypt(JSON.stringify(config));
       effective.throwIfAborted();
+      if (!previous || this.notificationBinding(previous) !== this.notificationBinding(config))
+        this.clearNotificationState();
       noLinks(this.file);
       writeJsonAtomic(this.file, { schemaVersion: 1, ciphertext: Buffer.from(encrypted).toString('base64') });
       committed = true;
@@ -205,6 +209,7 @@ export class TelegramService {
       await this.clearMenus(previous, null, edit.signal);
       noLinks(this.file);
       if (existsSync(this.file)) unlinkSync(this.file);
+      this.clearNotificationState();
       this.phase = 'setup-required';
       return this.snapshot();
     } finally {
@@ -221,11 +226,18 @@ export class TelegramService {
     this.menuPhase = 'pending';
     this.task = this.run(controller.signal).catch(() => {
       if (!controller.signal.aborted) this.phase = 'failed';
-    }).finally(() => {
+    }).finally(async () => {
+      clearInterval(this.notificationTimer);
+      controller.abort();
+      await this.notificationTask?.catch(() => {});
       this.activeConfig = null;
       if (this.controller === controller) this.controller = null;
       this.task = null;
     });
+    this.notificationTimer = setInterval(() => {
+      void this.pumpNotifications().catch(() => {});
+    }, 1000);
+    this.notificationTimer.unref?.();
     return this.snapshot();
   }
   async stop() {
@@ -266,6 +278,157 @@ export class TelegramService {
     }, signal);
     if (!Number.isSafeInteger(receipt?.message_id) || String(receipt?.chat?.id) !== id)
       throw new Error('Telegram delivery not confirmed.');
+  }
+
+  notificationBinding(config) {
+    return createHash('sha256').update(JSON.stringify([config.token, config.ownerId])).digest('hex');
+  }
+  clearNotificationState() {
+    noLinks(this.notificationsFile);
+    if (existsSync(this.notificationsFile)) unlinkSync(this.notificationsFile);
+  }
+  notificationState(config) {
+    const binding = this.notificationBinding(config);
+    const record = readRecord(this.notificationsFile, 2 * 1024 * 1024);
+    if (!record || record.binding !== binding)
+      return { schemaVersion: 1, binding, enabled: false, enabledAt: 0, language: 'en', items: [] };
+    const states = ['pending', 'sending', 'sent', 'uncertain', 'failed', 'cancelled', 'expired'];
+    if (record.schemaVersion !== 1 || typeof record.enabled !== 'boolean' ||
+        !Number.isSafeInteger(record.enabledAt) || !['en', 'ru'].includes(record.language) ||
+        !Array.isArray(record.items) || record.items.length > 1000 ||
+        !record.items.every((item) => item && /^[a-f0-9]{64}$/u.test(item.id) &&
+          states.includes(item.state) && Number.isFinite(item.dueAt) &&
+          Number.isFinite(item.nextAt) && Number.isSafeInteger(item.attempts) &&
+          item.attempts >= 0 && typeof item.text === 'string' && item.text.length <= 1200) ||
+        new Set(record.items.map((item) => item.id)).size !== record.items.length)
+      throw new Error('Invalid Telegram notification state.');
+    return record;
+  }
+  saveNotificationState(record) {
+    noLinks(this.notificationsFile);
+    writeJsonAtomic(this.notificationsFile, record);
+  }
+  notificationReply(text, role, lang, config) {
+    const match = /^\/([a-z0-9_]+)(?:\s|$)/u.exec(text.trim());
+    if (!match || !NOTIFICATION_COMMAND_NAMES.includes(match[1])) return null;
+    const ru = lang === 'ru' || (typeof lang === 'string' && lang.startsWith('ru-'));
+    if (role !== 'owner') return ru ? 'Команда недоступна.' : 'Command unavailable.';
+    const name = match[1];
+    if (text.trim() !== '/' + name) return 'Usage: /' + name;
+    if (name === 'notify_on' && !this.clocksEnabled())
+      return ru ? 'Включите навык таймеров в настройках CapriCore.' : 'Enable Timers and reminders in CapriCore Settings.';
+    const record = this.notificationState(config);
+    if (name === 'notify_on') {
+      if (!record.enabled) record.enabledAt = this.now();
+      record.enabled = true;
+      record.language = ru ? 'ru' : 'en';
+      this.saveNotificationState(record);
+      return ru
+        ? 'Уведомления включены. Названия будущих таймеров и текст напоминаний будут отправляться в этот чат. /notify_off — отключить.'
+        : 'Notifications enabled. Future timer titles and reminder text will be sent to this chat. Use /notify_off to disable.';
+    }
+    if (name === 'notify_off') {
+      record.enabled = false;
+      for (const item of record.items) {
+        if (item.state === 'pending') item.state = 'cancelled';
+        // A request already in flight cannot be recalled.
+        if (item.state !== 'sending') item.text = '';
+      }
+      this.saveNotificationState(record);
+      return ru ? 'Уведомления отключены. Очередь отменена.' : 'Notifications disabled. Pending notifications cancelled.';
+    }
+    const count = (state) => record.items.filter((item) => item.state === state).length;
+    return [
+      (ru ? 'Уведомления: ' : 'Notifications: ') + (record.enabled ? (ru ? 'вкл.' : 'on') : (ru ? 'выкл.' : 'off')),
+      (ru ? 'Ожидают: ' : 'Pending: ') + (count('pending') + count('sending')),
+      (ru ? 'Доставлены: ' : 'Sent: ') + count('sent'),
+      (ru ? 'Не подтверждены: ' : 'Uncertain: ') + count('uncertain'),
+      (ru ? 'Не доставлены: ' : 'Failed/expired: ') + (count('failed') + count('expired')),
+    ].join('\n');
+  }
+  /** Durably enqueue native due events without waiting for any network or model. */
+  async enqueueClockNotification(object) {
+    if (this.closed || !this.enabled() || !this.clocksEnabled() || this.edit || !existsSync(this.file)) return false;
+    const config = this.activeConfig ?? await this.readConfig();
+    if (!config || this.closed || !this.enabled() || !this.clocksEnabled() || this.edit) return false;
+    const record = this.notificationState(config);
+    if (!record.enabled || !['timer', 'reminder'].includes(object?.kind) ||
+        !Number.isFinite(object.dueAt) || object.dueAt < record.enabledAt ||
+        this.now() - object.dueAt > 86400000) return false;
+    if (!/^[a-f0-9]{64}$/u.test(object.deliveryId) ||
+        typeof object.title !== 'string' || object.title.length > 1000)
+      throw new Error('Invalid native clock delivery.');
+    if (record.items.some((item) => item.id === object.deliveryId)) return true;
+    // Keep deduplication receipts longer than the 24-hour delivery window.
+    record.items = record.items.filter((item) =>
+      ['pending', 'sending'].includes(item.state) || this.now() - item.dueAt <= 30 * 86400000);
+    if (record.items.length >= 1000) throw new Error('Telegram notification journal is full.');
+    const ru = record.language === 'ru';
+    const prefix = object.kind === 'reminder' ? (ru ? 'Напоминание' : 'Reminder') : (ru ? 'Таймер завершён' : 'Timer finished');
+    record.items.push({
+      id: object.deliveryId, dueAt: object.dueAt, nextAt: this.now(), attempts: 0,
+      text: prefix + (object.title ? ': ' + object.title : '.'), state: 'pending',
+    });
+    this.saveNotificationState(record);
+    return true;
+  }
+  pumpNotifications() {
+    if (this.notificationTask) return this.notificationTask;
+    const task = this.deliverNextNotification().finally(() => {
+      if (this.notificationTask === task) this.notificationTask = null;
+    });
+    this.notificationTask = task;
+    return task;
+  }
+  async deliverNextNotification() {
+    const config = this.activeConfig;
+    const signal = this.controller?.signal;
+    if (!config || !signal || signal.aborted || this.closed || !this.enabled() ||
+        !this.clocksEnabled() || this.phase !== 'connected' || this.edit) return;
+    const record = this.notificationState(config);
+    let changed = false;
+    for (const item of record.items) {
+      // A crashed process may have sent the message before its receipt was saved.
+      if (item.state === 'sending') {
+        item.state = 'uncertain';
+        item.text = '';
+        changed = true;
+      } else if (item.state === 'pending' && this.now() - item.dueAt > 86400000) {
+        item.state = 'expired';
+        item.text = '';
+        changed = true;
+      }
+    }
+    const item = record.enabled && record.items.find((row) => row.state === 'pending' && row.nextAt <= this.now());
+    if (!item) {
+      if (changed) this.saveNotificationState(record);
+      return;
+    }
+    item.state = 'sending';
+    item.attempts++;
+    this.saveNotificationState(record);
+    let state = 'sent', retryAt = 0;
+    try {
+      await this.send(config, 'owner', item.text, signal);
+    } catch (error) {
+      this.sendFailures++;
+      // Only an explicit rate-limit rejection is safe to retry automatically.
+      if (error instanceof TelegramError && error.code === 429 &&
+          Number.isFinite(error.retryAfter) && error.retryAfter >= 0 && error.retryAfter <= 3600 && item.attempts < 5) {
+        state = 'pending';
+        retryAt = this.now() + Math.max(1000, error.retryAfter * 1000);
+      } else if (error instanceof TelegramError && error.code >= 400 && error.code < 500) {
+        state = 'failed';
+      } else state = 'uncertain';
+    }
+    // A concurrent enqueue or opt-out may have changed the file during the network call.
+    const latest = this.notificationState(config);
+    const current = latest.items.find((row) => row.id === item.id && row.state === 'sending');
+    if (!current) return;
+    current.state = state === 'pending' && !latest.enabled ? 'cancelled' : state;
+    if (current.state === 'pending') current.nextAt = retryAt;
+    else current.text = '';
+    this.saveNotificationState(latest);
   }
   async test(_input, { signal } = {}) {
     const controller = this.controller;
@@ -334,7 +497,7 @@ export class TelegramService {
         try {
           const lang = update.message.from.language_code;
           const clocksEnabled = this.clocksEnabled();
-          const text = await nativeClockReply(update.message.text, {
+          const text = this.notificationReply(update.message.text, role, lang, config) ?? await nativeClockReply(update.message.text, {
             role, lang, enabled: clocksEnabled,
             execute: this.executeClock,
             requestId: 'telegram:' + botId + ':' + update.update_id,
