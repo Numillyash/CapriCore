@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { _electron } from './sandboxed-electron.mjs';
 import { settingsView } from './settings-view.mjs';
@@ -45,15 +47,29 @@ try {
     CAPRI_DESKTOP_VERIFICATION_ROUTER: '0',
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  application = await _electron.launch({
-    executablePath: createRequire(import.meta.url)('electron'),
-    args: [path.join(root, 'apps/desktop/main.mjs'), '--verification', '--telegram-live-verification'],
-    env,
-    timeout: 60000,
-  });
-  const primary = await application.firstWindow();
-  await primary.waitForFunction(() => document.body.dataset.phase === 'ready');
-  const page = await settingsView(application, 'telegram');
+  async function launchDesktop() {
+    application = await _electron.launch({
+      executablePath: createRequire(import.meta.url)('electron'),
+      args: [path.join(root, 'apps/desktop/main.mjs'), '--verification', '--telegram-live-verification'],
+      env,
+      timeout: 60000,
+    });
+    const primary = await application.firstWindow();
+    await primary.waitForFunction(() => document.body.dataset.phase === 'ready');
+    return settingsView(application, 'telegram');
+  }
+  async function waitForMenu(page) {
+    for (let i = 0; i < 80; i++) {
+      const current = await page.evaluate(() => window.capri.telegramStatus());
+      if (current.phase === 'connected' && current.menuPhase === 'synced') return current;
+      if (['failed', 'conflict'].includes(current.phase)) break;
+      await sleep(500);
+    }
+    const current = await page.evaluate(() => window.capri.telegramStatus());
+    console.log('Menu/connection status:', JSON.stringify(current));
+    throw new Error('Connection and command-menu synchronization not confirmed.');
+  }
+  let page = await launchDesktop();
   console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings.');
   console.log('Save connection, enable Telegram in Skills, then Refresh status.');
   stage = 'manual-pairing';
@@ -65,6 +81,12 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
+  stage = 'menu-sync';
+  const synced = await waitForMenu(page);
+  console.log('Menu synchronization:', JSON.stringify(synced));
+  const commands = await page.evaluate(() => window.capri.telegramCommands());
+  if (!commands.length) throw new Error('Create and save at least one custom command first.');
+  await terminal.question('Open the command menu in Telegram and check your saved command is listed. Press Enter after checking.\n');
   stage = 'disable';
   await terminal.question('Disable Telegram using its Skills toggle, then press Enter.\n');
   const disabled = await page.evaluate(() => window.capri.telegramStatus());
@@ -76,10 +98,28 @@ try {
   console.log('Re-enabled status:', JSON.stringify(resumed));
   if (!resumed.enabled || resumed.phase !== 'connected' || resumed.sendFailures !== 0)
     throw new Error('Skill did not reconnect.');
-  console.log('Desktop lifecycle status checks PASS. Message receipt remains a manual observation.');
+  console.log('Desktop lifecycle status checks PASS.');
+  stage = 'restart';
+  await application.close();
+  application = null;
+  page = await launchDesktop();
+  const restored = await waitForMenu(page);
+  assert.equal(restored.configured, true);
+  assert.equal(restored.enabled, true);
+  assert.equal(restored.sendFailures, 0);
+  assert.deepEqual(await page.evaluate(() => window.capri.telegramCommands()), commands);
+  await page.locator('#telegram-refresh').click();
+  await page.waitForFunction(() => document.getElementById('telegram-token').placeholder.includes('•'));
+  assert.equal(await page.locator('#telegram-token').inputValue(), '');
+  console.log('Restart persistence PASS: encrypted configuration, enabled skill, custom commands, mask and menu restored.');
+  stage = 'restart-message';
+  const answer = await terminal.question('After restart, verify /ping and the custom command in Telegram. Type PASS if both reply: ');
+  if (answer.trim() !== 'PASS') throw new Error('Manual restart message check not confirmed.');
+  console.log('Desktop live acceptance PASS. Telegram message receipts and menu display manually confirmed.');
 } catch (error) {
   console.error('Desktop live acceptance did not complete. Stage:', stage);
   if (stage === 'launch') console.error(error?.stack ?? String(error));
+  else console.error('See the stage and sanitized status above; no credentials printed.');
   process.exitCode = 1;
 } finally {
   terminal.close();
