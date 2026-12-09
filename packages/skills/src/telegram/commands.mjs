@@ -7,7 +7,7 @@ export function roleFor(message,config,since){
  const id=String(message.from.id);
  return id===config.ownerId?'owner':config.guestId&&id===config.guestId?'guest':null;
 }
-export function commandReply(text,role,lang,custom=[],clocksEnabled=false){
+export function commandReply(text,role,lang,custom=[],clocksEnabled=false,memoryEnabled=false){
  if(!['owner','guest'].includes(role))return null;
  const ru=typeof lang==='string'&&(lang==='ru'||lang.startsWith('ru-'));
  const help=ru?'CapriCore Telegram (BETA). /ping — проверка связи; /status — состояние; /help — команды. Обычный диалог и управление ПК пока не подключены.':'CapriCore Telegram (BETA). /ping — connection check; /status — status; /help — commands. Conversation and PC control are not connected yet.';
@@ -15,7 +15,7 @@ export function commandReply(text,role,lang,custom=[],clocksEnabled=false){
  const entry = custom.find(row => !NATIVE_COMMAND_NAMES.includes(row.name) && '/'+row.name === trimmed && (role === 'owner' || row.access === 'all'));
  if (entry) return entry.action === 'reply' ? entry.text : commandReply('/'+entry.action,role,lang);
  switch(trimmed){
- case '/start':case '/help':return [help,...(role==='owner'&&clocksEnabled ? ['/timer 5m [title]','/remind 2m text','/timers','/remaining [ID]','/cancel_clock ID','/notify_on — send future timer and reminder titles to this chat','/notify_off','/notifications'] : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>'/'+row.name)].join('\n');
+ case '/start':case '/help':return [help,...(role==='owner'&&clocksEnabled ? ['/timer 5m [title]','/remind 2m text','/timers','/remaining [ID]','/cancel_clock ID','/notify_on — send future timer and reminder titles to this chat','/notify_off','/notifications'] : []),...(role==='owner'&&memoryEnabled ? ['/memory_on — allow ordinary saved memory in Telegram','/remember text','/recall query','/memories','/memory_off'] : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>'/'+row.name)].join('\n');
  case '/ping':return 'PONG — CapriCore Telegram online';
  case '/status':return ru?'Telegram подключён. Доступ: '+(role==='owner'?'владелец':'гость')+'.':'Telegram connected. Access: '+role+'.';
  default:return ru?'На этом этапе доступны только команды /help, /ping и /status.':'Only /help, /ping and /status are available in this preview.';
@@ -52,7 +52,7 @@ export function proxyOptions(value) {
 
 function validProxy(value) { if (value === undefined) return true; try { proxyOptions(value); return true; } catch { return false; } }
 
-export function menuCommands(custom,role,clocksEnabled=false) {
+export function menuCommands(custom,role,clocksEnabled=false,memoryEnabled=false) {
   if (!['owner','guest'].includes(role)) return [];
   const builtins = [
     {command:'start',description:'Start CapriCore Telegram'},
@@ -61,7 +61,7 @@ export function menuCommands(custom,role,clocksEnabled=false) {
     {command:'status',description:'Show connection status'},
   ];
   const descriptions = {reply:'Custom reply',ping:'Check connection',status:'Show connection status'};
-  return [...builtins,...(role==='owner'&&clocksEnabled ? [...clockCommands, ...notificationCommands].map(row=>({...row})) : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>({command:row.name,description:descriptions[row.action]}))];
+  return [...builtins,...(role==='owner'&&clocksEnabled ? [...clockCommands, ...notificationCommands].map(row=>({...row})) : []),...(role==='owner'&&memoryEnabled ? memoryCommands.map(row=>({...row})) : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>({command:row.name,description:descriptions[row.action]}))];
 }
 
 const clockCommands = [
@@ -78,7 +78,15 @@ const notificationCommands = [
   { command: 'notifications', description: 'Show notification delivery status' },
 ];
 export const NOTIFICATION_COMMAND_NAMES = Object.freeze(notificationCommands.map(({ command }) => command));
-export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES]);
+const memoryCommands = [
+  { command: 'memory_on', description: 'Allow ordinary saved memory in this Telegram chat' },
+  { command: 'memory_off', description: 'Revoke Telegram access to saved memory' },
+  { command: 'remember', description: 'Save an explicit fact: /remember text' },
+  { command: 'recall', description: 'Search saved facts: /recall query' },
+  { command: 'memories', description: 'List recent ordinary saved facts' },
+];
+export const MEMORY_COMMAND_NAMES = Object.freeze(memoryCommands.map(({ command }) => command));
+export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES]);
 const isRussian = (language) => typeof language === 'string' && (language === 'ru' || language.startsWith('ru-'));
 const clockId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const active = (object) => ['running', 'paused', 'due'].includes(object.state);
