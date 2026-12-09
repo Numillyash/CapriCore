@@ -395,3 +395,46 @@ test('menu prompts require a specific reply, permission changes are explicit, ol
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('guest menu failure does not invalidate owner connection; startup diagnostics contain fixed stages', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-guest-menu-'));
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  let stored, enabled = false, failRead = false;
+  const service = new TelegramService({ root, enabled: () => enabled,
+    storage: { available: async () => true, encrypt: async (value) => { stored = value; return Buffer.from('mock'); },
+      decrypt: async () => { if (failRead) throw Error('sensitive diagnostic'); return stored; } },
+    fetchImpl: async (url, options) => {
+      const method = url.split('/').at(-1), body = JSON.parse(options.body);
+      if (method === 'getMe') return Response.json({ ok: true, result: { id: 123, is_bot: true } });
+      if (method === 'getWebhookInfo') return Response.json({ ok: true, result: { url: '' } });
+      if (method === 'setMyCommands') return body.scope.chat_id === '222'
+        ? Response.json({ ok: false, error_code: 400 }, { status: 400 })
+        : Response.json({ ok: true, result: true });
+      if (method === 'getUpdates') return new Promise((_, reject) => {
+        if (options.signal.aborted) reject(Error('abort'));
+        else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+      });
+      throw Error('Unexpected request');
+    },
+  });
+  try {
+    await service.configure(config);
+    enabled = true;
+    await service.start();
+    for (let i = 0; i < 100 && service.snapshot().menuPhase !== 'partial'; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(service.snapshot().phase, 'connected');
+    assert.equal(service.snapshot().menuPhase, 'partial');
+    assert.deepEqual(service.diagnostics(), { connectionStage: 'polling', menuRoles: { owner: 'synced', guest: 'chat-unavailable' } });
+    await service.stop();
+    failRead = true;
+    await service.start();
+    await service.task;
+    assert.equal(service.snapshot().phase, 'failed');
+    assert.equal(service.diagnostics().connectionStage, 'read-configuration');
+    assert(!JSON.stringify(service.diagnostics()).includes('sensitive'));
+  } finally {
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
