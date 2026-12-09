@@ -91,7 +91,7 @@ try {
     stage = 'clock-skill';
     await page.evaluate(() => window.capri.setSkill({ id: 'capri.timers', enabled: true }));
     await waitForMenu(page);
-    console.log('Clock skill enabled; check dynamic command menu in Telegram.');
+    console.log('Clock skill enabled; send /menu, open Timers and reminders, check Notifications and Back navigation.');
     console.log('Send /notify_on, then /timer 30s TG_CLOCK_TEST and /remind 45s TG_REMINDER_TEST.');
     console.log('Use only these synthetic titles. Check /timers and /remaining before expiry if possible.');
     await terminal.question('Press Enter after both creation replies arrive. Do not wait for the due notifications yet.\n');
@@ -150,7 +150,7 @@ try {
     document.getElementById('telegram-menu-status')?.dataset.phase === 'synced',
     undefined, { timeout: 10000 });
   console.log('Automatic Settings status and menu updates PASS.');
-  await terminal.question('Open the command menu in Telegram and check your saved command is listed. Press Enter after checking.\n');
+  await terminal.question('Send /menu, open Custom commands, and check your saved command is listed. Press Enter after checking.\n');
   stage = 'disable';
   await terminal.question('Disable Telegram using its Skills toggle, then press Enter.\n');
   const disabled = await page.evaluate(() => window.capri.telegramStatus());
