@@ -7,15 +7,15 @@ export function roleFor(message,config,since){
  const id=String(message.from.id);
  return id===config.ownerId?'owner':config.guestId&&id===config.guestId?'guest':null;
 }
-export function commandReply(text,role,lang,custom=[]){
+export function commandReply(text,role,lang,custom=[],clocksEnabled=false){
  if(!['owner','guest'].includes(role))return null;
  const ru=typeof lang==='string'&&(lang==='ru'||lang.startsWith('ru-'));
  const help=ru?'CapriCore Telegram (BETA). /ping — проверка связи; /status — состояние; /help — команды. Обычный диалог и управление ПК пока не подключены.':'CapriCore Telegram (BETA). /ping — connection check; /status — status; /help — commands. Conversation and PC control are not connected yet.';
  const trimmed = text.trim();
- const entry = custom.find(row => '/'+row.name === trimmed && (role === 'owner' || row.access === 'all'));
+ const entry = custom.find(row => !CLOCK_COMMAND_NAMES.includes(row.name) && '/'+row.name === trimmed && (role === 'owner' || row.access === 'all'));
  if (entry) return entry.action === 'reply' ? entry.text : commandReply('/'+entry.action,role,lang);
  switch(trimmed){
- case '/start':case '/help':return [help,...custom.filter(row=>role==='owner'||row.access==='all').map(row=>'/'+row.name)].join('\n');
+ case '/start':case '/help':return [help,...(role==='owner'&&clocksEnabled ? ['/timer 5m [title]','/remind 2m text','/timers','/remaining [ID]','/cancel_clock ID'] : []),...custom.filter(row=>!CLOCK_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>'/'+row.name)].join('\n');
  case '/ping':return 'PONG — CapriCore Telegram online';
  case '/status':return ru?'Telegram подключён. Доступ: '+(role==='owner'?'владелец':'гость')+'.':'Telegram connected. Access: '+role+'.';
  default:return ru?'На этом этапе доступны только команды /help, /ping и /status.':'Only /help, /ping and /status are available in this preview.';
@@ -52,7 +52,7 @@ export function proxyOptions(value) {
 
 function validProxy(value) { if (value === undefined) return true; try { proxyOptions(value); return true; } catch { return false; } }
 
-export function menuCommands(custom,role) {
+export function menuCommands(custom,role,clocksEnabled=false) {
   if (!['owner','guest'].includes(role)) return [];
   const builtins = [
     {command:'start',description:'Start CapriCore Telegram'},
@@ -61,5 +61,87 @@ export function menuCommands(custom,role) {
     {command:'status',description:'Show connection status'},
   ];
   const descriptions = {reply:'Custom reply',ping:'Check connection',status:'Show connection status'};
-  return [...builtins,...custom.filter(row=>role==='owner'||row.access==='all').map(row=>({command:row.name,description:descriptions[row.action]}))];
+  return [...builtins,...(role==='owner'&&clocksEnabled ? clockCommands.map(row=>({...row})) : []),...custom.filter(row=>!CLOCK_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>({command:row.name,description:descriptions[row.action]}))];
+}
+
+const clockCommands = [
+  { command: 'timer', description: 'Start a timer: /timer 5m [title]' },
+  { command: 'remind', description: 'Create a reminder: /remind 2m text' },
+  { command: 'timers', description: 'List active timers, reminders and stopwatches' },
+  { command: 'remaining', description: 'Read remaining time: /remaining [ID]' },
+  { command: 'cancel_clock', description: 'Cancel a clock: /cancel_clock ID' },
+];
+export const CLOCK_COMMAND_NAMES = Object.freeze(clockCommands.map(({ command }) => command));
+const isRussian = (language) => typeof language === 'string' && (language === 'ru' || language.startsWith('ru-'));
+const clockId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+const active = (object) => ['running', 'paused', 'due'].includes(object.state);
+const timeText = (ms) => {
+  const seconds = Math.ceil(Math.max(0, ms) / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((value) => String(value).padStart(2, '0')).join(':');
+};
+function clockList(objects, ru) {
+  const visible = objects.filter(active).slice(0, 10);
+  if (!visible.length) return ru ? 'Нет активных таймеров и напоминаний.' : 'No active clocks.';
+  const kinds = ru ? { timer: 'Таймер', reminder: 'Напоминание', stopwatch: 'Секундомер' } : { timer: 'Timer', reminder: 'Reminder', stopwatch: 'Stopwatch' };
+  const states = ru ? { running: 'идёт', paused: 'пауза', due: 'завершён' } : { running: 'running', paused: 'paused', due: 'due' };
+  return [ru ? 'Активные часы:' : 'Active clocks:', ...visible.map((row) =>
+    kinds[row.kind] + (row.title ? ': ' + row.title.replace(/\s+/gu, ' ').slice(0, 65) : '') +
+    ' · ' + states[row.state] + ' · ' +
+    (Number.isFinite(row.remainingMs) ? timeText(row.remainingMs) : row.displayElapsed || '—') + '\nID: ' + row.id),
+    ...(objects.filter(active).length > visible.length ? [ru ? 'Показаны первые 10.' : 'Showing the first 10.'] : []),
+  ].join('\n');
+}
+
+/** Fixed command grammar. No LLM, arbitrary tools, settings changes or guest access. */
+export async function nativeClockReply(text, { role, lang, enabled, execute, requestId, signal }) {
+  const match = /^\/([a-z0-9_]+)(?:[ \t]+([\s\S]*))?$/u.exec(text.trim());
+  if (!match || !CLOCK_COMMAND_NAMES.includes(match[1])) return null;
+  const ru = isRussian(lang);
+  if (role !== 'owner') return ru ? 'Команда недоступна.' : 'Command unavailable.';
+  if (!enabled) return ru ? 'Включите навык таймеров в настройках CapriCore.' : 'Enable Timers and reminders in CapriCore Settings.';
+  const [name, argument] = [match[1], (match[2] ?? '').trim()];
+  let args;
+  if (name === 'timer' || name === 'remind') {
+    const duration = /^([1-9]\d{0,7})([smhd])(?:[ \t]+([^\r\n]+))?$/u.exec(argument);
+    const title = duration?.[3]?.trim() ?? '';
+    const seconds = duration ? Number(duration[1]) * { s: 1, m: 60, h: 3600, d: 86400 }[duration[2]] : 0;
+    if (!duration || seconds > 366 * 86400 || title.length > 1000 || (name === 'remind' && !title))
+      return ru ? 'Формат: /timer 5m [название] или /remind 2m текст. Единицы: s, m, h, d.' : 'Use /timer 5m [title] or /remind 2m text. Units: s, m, h, d.';
+    args = { action: name, seconds, ...(title ? { title } : {}) };
+  } else if (name === 'timers') {
+    if (argument) return 'Usage: /timers';
+    args = { action: 'status' };
+  } else if (name === 'remaining') {
+    if (argument && !clockId.test(argument)) return 'Usage: /remaining [ID from /timers]';
+    args = argument ? { action: 'status', id: argument } : { action: 'status' };
+  } else {
+    if (!clockId.test(argument)) return 'Usage: /cancel_clock ID (from /timers)';
+    args = { action: 'cancel', id: argument };
+  }
+  try {
+    signal?.throwIfAborted();
+    const result = await execute(requestId, args, signal);
+    signal?.throwIfAborted();
+    if (name === 'timers') {
+      if (!Array.isArray(result?.objects)) throw new Error('Missing clock result.');
+      return clockList(result.objects, ru);
+    }
+    if (name === 'remaining') {
+      const rows = argument ? [result] : result?.objects;
+      if (!Array.isArray(rows)) throw new Error('Missing clock result.');
+      const timers = rows.filter((row) => row?.kind === 'timer' && active(row) && Number.isFinite(row.remainingMs));
+      if (timers.length !== 1) return clockList(timers, ru);
+      return (ru ? 'Осталось: ' : 'Remaining: ') + timeText(timers[0].remainingMs) + '\nID: ' + timers[0].id;
+    }
+    if (result?.ok !== true || !clockId.test(result.object?.id ?? '') ||
+        (name === 'cancel_clock' ? result.object.state !== 'cancelled' : result.object.kind !== (name === 'remind' ? 'reminder' : 'timer')))
+      throw new Error('Clock operation not confirmed.');
+    return (name === 'cancel_clock'
+      ? (ru ? 'Отменено.' : 'Cancelled.')
+      : (ru ? 'Создано: ' : 'Created: ') + timeText(result.object.remainingMs ?? args.seconds * 1000)) +
+      '\nID: ' + result.object.id;
+  } catch {
+    return ru ? 'Операция не подтверждена. Проверьте /timers и настройки CapriCore; не повторяйте её вслепую.' : 'Operation not confirmed. Check /timers and CapriCore Settings before retrying.';
+  }
 }
