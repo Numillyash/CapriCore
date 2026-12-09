@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Manual acceptance of the actual desktop Settings path with a dedicated test bot.
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { createInterface } from 'node:readline/promises';
+import path from 'node:path';
+import { _electron } from './sandboxed-electron.mjs';
+import { settingsView } from './settings-view.mjs';
+import { root } from '../../packages/runtime/src/host/paths.mjs';
+
+if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY ||
+    !process.argv.includes('--dedicated-test-bot'))
+  throw new Error('Run interactively on Windows with --dedicated-test-bot.');
+if (process.env.DEBUG || process.env.PWDEBUG || process.env.NODE_DEBUG)
+  throw new Error('Disable debug tracing before entering credentials.');
+
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+let folder, server, application;
+let stage = 'confirmation';
+try {
+  const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
+  if (confirm !== 'TEST') throw new Error('Cancelled.');
+  stage = 'launch';
+  const parent = path.join(root, '.runtime', 'telegram-desktop-live');
+  mkdirSync(parent, { recursive: true });
+  folder = mkdtempSync(path.join(parent, 'run-'));
+  server = createServer((_request, response) => {
+    response.setHeader('content-type', 'application/json');
+    response.end('{"data":[]}');
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const env = {
+    ...process.env,
+    TEMP: folder,
+    TMP: folder,
+    CAPRI_DESKTOP_VERIFICATION_DIR: folder,
+    CAPRI_DESKTOP_VERIFICATION_PORT: String(server.address().port),
+    CAPRI_DESKTOP_VERIFICATION_SKIP_START: '1',
+    CAPRI_DESKTOP_VERIFICATION_ASR: '0',
+    CAPRI_DESKTOP_VERIFICATION_VOICE: '0',
+    CAPRI_DESKTOP_VERIFICATION_ROUTER: '0',
+  };
+  delete env.ELECTRON_RUN_AS_NODE;
+  application = await _electron.launch({
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [path.join(root, 'apps/desktop/main.mjs'), '--verification', '--telegram-live-verification'],
+    env,
+    timeout: 60000,
+  });
+  const primary = await application.firstWindow();
+  await primary.waitForFunction(() => document.body.dataset.phase === 'ready');
+  const page = await settingsView(application, 'telegram');
+  console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings.');
+  console.log('Save connection, enable Telegram in Skills, then Refresh status.');
+  stage = 'manual-pairing';
+  await terminal.question('Press Enter after connected status and /ping, custom command, test notification checks.\n');
+  const status = await page.evaluate(() => window.capri.telegramStatus());
+  console.log('Service status:', JSON.stringify(status));
+  if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
+    throw new Error('Connected state with zero send failures required.');
+  stage = 'disable';
+  await terminal.question('Disable Telegram using its Skills toggle, then press Enter.\n');
+  const disabled = await page.evaluate(() => window.capri.telegramStatus());
+  console.log('Disabled status:', JSON.stringify(disabled));
+  if (disabled.enabled || disabled.phase !== 'off') throw new Error('Skill did not stop.');
+  stage = 'reenable';
+  await terminal.question('Enable Telegram again, Refresh status, verify /ping, then press Enter.\n');
+  const resumed = await page.evaluate(() => window.capri.telegramStatus());
+  console.log('Re-enabled status:', JSON.stringify(resumed));
+  if (!resumed.enabled || resumed.phase !== 'connected' || resumed.sendFailures !== 0)
+    throw new Error('Skill did not reconnect.');
+  console.log('Desktop lifecycle status checks PASS. Message receipt remains a manual observation.');
+} catch (error) {
+  console.error('Desktop live acceptance did not complete. Stage:', stage);
+  if (stage === 'launch') console.error(error?.stack ?? String(error));
+  process.exitCode = 1;
+} finally {
+  terminal.close();
+  if (application) {
+    try { await application.close(); } catch { process.exitCode = 1; }
+  }
+  if (server) {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+  if (folder) {
+    try { rmSync(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); }
+    catch { console.warn('Temporary encrypted test state remains at:', folder); }
+  }
+}

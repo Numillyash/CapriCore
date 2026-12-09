@@ -550,6 +550,14 @@ if (
 ) {
   throw new Error('Verification state must be inside this project’s .runtime directory');
 }
+// Explicit, isolated manual acceptance only. Ordinary verification stays offline.
+const telegramLiveVerification = process.argv.includes('--telegram-live-verification');
+if (telegramLiveVerification && (
+  !verification ||
+  process.env.CAPRI_DESKTOP_VERIFICATION_SKIP_START !== '1' ||
+  !verificationFolder ||
+  !path.resolve(verificationFolder).startsWith(path.join(root, '.runtime', 'telegram-desktop-live') + path.sep)
+)) throw new Error('Telegram live verification requires an isolated desktop test profile.');
 const state = verification
   ? path.join(verificationFolder, 'desktop')
   : path.join(root, 'data/desktop');
@@ -3327,7 +3335,7 @@ async function initializeDesktop() {
   const telegram = new TelegramService({
     root: verification ? verificationFolder : root,
     storage: credentialStorage(safeStorage),
-    enabled: () => !verification && skillEnabled('capri.telegram'),
+    enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
     fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options),
     applyProxy: async (options) => {
       const transport = session.fromPartition('capri-telegram', { cache: false });
@@ -9743,7 +9751,7 @@ async function initializeDesktop() {
     });
     const telegramSettings = (command, input, role) => {
       if (role !== 'settings') throw new Error('Telegram configuration is available only in Settings.');
-      if (verification && !['snapshot', 'listCommands', 'saveCommands'].includes(command))
+      if (verification && !telegramLiveVerification && !['snapshot', 'listCommands', 'saveCommands'].includes(command))
         throw new Error('Telegram network operations are disabled in desktop verification.');
       return callSkill('capri.telegram', command, input, { source: role });
     };
@@ -12480,7 +12488,7 @@ async function initializeDesktop() {
           window.once('ready-to-show', () => {
             if (!shuttingDown) void settingsHost.open('models', 'hf-query').catch(console.error);
           });
-        if (!verification && skillEnabled('capri.telegram')) void callSkill('capri.telegram', 'start');
+        if ((!verification || telegramLiveVerification) && skillEnabled('capri.telegram')) void callSkill('capri.telegram', 'start');
         if (skillEnabled('capri.discord-presence')) callSkill('capri.discord-presence', 'start');
         window.on('minimize', resetCallAudio);
         powerMonitor.on('unlock-screen', () => {
