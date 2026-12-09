@@ -112,3 +112,111 @@ test('Telegram structured commands operate on the native durable clock via sourc
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('native clock due events queue owner Telegram notifications independently, with consent and durable receipts', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-due-'));
+  let wall = 101000, mono = 0, stored, outcome = 'ok', enabled = true, clocksEnabled = true;
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  const sends = [], local = [];
+  const storage = {
+    available: async () => true,
+    encrypt: async (value) => { stored = value; return Buffer.from('fake-ciphertext'); },
+    decrypt: async () => stored,
+  };
+  const api = async (url, options) => {
+    const method = url.split('/').at(-1), body = JSON.parse(options.body);
+    let result = true;
+    if (method === 'getMe') result = { id: 123, is_bot: true };
+    else if (method === 'getWebhookInfo') result = { url: '' };
+    else if (method === 'getUpdates') return new Promise((_, reject) => {
+      if (options.signal.aborted) reject(Error('abort'));
+      else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+    });
+    else if (method === 'sendMessage') {
+      sends.push(body);
+      if (outcome === 'rate') return Response.json({ ok: false, error_code: 429, parameters: { retry_after: 2 } }, { status: 429 });
+      if (outcome === 'ambiguous') throw Error('unconfirmed response');
+      result = { message_id: sends.length, chat: { id: Number(body.chat_id) } };
+    }
+    return Response.json({ ok: true, result });
+  };
+  const options = { root, storage, enabled: () => enabled, clocksEnabled: () => clocksEnabled, fetchImpl: api, now: () => wall };
+  let service = new TelegramService(options);
+  const clock = new TimeService({
+    file: path.join(root, 'time.sqlite'), now: () => wall, monotonic: () => mono,
+    deliver: async (object) => {
+      local.push(object);
+      await service.enqueueClockNotification(object);
+    },
+  });
+  const advance = (ms) => { wall += ms; mono += ms; };
+  const start = async () => {
+    await service.start();
+    for (let i = 0; i < 100 && !service.activeConfig; i++) await new Promise((r) => setTimeout(r, 5));
+    assert(service.activeConfig);
+  };
+  const createDue = async (id, title) => {
+    await clock.execute(id, { action: 'remind', seconds: 1, title });
+    advance(1100);
+    await clock.tick();
+  };
+  try {
+    await service.configure(config);
+    await start();
+    clearInterval(service.notificationTimer);
+    await createDue('before-consent', 'Private before opt-in');
+    assert.equal(local.length, 1);
+    assert.equal(service.notificationState(config).items.length, 0);
+    assert.match(service.notificationReply('/notify_on', 'guest', 'en', config), /unavailable/);
+    assert.equal(service.notificationState(config).enabled, false);
+    assert.match(service.notificationReply('/notify_on', 'owner', 'en', config), /enabled/);
+    await createDue('after-consent', 'Tea');
+    assert.equal(local.length, 2);
+    assert.equal(sends.length, 0);
+    assert.equal(service.notificationState(config).items[0].state, 'pending');
+    assert.equal(await service.enqueueClockNotification(local.at(-1)), true);
+    assert.equal(service.notificationState(config).items.length, 1);
+    outcome = 'rate';
+    await service.pumpNotifications();
+    assert.equal(service.notificationState(config).items[0].state, 'pending');
+    await service.pumpNotifications();
+    assert.equal(sends.length, 1);
+    advance(2100);
+    outcome = 'ok';
+    await service.pumpNotifications();
+    assert.equal(service.notificationState(config).items[0].state, 'sent');
+    assert.equal(service.notificationState(config).items[0].text, '');
+    assert(sends.every((message) => message.chat_id === '111'));
+    assert.equal(sends.at(-1).text, 'Reminder: Tea');
+    await createDue('uncertain', 'Uncertain');
+    outcome = 'ambiguous';
+    await service.pumpNotifications();
+    assert.equal(service.notificationState(config).items.at(-1).state, 'uncertain');
+    const beforeRestart = sends.length;
+    await createDue('restart', 'After restart');
+    await service.close();
+    service = new TelegramService(options);
+    await start();
+    clearInterval(service.notificationTimer);
+    outcome = 'ok';
+    await service.pumpNotifications();
+    assert.equal(sends.length, beforeRestart + 1);
+    assert.equal(sends.at(-1).text, 'Reminder: After restart');
+    await service.pumpNotifications();
+    assert.equal(sends.length, beforeRestart + 1);
+    assert.equal(service.notificationState(config).items[1].state, 'uncertain');
+    await createDue('optout', 'Cancelled by opt-out');
+    assert.match(service.notificationReply('/notify_off', 'owner', 'en', config), /disabled/);
+    await service.pumpNotifications();
+    assert.equal(sends.length, beforeRestart + 1);
+    assert.equal(service.notificationState(config).items.at(-1).state, 'cancelled');
+    assert.equal(service.notificationState({ ...config, ownerId: '333' }).enabled, false);
+    assert(!fs.readFileSync(service.notificationsFile, 'utf8').includes(config.token));
+    assert(!fs.readFileSync(service.notificationsFile, 'utf8').includes('Cancelled by opt-out'));
+  } finally {
+    clock.close();
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
