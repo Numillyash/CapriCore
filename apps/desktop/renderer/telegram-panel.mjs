@@ -88,6 +88,7 @@ export class TelegramPanel {
         <p id="telegram-connection-error" class="telegram-feedback" data-tone="error" role="alert"></p>
         <p id="telegram-status" role="status"></p>
         <p id="telegram-menu-status" role="status"></p>
+        <p id="telegram-test-result" role="status"></p>
         <div class="settings-actions">
           <button id="telegram-refresh" type="button">Refresh status</button>
           <button id="telegram-test" type="button">Send test notification</button>
@@ -105,6 +106,12 @@ export class TelegramPanel {
     document.getElementById('companion').append(this.panel);
     this.get = (name) => this.panel.querySelector('#telegram-' + name);
     this.networkDisabled = false;
+    this.statusEpoch = 0;
+    this.statusReading = false;
+    const statusTimer = setInterval(() => {
+      if (!this.panel.hidden && !document.hidden) void this.refreshStatus();
+    }, 1000);
+    window.addEventListener('pagehide', () => clearInterval(statusTimer), { once: true });
     for (const id of ['token','owner','guest','proxy-uri']) this.get(id).addEventListener('input', () => {
       this.get(id).removeAttribute('aria-invalid');
       this.get('connection-error').textContent = '';
@@ -160,12 +167,12 @@ export class TelegramPanel {
     this.get('save-commands').onclick = async () => {
       if (!this.commandsLoaded || this.commandsSaving) return;
       this.commandsSaving = true;
+      this.statusEpoch++;
       this.get('command-list').inert = true;
       this.get('save-commands').disabled = this.get('add-command').disabled = true;
       try {
         const plan = commandSavePlan(this.commandRows, this.savedRows);
         const saved = await api.saveTelegramCommands(plan.commands);
-        if (this.value?.enabled) this.get('menu-status').textContent = this.ui.text('Telegram command menu synchronization pending.');
         this.commandErrors.clear();
         let cursor = 0;
         for (const entry of plan.entries) {
@@ -196,14 +203,32 @@ export class TelegramPanel {
     this.get('refresh').onclick = () => this.open();
     this.get('test').onclick = () => this.action(() => api.testTelegram(), 'Test notification sent.');
   }
+  async refreshStatus() {
+    if (this.busy || this.commandsSaving || this.statusReading) return;
+    this.statusReading = true;
+    const epoch = this.statusEpoch;
+    try {
+      const value = await this.api.telegramStatus();
+      if (epoch !== this.statusEpoch || this.busy || this.commandsSaving ||
+          this.panel.hidden || document.hidden) return;
+      if (JSON.stringify(value) !== JSON.stringify(this.value)) this.show(value);
+    } catch {
+      // Do not turn a transient local IPC failure into a network failure or a popup.
+      // Manual Refresh remains available for explicit diagnostics.
+    } finally {
+      this.statusReading = false;
+    }
+  }
   async action(run, success, connection = false) {
     if (this.busy) return;
     this.busy = true;
+    this.statusEpoch++;
+    this.get('test-result').textContent = '';
     for (const id of ['save', 'remove', 'refresh', 'test']) this.get(id).disabled = true;
     try {
       const value = await run();
       this.show(value);
-      if (success && value?.phase) this.get('status').textContent = this.ui.text(success);
+      if (success && value?.phase) this.get('test-result').textContent = this.ui.text(success);
     }
     catch (error) {
       if (connection) {
@@ -222,6 +247,8 @@ export class TelegramPanel {
   show(value) {
     if (!value || typeof value.phase !== 'string') return;
     this.value = value;
+    this.get('status').dataset.phase = value.phase;
+    this.get('menu-status').dataset.phase = value.menuPhase ?? 'off';
     if (typeof value.networkDisabled === 'boolean') this.networkDisabled = value.networkDisabled;
     this.get('offline-notice').hidden = !this.networkDisabled;
     this.get('offline-notice').textContent = this.networkDisabled ? this.ui.text('OFFLINE TEST MODE — Telegram network is disabled. Use synthetic values only. To connect a real bot, launch the live Desktop test.') : '';
