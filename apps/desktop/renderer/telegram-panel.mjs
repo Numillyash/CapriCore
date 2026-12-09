@@ -88,7 +88,7 @@ export class TelegramPanel {
         <p id="telegram-connection-error" class="telegram-feedback" data-tone="error" role="alert"></p>
         <p id="telegram-status" role="status"></p>
         <p id="telegram-menu-status" role="status"></p>
-        <p id="telegram-test-result" role="status"></p>
+        <p id="telegram-test-result" class="telegram-feedback" data-tone="success" role="status"></p>
         <div class="settings-actions">
           <button id="telegram-refresh" type="button">Refresh status</button>
           <button id="telegram-test" type="button">Send test notification</button>
@@ -106,12 +106,17 @@ export class TelegramPanel {
     document.getElementById('companion').append(this.panel);
     this.get = (name) => this.panel.querySelector('#telegram-' + name);
     this.networkDisabled = false;
+    this.feedbackTimers = new Map();
     this.statusEpoch = 0;
     this.statusReading = false;
     const statusTimer = setInterval(() => {
       if (!this.panel.hidden && !document.hidden) void this.refreshStatus();
     }, 1000);
-    window.addEventListener('pagehide', () => clearInterval(statusTimer), { once: true });
+    window.addEventListener('pagehide', () => {
+      clearInterval(statusTimer);
+      for (const timer of this.feedbackTimers.values()) clearTimeout(timer);
+      this.feedbackTimers.clear();
+    }, { once: true });
     for (const id of ['token','owner','guest','proxy-uri']) this.get(id).addEventListener('input', () => {
       this.get(id).removeAttribute('aria-invalid');
       this.get('connection-error').textContent = '';
@@ -168,11 +173,13 @@ export class TelegramPanel {
       if (!this.commandsLoaded || this.commandsSaving) return;
       this.commandsSaving = true;
       this.statusEpoch++;
+      this.clearFeedback('commands-result');
       this.get('command-list').inert = true;
       this.get('save-commands').disabled = this.get('add-command').disabled = true;
       try {
         const plan = commandSavePlan(this.commandRows, this.savedRows);
         const saved = await api.saveTelegramCommands(plan.commands);
+        this.markMenuPending();
         this.commandErrors.clear();
         let cursor = 0;
         for (const entry of plan.entries) {
@@ -186,10 +193,13 @@ export class TelegramPanel {
         const invalid = this.commandErrors.size;
         this.commandsDirty = invalid > 0;
         if (invalid) this.selectedCommand = plan.entries.find(entry=>entry.error).index;
-        this.get('commands-result').dataset.tone = invalid ? 'warning' : 'success';
-        this.get('commands-result').textContent = invalid
-          ? this.ui.text('Valid commands saved. Invalid drafts were not applied; previously saved versions remain active.') + ' (' + invalid + ')'
-          : this.ui.text('Commands saved.');
+        this.setFeedback(
+          'commands-result',
+          invalid
+            ? this.ui.text('Valid commands saved. Invalid drafts were not applied; previously saved versions remain active.') + ' (' + invalid + ')'
+            : this.ui.text('Commands saved.'),
+          invalid ? 'warning' : 'success',
+        );
         this.renderCommands();
       } catch (error) { this.onError(error.message); }
       finally {
@@ -202,6 +212,35 @@ export class TelegramPanel {
     this.get('add-command').disabled = this.get('save-commands').disabled = true;
     this.get('refresh').onclick = () => this.open();
     this.get('test').onclick = () => this.action(() => api.testTelegram(), 'Test notification sent.');
+  }
+  clearFeedback(name) {
+    clearTimeout(this.feedbackTimers.get(name));
+    this.feedbackTimers.delete(name);
+    this.get(name).textContent = '';
+  }
+  setFeedback(name, message, tone = 'success') {
+    this.clearFeedback(name);
+    const element = this.get(name);
+    element.dataset.tone = tone;
+    element.textContent = message;
+    if (tone === 'success') {
+      const timer = setTimeout(() => {
+        if (this.feedbackTimers.get(name) === timer) this.clearFeedback(name);
+      }, 5000);
+      this.feedbackTimers.set(name, timer);
+    }
+  }
+  markMenuPending() {
+    if (!this.value?.enabled || !['connecting', 'connected', 'waiting'].includes(this.value.phase)) return;
+    // Invalidate the previously rendered synced snapshot immediately, even if
+    // the service completes the new sync before the next status read.
+    this.value = { ...this.value, menuPhase: 'pending' };
+    this.renderMenuStatus('pending');
+  }
+  renderMenuStatus(phase) {
+    const menus = { pending:'Telegram command menu synchronization pending.', synced:'Telegram command menus synchronized.', partial:'Some command menus could not be updated. Start the bot in Telegram; synchronization will retry.', off:'' };
+    this.get('menu-status').dataset.phase = phase ?? 'off';
+    this.get('menu-status').textContent = this.ui.text(menus[phase] ?? '');
   }
   async refreshStatus() {
     if (this.busy || this.commandsSaving || this.statusReading) return;
@@ -223,12 +262,12 @@ export class TelegramPanel {
     if (this.busy) return;
     this.busy = true;
     this.statusEpoch++;
-    this.get('test-result').textContent = '';
+    this.clearFeedback('test-result');
     for (const id of ['save', 'remove', 'refresh', 'test']) this.get(id).disabled = true;
     try {
       const value = await run();
       this.show(value);
-      if (success && value?.phase) this.get('test-result').textContent = this.ui.text(success);
+      if (success && value?.phase) this.setFeedback('test-result', this.ui.text(success));
     }
     catch (error) {
       if (connection) {
@@ -248,7 +287,7 @@ export class TelegramPanel {
     if (!value || typeof value.phase !== 'string') return;
     this.value = value;
     this.get('status').dataset.phase = value.phase;
-    this.get('menu-status').dataset.phase = value.menuPhase ?? 'off';
+    if (value.phase !== 'connected') this.clearFeedback('test-result');
     if (typeof value.networkDisabled === 'boolean') this.networkDisabled = value.networkDisabled;
     this.get('offline-notice').hidden = !this.networkDisabled;
     this.get('offline-notice').textContent = this.networkDisabled ? this.ui.text('OFFLINE TEST MODE — Telegram network is disabled. Use synthetic values only. To connect a real bot, launch the live Desktop test.') : '';
@@ -267,8 +306,7 @@ export class TelegramPanel {
       stopped: 'Telegram is stopped. Enable the skill again to reconnect.',
     };
     this.get('status').textContent = this.ui.text(messages[value.phase] ?? messages.failed);
-    const menus = { pending:'Telegram command menu synchronization pending.', synced:'Telegram command menus synchronized.', partial:'Some command menus could not be updated. Start the bot in Telegram; synchronization will retry.', off:'' };
-    this.get('menu-status').textContent = this.ui.text(menus[value.menuPhase] ?? '');
+    this.renderMenuStatus(value.menuPhase);
     this.get('remove').disabled = this.networkDisabled || !value.configured;
     this.get('test').disabled = this.networkDisabled || value.phase !== 'connected';
   }
