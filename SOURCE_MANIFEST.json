@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 15450,
-      "sha256": "34081065fc7db88e71f44ae251e134a5f9a3f36cf9f887e91ce2bdf6fdda0c12"
+      "bytes": 16127,
+      "sha256": "a003e249639c4c9709b376e9a13083d93c4a21c3d29cf382a3b20cb7c08d3e1f"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -10379,8 +10379,8 @@
     },
     {
       "path": "tools/verify/verify-telegram-desktop-live.mjs",
-      "bytes": 8596,
-      "sha256": "c255806fa1b5e2def2bef8703267cb584b4952ebe998fd81fea19d976b256a24"
+      "bytes": 11861,
+      "sha256": "9a50d1c767cd348ac9aee69b7086bf2f31962de26eeafb008778c1e09a453902"
     },
     {
       "path": "tools/verify/verify-telegram-live.mjs",
