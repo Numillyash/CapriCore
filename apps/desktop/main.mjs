@@ -9795,6 +9795,7 @@ async function initializeDesktop() {
     handle('capri:telegram-status', async (_value, { role }) => ({
       ...(await telegramSettings('snapshot', undefined, role)),
       networkDisabled: verification && !telegramLiveVerification,
+      ...(telegramLiveVerification ? { diagnostics: telegram.diagnostics() } : {}),
     }));
     handle('capri:telegram-configure', (value, { role }) =>
       telegramSettings('configure', value, role),
