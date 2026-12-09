@@ -2,7 +2,7 @@
 // Manual acceptance of the actual desktop Settings path with a dedicated test bot.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, existsSync, lstatSync, unlinkSync, rmdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -11,6 +11,8 @@ import path from 'node:path';
 import { _electron } from './sandboxed-electron.mjs';
 import { settingsView } from './settings-view.mjs';
 import { root } from '../../packages/runtime/src/host/paths.mjs';
+import { noLinks } from '../../packages/installer/src/policy.mjs';
+import { writeJsonAtomic } from '../../packages/runtime/src/atomic-json.mjs';
 
 if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY ||
     !process.argv.includes('--dedicated-test-bot'))
@@ -18,20 +20,59 @@ if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTT
 if (process.env.DEBUG || process.env.PWDEBUG || process.env.NODE_DEBUG)
   throw new Error('Disable debug tracing before entering credentials.');
 
-const terminal = createInterface({ input: process.stdin, output: process.stdout });
-let folder, server, application;
+let folder, server, application, lockOwned = false, closeFailed = false;
 let stage = 'confirmation';
+const parent = path.join(root, '.runtime', 'telegram-desktop-live');
+const cache = path.join(parent, 'test-bot.encrypted.json');
+const lock = path.join(parent, 'live.lock');
+const pairingMode = process.argv.includes('--pairing-only');
+const forget = process.argv.includes('--forget-test-bot');
+
+// Only the exact existing SafeStorage envelope is copied. Never decrypt in the
+// Node harness, cache a whole profile, read the installed app, or log its bytes.
+function readEncryptedPairing(file) {
+  noLinks(file);
+  const stat = lstatSync(file);
+  if (!stat.isFile() || stat.size > 8192) throw Error('Invalid encrypted test pairing.');
+  const record = JSON.parse(readFileSync(file, 'utf8'));
+  if (!record || Object.keys(record).sort().join(',') !== 'ciphertext,schemaVersion' ||
+      record.schemaVersion !== 1 || typeof record.ciphertext !== 'string' ||
+      !record.ciphertext || Buffer.from(record.ciphertext, 'base64').toString('base64') !== record.ciphertext)
+    throw Error('Invalid encrypted test pairing.');
+  return record;
+}
 const clockMode = process.argv.includes('--clock-notifications');
 const menuMode = process.argv.includes('--menu-memory');
 const uxMode = process.argv.includes('--menu-ux');
-if ([clockMode, menuMode, uxMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
+if ([clockMode, menuMode, uxMode, pairingMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
 try {
   const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
   if (confirm !== 'TEST') throw new Error('Cancelled.');
-  stage = 'launch';
-  const parent = path.join(root, '.runtime', 'telegram-desktop-live');
+  stage = 'pairing-cache';
+  noLinks(parent);
   mkdirSync(parent, { recursive: true });
+  noLinks(lock);
+  try {
+    mkdirSync(lock);
+    lockOwned = true;
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      console.error('Another live verification may be running. Do not remove live.lock until all previous test processes have exited.');
+    }
+    throw error;
+  }
+  noLinks(cache);
+  if (forget && existsSync(cache)) unlinkSync(cache);
+  const restoredPairing = existsSync(cache);
+  const savedPairing = restoredPairing ? readEncryptedPairing(cache) : null;
   folder = mkdtempSync(path.join(parent, 'run-'));
+  const sessionPairing = path.join(folder, 'data', 'secrets', 'telegram.json');
+  if (savedPairing) {
+    noLinks(sessionPairing);
+    writeJsonAtomic(sessionPairing, savedPairing);
+  }
+  stage = 'launch';
   server = createServer((_request, response) => {
     response.setHeader('content-type', 'application/json');
     response.end('{"data":[]}');
@@ -75,12 +116,19 @@ try {
     throw new Error('Connection and command-menu synchronization not confirmed.');
   }
   let page = await launchDesktop();
-  console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings.');
-  console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
-  console.log('Wait for automatic connected status; do not press Refresh status.');
-  if (!clockMode && !menuMode && !uxMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
   stage = 'manual-pairing';
-  await terminal.question(clockMode || menuMode || uxMode
+  if (restoredPairing) {
+    console.log('Restored encrypted dedicated-test-bot pairing into a fresh isolated profile.');
+    await page.evaluate(() => window.capri.setSkill({ id: 'capri.telegram', enabled: true }));
+    await waitForMenu(page);
+    console.log('Cached pairing connected. No token entry needed.');
+  } else {
+    console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings (one time).');
+    console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
+  }
+  console.log('Wait for automatic connected status; do not press Refresh status.');
+  if (!clockMode && !menuMode && !uxMode && !pairingMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
+  await terminal.question(clockMode || menuMode || uxMode || pairingMode
     ? 'Press Enter after connected status and /ping.\n'
     : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
@@ -90,7 +138,13 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
-  if (uxMode) {
+  stage = 'pairing-save';
+  noLinks(cache);
+  writeJsonAtomic(cache, readEncryptedPairing(sessionPairing));
+  console.log('Encrypted dedicated-test-bot pairing saved locally for subsequent runs.');
+  if (pairingMode) {
+    console.log('Dedicated test pairing acceptance PASS. Fresh profile; no language model was started.');
+  } else if (uxMode) {
     stage = 'menu-ux';
     await page.evaluate(() => window.capri.setSkill({ id: 'capri.timers', enabled: true }));
     await waitForMenu(page);
@@ -259,20 +313,29 @@ try {
 } catch (error) {
   console.error('Desktop live acceptance did not complete. Stage:', stage);
   if (stage === 'launch') console.error(error?.stack ?? String(error));
+  else if (stage === 'pairing-cache' || stage === 'pairing-save')
+    console.error('Encrypted test pairing cache unavailable. No plaintext fallback. Use --forget-test-bot to pair again after confirming the prior run is closed.');
+  else if (stage === 'manual-pairing')
+    console.error('Pairing not confirmed. If cached credentials no longer work, rerun with --forget-test-bot.');
   else if (stage === 'automatic-status') console.error('Settings did not reflect connected and synchronized service state automatically.');
   else console.error('See the stage and sanitized status above; no credentials printed.');
   process.exitCode = 1;
 } finally {
   terminal.close();
   if (application) {
-    try { await application.close(); } catch { process.exitCode = 1; }
+    try { await application.close(); } catch { closeFailed = true; process.exitCode = 1; }
   }
   if (server) {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   }
-  if (folder) {
+  if (folder && !closeFailed) {
     try { rmSync(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); }
     catch { console.warn('Temporary encrypted test state remains at:', folder); }
+  }
+  if (lockOwned && !closeFailed) {
+    try { rmdirSync(lock); } catch { console.warn('Live test lock remains. Check that the prior run has exited.'); }
+  } else if (lockOwned) {
+    console.warn('Live test lock retained because Electron shutdown was not confirmed.');
   }
 }
