@@ -64,3 +64,13 @@ test('Telegram proxy configuration validates trusted endpoints', async () => {
   assert.equal(proxyOptions({mode:'explicit',uri:'socks5://127.0.0.1:1080'}).proxyRules,'socks5://127.0.0.1:1080');
   for(const uri of ['http://u:p@localhost:8080','http://localhost:8080/path','http://localhost:8080?x','http://localhost','file:///tmp/x','http://localhost:99999']) assert.throws(()=>proxyOptions({mode:'explicit',uri}));
 });
+
+import { commandSavePlan, connectionInputError } from '../apps/desktop/renderer/telegram-panel.mjs';
+test('partial save preserves committed versions and rejects colliding renames', () => {
+  const row=(name,text='ok')=>({name,action:'reply',access:'owner',text});
+  const rename=row('b'), invalid=row('','');
+  const plan=commandSavePlan([rename,invalid,row('a'),row('/c')],new Map([[rename,row('a')],[invalid,row('b')]]));
+  assert.deepEqual(plan.commands.map(x=>x.name),['a','b','c']);
+  assert.equal(plan.entries.filter(x=>x.error).length,3);
+  assert.equal(connectionInputError({ownerId:'',guestId:'',token:'',proxy:{mode:'system',uri:''}}).field,'owner');
+});

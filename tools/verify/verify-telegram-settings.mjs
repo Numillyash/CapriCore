@@ -57,6 +57,12 @@ try {
   assert.equal(await page.locator('#telegram-remove').isDisabled(), true);
   report.checks.push('Actual Settings panel, default-off status, masked empty token, disabled test/remove');
   await page.screenshot({ path: path.join(folder, 'telegram-settings.png') });
+  await page.locator('#telegram-token').fill('123:' + 'a'.repeat(30));
+  await page.locator('#telegram-save').click();
+  assert.match(await page.locator('#telegram-connection-error').textContent(), /owner Telegram user ID/);
+  assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
+  await page.locator('#telegram-token').fill('');
+  report.checks.push('Missing owner is explained locally without dropping typed token or contacting Telegram');
   await page.locator('#telegram-add-command').click();
   await page.locator('#telegram-edit-command-name').fill('hello');
   await page.locator('#telegram-edit-reply-text').fill('Synthetic fixture');
@@ -78,6 +84,20 @@ try {
   await page.waitForFunction(async () => (await window.capri.telegramCommands()).length === 1);
   assert.equal((await page.evaluate(() => window.capri.telegramCommands()))[0].name, 'check');
   report.checks.push('Create, edit, select, save and remove custom commands through actual Settings IPC');
+  await page.locator('#telegram-add-command').click();
+  await page.locator('#telegram-edit-command-name').fill('unfinished');
+  await page.locator('#telegram-add-command').click();
+  await page.locator('#telegram-edit-command-name').fill('/test2');
+  await page.locator('#telegram-edit-reply-text').fill('TEST2');
+  await page.locator('#telegram-save-commands').click();
+  await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent.includes('Invalid drafts'));
+  assert.deepEqual((await page.evaluate(() => window.capri.telegramCommands())).map(row=>row.name), ['check','test2']);
+  assert.equal(await page.locator('#telegram-edit-command-name').inputValue(), 'unfinished');
+  await page.locator('#telegram-edit-reply-text').fill('fixed');
+  await page.locator('#telegram-save-commands').click();
+  await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent === 'Commands saved.');
+  assert.deepEqual((await page.evaluate(() => window.capri.telegramCommands())).map(row=>row.name), ['check','unfinished','test2']);
+  report.checks.push('Partial command save preserves invalid draft and applies independent valid commands');
   report.passed = true;
   if (process.argv.includes('--inspect')) {
     console.log('Isolated verification window. Do not enter real credentials.');
