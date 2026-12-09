@@ -113,7 +113,7 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
     rows.push([nav(say('‹ Timers', '‹ Таймеры'), 'clock')]);
   } else if (page === 'notify_confirm' && allowClock && !notificationsEnabled) {
     text = say('Allow future timer titles and reminder text to be sent to this Telegram chat?', 'Разрешить передачу названий будущих таймеров и текста напоминаний в этот чат Telegram?');
-    rows.push([act(say('Confirm enable', 'Подтвердить'), 'notify_on'), nav(say('Cancel', 'Отмена'), 'notifications')]);
+    rows.push([act(say('Confirm enable', 'Подтвердить'), 'notify_on'), nav(say('❌ Cancel', '❌ Отмена'), 'notifications')]);
   } else if (page === 'memory' && allowMemory) {
     text = say('🧠 Ordinary memory\nTelegram access: ' + (memoryAccess ? 'ON' : 'OFF') + '\nPrivate Memory is excluded.', '🧠 Обычная память\nДоступ из Telegram: ' + (memoryAccess ? 'ВКЛ' : 'ВЫКЛ') + '\nPrivate Memory недоступна.');
     if (memoryAccess) {
@@ -123,7 +123,7 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
     } else rows.push([nav(say('Allow access', 'Разрешить доступ'), 'memory_confirm')]);
   } else if (page === 'memory_confirm' && allowMemory && !memoryAccess) {
     text = say('Allow ordinary saved facts from CapriCore to be sent to this Telegram chat? Private Memory remains inaccessible.', 'Разрешить передачу обычных сохранённых фактов CapriCore в этот чат Telegram? Private Memory останется недоступной.');
-    rows.push([act(say('Confirm access', 'Подтвердить'), 'memory_on'), nav(say('Cancel', 'Отмена'), 'memory')]);
+    rows.push([act(say('Confirm access', 'Подтвердить'), 'memory_on'), nav(say('❌ Cancel', '❌ Отмена'), 'memory')]);
   } else if (page === 'custom' && customRows.length) {
     text = say('⚙ Custom commands\nChoose an action.', '⚙ Свои команды\nВыберите действие.');
     for (const row of customRows) rows.push([act('/' + row.name, row.name)]);
@@ -255,5 +255,5 @@ export function commandPrompt(command, lang) {
     remember: ['Reply with one fact to save (no credentials).', 'Ответьте одним фактом для сохранения (без секретов).'],
     recall: ['Reply with search text.', 'Ответьте поисковым текстом.'],
   };
-  return Object.hasOwn(prompts, command) ? prompts[command][ru ? 1 : 0] + (ru ? '\nДля отмены отправьте /menu.' : '\nSend /menu to cancel.') : null;
+  return Object.hasOwn(prompts, command) ? prompts[command][ru ? 1 : 0] + (ru ? '\nИспользуйте «Ответить» на это сообщение.' : '\nUse Reply on this message.') : null;
 }
