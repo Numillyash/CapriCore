@@ -1309,8 +1309,8 @@
     },
     {
       "path": "apps/desktop/main.mjs",
-      "bytes": 494847,
-      "sha256": "2948d6e34368a8ed8339ff0188524015c018dd3989037704db9c0919e0e73a85"
+      "bytes": 498054,
+      "sha256": "cbecf73791a4bfd2fe6c2b5fc3839722e8b813bef5526d274d413b21d8533d6c"
     },
     {
       "path": "apps/desktop/main/access-ipc.mjs",
@@ -1509,8 +1509,8 @@
     },
     {
       "path": "apps/desktop/main/resources.mjs",
-      "bytes": 14563,
-      "sha256": "094eba4f489b74d06502843830cce19fc092ecae1f2448b924f4966c4343f27c"
+      "bytes": 14587,
+      "sha256": "b9976f535d1aa2a625581b2961133add09b2c1bfc2350407ab5684f50c9a94cb"
     },
     {
       "path": "apps/desktop/main/screen-form-state.mjs",
@@ -1529,8 +1529,8 @@
     },
     {
       "path": "apps/desktop/main/settings-channels.mjs",
-      "bytes": 3996,
-      "sha256": "5714433a42634e88e3605800c3a0ac814214d4359277e8e5f75c11027adc8f5b"
+      "bytes": 4136,
+      "sha256": "6528218841cfd0b053e863c7ed0fa07a5528d71c5d9b171e4cc107917948bbc8"
     },
     {
       "path": "apps/desktop/main/settings-window.mjs",
@@ -1544,8 +1544,8 @@
     },
     {
       "path": "apps/desktop/main/skill-settings.mjs",
-      "bytes": 5562,
-      "sha256": "a3c73af1b075ae9beb2ac70442b92643ef42ab701ded4a2ea5497a3cae82d808"
+      "bytes": 5601,
+      "sha256": "6ab29ca35ca1f6e96aadfdbface649788fb1d4469fd68178e934fcd55c102fb4"
     },
     {
       "path": "apps/desktop/main/stable-bounds.mjs",
@@ -1764,8 +1764,8 @@
     },
     {
       "path": "apps/desktop/preload.cjs",
-      "bytes": 22453,
-      "sha256": "bd03caf5aba2c9e8b39423e21d092e1a872efd1dd518ce9b6c337c76bd9ce8a3"
+      "bytes": 22930,
+      "sha256": "bee16e50379aa1065ab0eb97a2c4a34f8ccd6868b0a6cd4a2aa0561ef661ca23"
     },
     {
       "path": "apps/desktop/private-dialogue.mjs",
@@ -2699,8 +2699,8 @@
     },
     {
       "path": "apps/desktop/renderer/settings-app.mjs",
-      "bytes": 120658,
-      "sha256": "f94e074d79a241dd92cb6d7c0bc20b7f625e2d971d0ca14a5fcf20efd53029f7"
+      "bytes": 120898,
+      "sha256": "6cff815840a4dd9569de1f201e21a26b96f7d59433a7676f020fb84c11670eed"
     },
     {
       "path": "apps/desktop/renderer/settings-copy.mjs",
@@ -2764,8 +2764,8 @@
     },
     {
       "path": "apps/desktop/renderer/settings-registry.mjs",
-      "bytes": 3160,
-      "sha256": "54f77f87afefedbc8ab89d9688c6462fc6edca94b3428d04d0bbffb16c7af9d2"
+      "bytes": 3190,
+      "sha256": "aa63fce8556a1eec342645d60f8ae1d85107dfcf515ac6a02cbcea9cfd020b55"
     },
     {
       "path": "apps/desktop/renderer/settings-search.mjs",
@@ -2774,8 +2774,8 @@
     },
     {
       "path": "apps/desktop/renderer/settings.css",
-      "bytes": 60765,
-      "sha256": "fd6ec14dd807dd66ae452627ba1f185381bffded248cd5b528105167ecb7844c"
+      "bytes": 61679,
+      "sha256": "275d64d7f66d12650fcfcc3ac8d4fbd8b13fbb6f63fd1fe6ee0ea382be93c0a7"
     },
     {
       "path": "apps/desktop/renderer/settings.html",
@@ -2856,6 +2856,11 @@
       "path": "apps/desktop/renderer/system-music-capture.mjs",
       "bytes": 7136,
       "sha256": "ad7a2afca0823992bad430428e209caa8ad2f927b43e9b30164ca5d9a82a25b9"
+    },
+    {
+      "path": "apps/desktop/renderer/telegram-panel.mjs",
+      "bytes": 20365,
+      "sha256": "f62348f1487c38215acd6676cdb5bd2e44165b06131d739f4b209eafbdd031d2"
     },
     {
       "path": "apps/desktop/renderer/teleport-effects.mjs",
@@ -3101,6 +3106,11 @@
       "path": "apps/desktop/task-workflows.mjs",
       "bytes": 13368,
       "sha256": "d9734648d1b41ceb7f47a23a55e43b61ea7ed68f6af5c652616c8b6e1c2a3e70"
+    },
+    {
+      "path": "apps/desktop/telegram-service.mjs",
+      "bytes": 15305,
+      "sha256": "7b9a5451d8c2e7a4076d4e19a61223308f278e42a86dc6cdacba741a459ef640"
     },
     {
       "path": "apps/desktop/thinking-briefing.mjs",
@@ -4506,6 +4516,11 @@
       "path": "docs/support-payments.md",
       "bytes": 322,
       "sha256": "e8af17eec4c4a99a4b527cb21520c5f40a2bb701eba319cb0e614499dd1a7176"
+    },
+    {
+      "path": "docs/telegram-development.md",
+      "bytes": 9115,
+      "sha256": "e47ba95750baa2499dcd434bb95846e33f224459bb6887f6405c298c663fb050"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -6244,8 +6259,8 @@
     },
     {
       "path": "packages/skills/src/index.mjs",
-      "bytes": 907,
-      "sha256": "72dec009f5bf3fdcad20bdd4e4d9903b8be149dc94c75fa783599fc804bed779"
+      "bytes": 955,
+      "sha256": "14e908f3c2434d0da992ba1b28310de21c084a2a78c6b0d2c2df6ed0df16e8c4"
     },
     {
       "path": "packages/skills/src/media.mjs",
@@ -6264,8 +6279,18 @@
     },
     {
       "path": "packages/skills/src/settings-catalog.mjs",
-      "bytes": 31111,
-      "sha256": "1aa6dc6d18ec15dcd809f0315c7cdd2d8f0b2b8b7955ce3ac3bcb9650bc6d091"
+      "bytes": 41075,
+      "sha256": "0852467cc44a0f6202694a12ba1df5e795e322b9c55545e077ab19aa4948368d"
+    },
+    {
+      "path": "packages/skills/src/telegram.mjs",
+      "bytes": 1392,
+      "sha256": "fe62bbba493480fd93bcf559794c3a57d91107c4026a483509c0dfcb11985759"
+    },
+    {
+      "path": "packages/skills/src/telegram/commands.mjs",
+      "bytes": 5169,
+      "sha256": "a4ee44b1df13916dddc8e178a86260d609ad948a7d31e90390768925d04ce038"
     },
     {
       "path": "packages/skills/src/timers/conversation.mjs",
@@ -8513,6 +8538,16 @@
       "sha256": "6c776ed489d2affcc5a8149f7cb7937430d1c76620f53bae38e92d957fb3ac16"
     },
     {
+      "path": "tests/telegram-service.test.mjs",
+      "bytes": 3835,
+      "sha256": "468832a3096a9f1819edfc8afddcc90f3f792e2caecaeb4603a930d84a530abf"
+    },
+    {
+      "path": "tests/telegram-skill.test.mjs",
+      "bytes": 5860,
+      "sha256": "41686e6e5c47e2b130a6f0b71ec8d67a4353e869180c1618a67f584d953b7569"
+    },
+    {
       "path": "tests/temporary-folders.mjs",
       "bytes": 1068,
       "sha256": "ed867b6eabb4b97eefa5c853d80550f2921582f608673c168787a0b68a451e49"
@@ -9141,6 +9176,11 @@
       "path": "tools/configuration/configure-spotify.mjs",
       "bytes": 362,
       "sha256": "13b92d8ca124f0bad6f55663a50dd663693ea667a6302d3e2512b1115fadcd23"
+    },
+    {
+      "path": "tools/dev/enter-capri-dev.ps1",
+      "bytes": 1702,
+      "sha256": "65345a10551e605ff707cfc7bf569308c60c7df91d844a54bebeb826ffab4a62"
     },
     {
       "path": "tools/dev/graphify.mjs",
@@ -10336,6 +10376,21 @@
       "path": "tools/verify/verify-system-audio.mjs",
       "bytes": 6314,
       "sha256": "f096de4090a000e29014ada29535574e9f45564a50e6537790225c061e7165e2"
+    },
+    {
+      "path": "tools/verify/verify-telegram-desktop-live.mjs",
+      "bytes": 4920,
+      "sha256": "f0e38128fc6a1a05a503b45776bd733341e578319cba5f3d4cea9ae97ec684e5"
+    },
+    {
+      "path": "tools/verify/verify-telegram-live.mjs",
+      "bytes": 8475,
+      "sha256": "3256b74a8e9ab1179a02667f6343ec1baf7eba2574eb6653fa39e5b47346168a"
+    },
+    {
+      "path": "tools/verify/verify-telegram-settings.mjs",
+      "bytes": 7951,
+      "sha256": "44501188bcce7021b1dd8464aae03e1e52a0ef8bba49d588748cadfef862b3f6"
     },
     {
       "path": "tools/verify/verify-teleport-arrival.mjs",
