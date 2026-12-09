@@ -71,7 +71,7 @@ const visibleCustom = (custom, role) => custom.filter((row) =>
 export const MENU_ROUTES = Object.freeze({ '/start': 'home', '/help': 'home', '/menu': 'home', '/clock': 'clock', '/memory': 'memory', '/custom': 'custom' });
 
 /** Menu rendering and callback allowlist are derived from the same current capability snapshot. */
-export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false }) {
+export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false, memoryAccess = false, notificationsEnabled = false }) {
   if (!['owner', 'guest'].includes(role)) return null;
   const ru = isRussian(lang), say = (en, russian) => ru ? russian : en;
   const rows = [], actions = {};
@@ -85,7 +85,11 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
     actions[data] = { command: '/' + command };
     return { text: label, callback_data: data };
   };
-  const copy = (label, text) => ({ text: label, copy_text: { text } });
+  const prompt = (label, command) => {
+    const data = 'capri:p:' + command;
+    actions[data] = { prompt: command };
+    return { text: label, callback_data: data };
+  };
   const owner = role === 'owner';
   const customRows = visibleCustom(custom, role);
   const allowClock = owner && clocksEnabled, allowMemory = owner && memoryEnabled;
@@ -97,21 +101,29 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
     if (customRows.length) rows.push([nav(say('⚙ Custom commands', '⚙ Свои команды'), 'custom')]);
     rows.push([act(say('Connection check', 'Проверка связи'), 'ping'), act(say('Status', 'Статус'), 'status')]);
   } else if (page === 'clock' && allowClock) {
-    text = say('⏱ Timers and reminders\nCopy a template, paste it into the chat and edit the parameters before sending.\n/timer 5m [title]\n/remind 2m text\n/cancel_clock ID', '⏱ Таймеры и напоминания\nСкопируйте шаблон, вставьте в чат и измените параметры перед отправкой.\n/timer 5m [название]\n/remind 2m текст\n/cancel_clock ID');
-    rows.push([copy(say('Copy timer template', 'Шаблон таймера'), '/timer 5m'), copy(say('Copy reminder template', 'Шаблон напоминания'), '/remind 2m ')]);
+    text = say('⏱ Timers and reminders\nChoose an action. Direct commands also work: /timer 5m [title], /remind 2m text.', '⏱ Таймеры и напоминания\nВыберите действие. Прямые команды также работают: /timer 5m [название], /remind 2m текст.');
+    rows.push([prompt(say('Create timer', 'Создать таймер'), 'timer'), prompt(say('Create reminder', 'Напоминание'), 'remind')]);
     rows.push([act(say('Active clocks', 'Активные таймеры'), 'timers'), act(say('Remaining time', 'Осталось времени'), 'remaining')]);
-    rows.push([copy(say('Copy cancel command', 'Шаблон отмены'), '/cancel_clock ')]);
+    rows.push([prompt(say('Cancel clock', 'Отменить таймер'), 'cancel_clock')]);
     rows.push([nav(say('🔔 Notifications', '🔔 Уведомления'), 'notifications')]);
   } else if (page === 'notifications' && allowClock) {
-    text = say('🔔 Notifications\nEnable only if future clock titles and reminder text may be sent to this chat. Copy and send /notify_on or /notify_off to change permission.', '🔔 Уведомления\nРазрешайте только если названия таймеров и текст напоминаний можно передавать в этот чат. Скопируйте и отправьте /notify_on или /notify_off.');
-    rows.push([copy(say('Copy enable', 'Включить: копировать'), '/notify_on'), copy(say('Copy disable', 'Выключить: копировать'), '/notify_off')]);
+    text = say('🔔 Notifications\nDelivery: ' + (notificationsEnabled ? 'ON' : 'OFF') + '\nFuture timer titles and reminder text are sent only when enabled.', '🔔 Уведомления\nДоставка: ' + (notificationsEnabled ? 'ВКЛ' : 'ВЫКЛ') + '\nНазвания таймеров и текст напоминаний отправляются только с разрешения.');
+    rows.push([notificationsEnabled ? act(say('Disable delivery', 'Отключить доставку'), 'notify_off') : nav(say('Enable delivery', 'Включить доставку'), 'notify_confirm')]);
     rows.push([act(say('Delivery status', 'Статус доставки'), 'notifications')]);
     rows.push([nav(say('‹ Timers', '‹ Таймеры'), 'clock')]);
+  } else if (page === 'notify_confirm' && allowClock && !notificationsEnabled) {
+    text = say('Allow future timer titles and reminder text to be sent to this Telegram chat?', 'Разрешить передачу названий будущих таймеров и текста напоминаний в этот чат Telegram?');
+    rows.push([act(say('Confirm enable', 'Подтвердить'), 'notify_on'), nav(say('Cancel', 'Отмена'), 'notifications')]);
   } else if (page === 'memory' && allowMemory) {
-    text = say('🧠 Ordinary memory\nCopy and send /memory_on to authorize saved facts in this chat. Private Memory is excluded.\n/remember text\n/recall query\n/memory_off revokes access.', '🧠 Обычная память\nСкопируйте и отправьте /memory_on, чтобы разрешить передачу сохранённых фактов в этот чат. Private Memory недоступна.\n/remember текст\n/recall запрос\n/memory_off отзывает доступ.');
-    rows.push([copy(say('Copy save template', 'Шаблон записи'), '/remember '), copy(say('Copy search template', 'Шаблон поиска'), '/recall ')]);
-    rows.push([act(say('Saved facts', 'Сохранённые факты'), 'memories')]);
-    rows.push([copy(say('Copy enable access', 'Разрешить: копировать'), '/memory_on'), copy(say('Copy revoke access', 'Отозвать: копировать'), '/memory_off')]);
+    text = say('🧠 Ordinary memory\nTelegram access: ' + (memoryAccess ? 'ON' : 'OFF') + '\nPrivate Memory is excluded.', '🧠 Обычная память\nДоступ из Telegram: ' + (memoryAccess ? 'ВКЛ' : 'ВЫКЛ') + '\nPrivate Memory недоступна.');
+    if (memoryAccess) {
+      rows.push([prompt(say('Save fact', 'Запомнить'), 'remember'), prompt(say('Search facts', 'Найти'), 'recall')]);
+      rows.push([act(say('Saved facts', 'Сохранённые факты'), 'memories')]);
+      rows.push([act(say('Revoke access', 'Отозвать доступ'), 'memory_off')]);
+    } else rows.push([nav(say('Allow access', 'Разрешить доступ'), 'memory_confirm')]);
+  } else if (page === 'memory_confirm' && allowMemory && !memoryAccess) {
+    text = say('Allow ordinary saved facts from CapriCore to be sent to this Telegram chat? Private Memory remains inaccessible.', 'Разрешить передачу обычных сохранённых фактов CapriCore в этот чат Telegram? Private Memory останется недоступной.');
+    rows.push([act(say('Confirm access', 'Подтвердить'), 'memory_on'), nav(say('Cancel', 'Отмена'), 'memory')]);
   } else if (page === 'custom' && customRows.length) {
     text = say('⚙ Custom commands\nChoose an action.', '⚙ Свои команды\nВыберите действие.');
     for (const row of customRows) rows.push([act('/' + row.name, row.name)]);
@@ -123,7 +135,7 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
 export function callbackRole(query, config, botId) {
   const message = query?.message;
   if (typeof query?.id !== 'string' || !query.id || query.id.length > 128 ||
-      typeof query.data !== 'string' || !/^capri:[na]:[a-z0-9_]{1,32}$/u.test(query.data) ||
+      typeof query.data !== 'string' || !/^capri:[nap]:[a-z0-9_]{1,32}$/u.test(query.data) ||
       query.inline_message_id || query.game_short_name ||
       query.from?.is_bot !== false || message?.chat?.type !== 'private' ||
       String(message.chat.id) !== String(query.from.id) ||
@@ -230,4 +242,18 @@ export async function nativeClockReply(text, { role, lang, enabled, execute, req
   } catch {
     return ru ? 'Операция не подтверждена. Проверьте /timers и настройки CapriCore; не повторяйте её вслепую.' : 'Operation not confirmed. Check /timers and CapriCore Settings before retrying.';
   }
+}
+
+
+/** Fixed input prompts: only a reply to the specific bot message can supply an argument. */
+export function commandPrompt(command, lang) {
+  const ru = isRussian(lang);
+  const prompts = {
+    timer: ['Reply with duration and optional title, e.g. 5m Tea.', 'Ответьте длительностью и необязательным названием, например 5m Чай.'],
+    remind: ['Reply with duration and reminder text, e.g. 2m Check test.', 'Ответьте длительностью и текстом, например 2m Проверить тест.'],
+    cancel_clock: ['Reply with the exact clock ID from Active clocks.', 'Ответьте точным ID из списка активных таймеров.'],
+    remember: ['Reply with one fact to save (no credentials).', 'Ответьте одним фактом для сохранения (без секретов).'],
+    recall: ['Reply with search text.', 'Ответьте поисковым текстом.'],
+  };
+  return Object.hasOwn(prompts, command) ? prompts[command][ru ? 1 : 0] + (ru ? '\nДля отмены отправьте /menu.' : '\nSend /menu to cancel.') : null;
 }
