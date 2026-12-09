@@ -307,15 +307,19 @@ test('inline navigation edits one menu, dispatches permitted actions, rejects st
     assert.equal(requests.at(-1).body.message_id, 1);
     await tap('capri:a:timers');
     assert.equal(reads, 1);
-    assert.equal(requests.at(-1).method, 'sendMessage');
-    await tap('capri:a:notify_on');
+    assert.equal(requests.at(-1).method, 'editMessageReplyMarkup');
+    assert.equal(requests.at(-1).body.message_id, 1);
+    const moved = service.openMenus.get('owner').id;
+    assert.notEqual(moved, 1);
+    assert(requests.some((r) => r.method === 'sendMessage' && r.body.reply_markup?.inline_keyboard));
+    await tap('capri:a:notify_on', moved);
     assert.equal(requests.at(-1).method, 'answerCallbackQuery');
     assert.equal(service.notificationState(config).enabled, false);
     await tap('capri:a:timers', 1, 222);
     assert.equal(reads, 1);
     clocks = false;
     service.invalidateMenu();
-    await tap('capri:a:timers');
+    await tap('capri:a:timers', moved);
     assert.equal(reads, 1);
     assert.match(requests.at(-1).body.text, /expired/);
     await service.openMenu(config, 'guest', 'en', 'clock', signal);
@@ -345,23 +349,32 @@ test('menu prompts require a specific reply, permission changes are explicit, ol
     },
   });
   const signal = new AbortController().signal;
-  const tap = (data) => service.handleMenuCallback({ id: 'query', data, from: { id: 111, is_bot: false },
-    message: { message_id: service.openMenus.get('owner').id, date: 101, chat: { id: 111, type: 'private' }, from: { id: 123, is_bot: true } } },
+  const tap = (data, id = service.openMenus.get('owner')?.id ?? service.pendingInputs.get('owner')?.id) => service.handleMenuCallback({ id: 'query', data, from: { id: 111, is_bot: false },
+    message: { message_id: id, date: 101, chat: { id: 111, type: 'private' }, from: { id: 123, is_bot: true } } },
     config, '123', 'telegram:123:1', signal);
   try {
     await service.openMenu(config, 'owner', 'en', 'clock', signal);
     await tap('capri:p:timer');
-    assert.equal(requests.at(-1).body.reply_markup.force_reply, true);
     const pending = service.pendingInputs.get('owner');
+    assert.equal(requests.find((r) => r.body.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'capri:a:cancel_input').body.reply_markup.inline_keyboard[0][0].text, '❌ Cancel');
+    assert.equal(service.openMenus.has('owner'), false);
     const reply = { text: '5m Tea', reply_to_message: { message_id: pending.id, chat: { id: 111 }, from: { id: 123, is_bot: true } } };
     assert.equal(service.resolveInput({text:'unrelated'}, 'owner', config, '123'), null);
     assert.equal(service.resolveInput(reply, 'guest', config, '123'), null);
     assert.deepEqual(service.resolveInput(reply, 'owner', config, '123'), { text: '/timer 5m Tea' });
     assert.equal(service.resolveInput(reply, 'owner', config, '123'), null);
+    await service.sendMenuResult(config, 'owner', 'en', 'Created', pending.page, signal);
+    await tap('capri:p:timer');
+    const cancelled = service.pendingInputs.get('owner');
+    await tap('capri:a:cancel_input', cancelled.id);
+    assert.equal(service.pendingInputs.has('owner'), false);
+    assert.equal(service.openMenus.get('owner').page, 'clock');
+    assert.equal(service.resolveInput({ ...reply, reply_to_message: { ...reply.reply_to_message, message_id: cancelled.id } }, 'owner', config, '123'), null);
     await tap('capri:p:timer');
     const later = service.pendingInputs.get('owner');
     now += 120001;
     assert.deepEqual(service.resolveInput({ ...reply, reply_to_message: { ...reply.reply_to_message, message_id: later.id } }, 'owner', config, '123'), { expired: true });
+    await service.openMenu(config, 'owner', 'en', 'clock', signal);
     const old = service.openMenus.get('owner').id;
     await service.openMenu(config, 'owner', 'en', 'memory', signal);
     assert.equal(requests.at(-1).method, 'editMessageReplyMarkup');
@@ -373,10 +386,10 @@ test('menu prompts require a specific reply, permission changes are explicit, ol
     assert.equal(service.memoryAccess(config), false);
     await tap('capri:a:memory_on');
     assert.equal(service.memoryAccess(config), true);
-    assert.match(requests.at(-1).body.text, /access: ON/);
+    assert.match(requests.filter((r) => r.method === 'sendMessage').at(-1).body.text, /access: ON/);
     await tap('capri:a:memory_off');
     assert.equal(service.memoryAccess(config), false);
-    assert.match(requests.at(-1).body.text, /access: OFF/);
+    assert.match(requests.filter((r) => r.method === 'sendMessage').at(-1).body.text, /access: OFF/);
   } finally {
     await service.close();
     fs.rmSync(root, { recursive: true, force: true });
