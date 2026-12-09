@@ -8056,7 +8056,14 @@ async function initializeDesktop() {
         },
       });
     },
-    deliver: (object) => reminders.enqueue(object),
+    deliver: async (object) => {
+      // Both local and Telegram sinks are queued independently. Never wait for
+      // Telegram network delivery before allowing a native toast or speech.
+      await Promise.all([
+        reminders.enqueue(object),
+        telegram.enqueueClockNotification(object),
+      ]);
+    },
     formatElapsed: (time) =>
       uiText('Elapsed time: {time}.', languages.value.conversation, { time }),
     formatClock: (text, values) => uiText(text, languages.value.conversation, values),
