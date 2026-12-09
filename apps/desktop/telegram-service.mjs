@@ -54,6 +54,8 @@ export class TelegramService {
     this.sendFailures = 0;
     this.menuPhase = 'off';
     this.menuRevision = 0;
+    this.connectionStage = 'idle';
+    this.menuRoles = { owner: 'off', guest: 'off' };
     this.openMenus = new Map();
     this.pendingInputs = new Map();
     this.closed = false;
@@ -66,6 +68,9 @@ export class TelegramService {
       sendFailures: this.sendFailures,
       menuPhase: this.closed || !this.enabled() ? 'off' : this.menuPhase,
     };
+  }
+  diagnostics() {
+    return { connectionStage: this.connectionStage, menuRoles: { ...this.menuRoles } };
   }
   listCommands() {
     const record = readRecord(this.commandsFile, 160000);
@@ -114,13 +119,15 @@ export class TelegramService {
     const commands = this.listCommands();
     const clocksEnabled = this.clocksEnabled();
     const memoryEnabled = this.memoryEnabled();
+    if (!config.guestId) this.menuRoles.guest = 'off';
     const results = await Promise.all(['owner','guest'].filter(role => role === 'owner' || config.guestId).map(async role => {
       const id = role === 'owner' ? config.ownerId : config.guestId;
       const desired = menuCommands(commands, role, clocksEnabled, memoryEnabled);
       const key = JSON.stringify(desired);
       const previous = cache.get(id);
-      if (previous?.key === key && previous.ok) return true;
+      if (previous?.key === key && previous.ok) { this.menuRoles[role] = 'synced'; return true; }
       if (previous?.key === key && previous.retryAt > this.now()) return false;
+      this.menuRoles[role] = 'pending';
       try {
         signal.throwIfAborted();
         const result = await this.request(config.token, 'setMyCommands', {
@@ -128,11 +135,13 @@ export class TelegramService {
         }, signal);
         if (result !== true) throw new Error('Telegram menu not confirmed.');
         cache.set(id, {key,ok:true});
+        this.menuRoles[role] = 'synced';
         return true;
       } catch (error) {
         const retryAfter = error instanceof TelegramError && error.code === 429 && Number.isFinite(error.retryAfter)
           ? Math.max(60, error.retryAfter) : 60;
         cache.set(id, {key,ok:false,retryAt:this.now()+retryAfter*1000});
+        this.menuRoles[role] = error instanceof TelegramError && error.code === 400 ? 'chat-unavailable' : 'retry';
         return false;
       }
     }));
@@ -153,12 +162,15 @@ export class TelegramService {
     } catch { /* Revocation remains effective locally, even if remote menu cleanup fails. */ }
   }
   async identity(config, signal) {
+    this.connectionStage = 'apply-proxy';
     await this.applyProxy(proxyOptions(config.proxy ?? {mode:'system',uri:''}));
     signal.throwIfAborted();
+    this.connectionStage = 'get-me';
     const me = await this.request(config.token, 'getMe', {}, signal);
     const botId = String(me?.id);
     if (!positiveId(botId) || me?.is_bot !== true || botId !== config.token.split(':')[0])
       throw new Error('Invalid Telegram bot identity.');
+    this.connectionStage = 'get-webhook';
     const hook = await this.request(config.token, 'getWebhookInfo', {}, signal);
     if (typeof hook?.url !== 'string' || hook.url) throw new Error('Use a dedicated bot without a webhook.');
     return botId;
@@ -230,6 +242,8 @@ export class TelegramService {
     if (!existsSync(this.file)) { this.phase = 'setup-required'; return this.snapshot(); }
     const controller = this.controller = new AbortController();
     this.phase = 'connecting';
+    this.connectionStage = 'read-configuration';
+    this.menuRoles = { owner: 'pending', guest: 'off' };
     this.menuPhase = 'pending';
     this.task = this.run(controller.signal).catch(() => {
       if (!controller.signal.aborted) this.phase = 'failed';
@@ -655,11 +669,13 @@ export class TelegramService {
     signal.throwIfAborted();
     const botId = await this.identity(config, signal);
     signal.throwIfAborted();
+    this.connectionStage = 'cursor';
     const cursor = this.cursor(botId);
     // Drop messages dated at or before this startup second, even on first pairing.
     const since = Math.floor(this.now() / 1000);
     this.activeConfig = config;
     this.phase = 'connected';
+    this.connectionStage = 'polling';
     const menuCache = new Map();
     while (!signal.aborted && this.enabled() && !this.closed) {
       await this.syncMenus(config, signal, menuCache);
