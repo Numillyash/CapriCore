@@ -18,14 +18,14 @@ export const ownerMemorySkill = {
       save: {
         input: string,
         output: (value) => isRecord(value) && value.saved === true,
-        sources: ['chat', 'settings'],
+        sources: ['chat', 'settings', 'telegram'],
       },
       recall: {
         input: string,
         output: (value) => value === null || string(value),
         sources: ['chat'],
       },
-      read: { input: noInput, output: memorySnapshot, sources: ['settings'] },
+      read: { input: noInput, output: memorySnapshot, sources: ['settings', 'telegram'] },
       clear: { input: noInput, output: noInput, sources: ['host'] },
     },
   },
