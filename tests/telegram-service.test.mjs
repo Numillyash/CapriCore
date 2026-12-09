@@ -62,8 +62,8 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
     assert(sends.every(x=>x.text.startsWith('PONG')));
     assert.equal(service.snapshot().menuPhase,'synced');
     assert.deepEqual(menus.map(x=>x.scope.chat_id).sort(),['111','222']);
-    assert(menus.find(x=>x.scope.chat_id==='111').commands.some(x=>x.command==='hello'));
-    assert(!menus.find(x=>x.scope.chat_id==='222').commands.some(x=>x.command==='hello'));
+    assert(menus.find(x=>x.scope.chat_id==='111').commands.some(x=>x.command==='custom'));
+    assert(!menus.find(x=>x.scope.chat_id==='222').commands.some(x=>x.command==='custom'));
     assert(!JSON.stringify(menus).includes('Hello'));
     await service.test();
     assert.deepEqual(sends.map(x=>x.chat_id),['111','222','111']);
@@ -276,6 +276,56 @@ test('Telegram ordinary memory uses native storage, explicit consent and source-
   } finally {
     await service.close();
     await core.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('inline navigation edits one menu, dispatches permitted actions, rejects stale and forged callbacks', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-menu-'));
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  const requests = [];
+  let clocks = true, reads = 0;
+  const service = new TelegramService({ root, enabled: () => true, clocksEnabled: () => clocks,
+    executeClock: async (_id, args) => { reads++; assert.equal(args.action, 'status'); return { objects: [] }; },
+    fetchImpl: async (url, options) => {
+      const method = url.split('/').at(-1), body = JSON.parse(options.body);
+      requests.push({ method, body });
+      return Response.json({ ok: true, result: method === 'answerCallbackQuery' ? true :
+        { message_id: body.message_id ?? requests.length, chat: { id: Number(body.chat_id) } } });
+    },
+  });
+  const signal = new AbortController().signal;
+  const callback = (data, id, from = 111) => ({ id: 'callback-id', data, from: { id: from, is_bot: false },
+    message: { message_id: id, date: 100, chat: { id: from, type: 'private' }, from: { id: 123, is_bot: true } } });
+  const tap = (data, id = 1, from = 111) => service.handleMenuCallback(callback(data, id, from), config, '123', 'telegram:123:1', signal);
+  try {
+    await service.openMenu(config, 'owner', 'en', 'home', signal);
+    assert.equal(requests[0].method, 'sendMessage');
+    await tap('capri:n:clock');
+    assert.equal(requests.at(-1).method, 'editMessageText');
+    assert.equal(requests.at(-1).body.message_id, 1);
+    await tap('capri:a:timers');
+    assert.equal(reads, 1);
+    assert.equal(requests.at(-1).method, 'sendMessage');
+    await tap('capri:a:notify_on');
+    assert.equal(requests.at(-1).method, 'answerCallbackQuery');
+    assert.equal(service.notificationState(config).enabled, false);
+    await tap('capri:a:timers', 1, 222);
+    assert.equal(reads, 1);
+    clocks = false;
+    service.invalidateMenu();
+    await tap('capri:a:timers');
+    assert.equal(reads, 1);
+    assert.match(requests.at(-1).body.text, /expired/);
+    await service.openMenu(config, 'guest', 'en', 'clock', signal);
+    const guest = service.openMenus.get('guest');
+    assert.equal(guest.page, 'home');
+    await tap('capri:n:clock', guest.id, 222);
+    assert.equal(requests.at(-1).method, 'answerCallbackQuery');
+    assert.equal(reads, 1);
+  } finally {
+    await service.close();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
