@@ -72,5 +72,6 @@ test('partial save preserves committed versions and rejects colliding renames', 
   const plan=commandSavePlan([rename,invalid,row('a'),row('/c')],new Map([[rename,row('a')],[invalid,row('b')]]));
   assert.deepEqual(plan.commands.map(x=>x.name),['a','b','c']);
   assert.equal(plan.entries.filter(x=>x.error).length,3);
-  assert.equal(connectionInputError({ownerId:'',guestId:'',token:'',proxy:{mode:'system',uri:''}}).field,'owner');
+  assert.equal(connectionInputError({ownerId:'',guestId:'',token:'',proxy:{mode:'system',uri:''}}).field,'token');
+  assert.equal(connectionInputError({ownerId:'',guestId:'',token:config.token,proxy:{mode:'system',uri:''}}).field,'owner');
 });

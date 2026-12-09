@@ -2429,7 +2429,7 @@ textarea:disabled {
 }
 
 /* Telegram: feedback remains distinguishable from ordinary settings text. */
-#telegram-panel .telegram-feedback:not(:empty):not([hidden]) {
+#telegram-panel .telegram-feedback:where(:not(:empty):not([hidden])) {
   padding: 8px 10px;
   border: 1px solid currentColor;
   color: var(--ui-warning, #f4d976);

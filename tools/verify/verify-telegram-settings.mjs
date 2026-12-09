@@ -60,6 +60,11 @@ try {
   assert.equal(await page.locator('#telegram-remove').isDisabled(), true);
   report.checks.push('Actual Settings panel, default-off status, masked empty token, disabled test/remove');
   await page.screenshot({ path: path.join(folder, 'telegram-settings.png') });
+  await page.locator('#telegram-save').click();
+  assert.match(await page.locator('#telegram-connection-error').textContent(), /bot token from BotFather/);
+  assert.equal(await page.locator('#telegram-token').getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.locator('#telegram-owner').getAttribute('aria-invalid'), null);
+  assert.match(await page.locator('#telegram-owner-hint').textContent(), /@userinfobot/);
   await page.locator('#telegram-token').fill('123:' + 'a'.repeat(30));
   await page.locator('#telegram-save').click();
   assert.match(await page.locator('#telegram-connection-error').textContent(), /owner Telegram user ID/);
@@ -72,7 +77,7 @@ try {
   await page.locator('#telegram-token').fill('');
   await page.locator('#telegram-owner').fill('');
   report.checks.push('Offline mode is explicit; valid synthetic input never saves credentials');
-  report.checks.push('Missing owner is explained locally without dropping typed token or contacting Telegram');
+  report.checks.push('Token-first validation, owner ID instructions and missing owner without dropping typed token');
   await page.locator('#telegram-add-command').click();
   await page.locator('#telegram-edit-command-name').fill('hello');
   await page.locator('#telegram-edit-reply-text').fill('Synthetic fixture');

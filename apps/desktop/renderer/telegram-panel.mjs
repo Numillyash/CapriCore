@@ -39,11 +39,11 @@ export function commandSavePlan(rows, originals) {
 
 export function connectionInputError(input) {
   const id = value => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value));
+  if (!/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
+    return {field:'token', message:'Enter a valid bot token from BotFather.'};
   if (!id(input.ownerId)) return {field:'owner', message:'Enter a valid owner Telegram user ID.'};
   if (input.guestId && (!id(input.guestId) || input.guestId === input.ownerId))
     return {field:'guest', message:'Enter a valid guest ID different from the owner.'};
-  if (!/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
-    return {field:'token', message:'Enter a valid bot token from BotFather.'};
   if (input.proxy.mode === 'explicit') {
     const match = /^(http|https|socks5):\/\/([a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):([0-9]{1,5})\/?$/.exec(input.proxy.uri);
     if (!match || Number(match[3]) < 1 || Number(match[3]) > 65535)
@@ -67,11 +67,14 @@ export class TelegramPanel {
         <p>Use a dedicated Telegram bot. Only explicitly allowed private accounts can connect.</p>
         <label for="telegram-token">Bot token</label>
         <input id="telegram-token" type="password" maxlength="160" autocomplete="off" spellcheck="false" data-untranslated>
+        <p>Create a dedicated bot with @BotFather using /newbot, then copy its bot token here. Keep the token secret.</p>
         <p id="telegram-credential-status" class="telegram-credential-status" role="status"></p>
         <label for="telegram-owner">Owner Telegram user ID (required)</label>
-        <input id="telegram-owner" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated>
+        <input id="telegram-owner" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated aria-describedby="telegram-owner-hint">
+        <p id="telegram-owner-hint">Enter your personal numeric Telegram user ID, not your username or bot ID. For example, open @userinfobot in Telegram, send /start and copy the number shown as your ID. This is a third-party bot; never send it your bot token.</p>
         <label for="telegram-guest">Guest Telegram user ID (optional)</label>
-        <input id="telegram-guest" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated>
+        <input id="telegram-guest" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated aria-describedby="telegram-guest-hint">
+        <p id="telegram-guest-hint">Leave empty if only you will use the bot. Otherwise, ask the guest to obtain their own numeric user ID in the same way.</p>
         <label for="telegram-proxy-mode">Proxy mode</label>
         <select id="telegram-proxy-mode"><option value="system">System proxy</option><option value="direct">Direct connection</option><option value="explicit">Manual proxy</option></select>
         <label for="telegram-proxy-uri">Proxy URL (HTTP, HTTPS or SOCKS5)</label>
