@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -40,10 +40,10 @@ async function boundedJson(response) {
   }
 }
 
-/** Main-process adapter. No renderer network access, model calls, tools, or private-memory access. */
+/** Main-process transport; only explicitly registered owner command adapters can execute native actions. */
 export class TelegramService {
-  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep }) {
-    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait });
+  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep, clocksEnabled = () => false, executeClock = async () => { throw Error('Clock unavailable.'); } }) {
+    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait, clocksEnabled, executeClock });
     this.file = path.join(root, 'data/secrets/telegram.json');
     this.cursorRoot = path.join(root, 'data/desktop/telegram');
     this.commandsFile = path.join(this.cursorRoot, 'commands.json');
@@ -73,9 +73,12 @@ export class TelegramService {
     if (this.closed || !validCustomCommands(commands)) throw new Error('Invalid Telegram commands.');
     noLinks(this.commandsFile);
     writeJsonAtomic(this.commandsFile, { schemaVersion: 1, commands });
+    this.invalidateMenu();
+    return this.listCommands();
+  }
+  invalidateMenu() {
     this.menuRevision++;
     if (this.activeConfig) this.menuPhase = 'pending';
-    return this.listCommands();
   }
   async request(token, method, body, signal) {
     // All call sites below use fixed methods and trusted local recipient bindings.
@@ -104,9 +107,10 @@ export class TelegramService {
   async syncMenus(config, signal, cache) {
     const revision = this.menuRevision;
     const commands = this.listCommands();
+    const clocksEnabled = this.clocksEnabled();
     const results = await Promise.all(['owner','guest'].filter(role => role === 'owner' || config.guestId).map(async role => {
       const id = role === 'owner' ? config.ownerId : config.guestId;
-      const desired = menuCommands(commands, role);
+      const desired = menuCommands(commands, role, clocksEnabled);
       const key = JSON.stringify(desired);
       const previous = cache.get(id);
       if (previous?.key === key && previous.ok) return true;
@@ -126,7 +130,7 @@ export class TelegramService {
         return false;
       }
     }));
-    if (!signal.aborted && revision === this.menuRevision)
+    if (!signal.aborted && revision === this.menuRevision && clocksEnabled === this.clocksEnabled())
       this.menuPhase = results.every(Boolean) ? 'synced' : 'partial';
   }
   async clearMenus(previous, next, signal) {
@@ -327,8 +331,15 @@ export class TelegramService {
         cursor.advance(update.update_id + 1);
         const role = roleFor(update.message, config, since);
         if (!role) continue;
-        const text = commandReply(update.message.text, role, update.message.from.language_code, this.listCommands());
         try {
+          const lang = update.message.from.language_code;
+          const clocksEnabled = this.clocksEnabled();
+          const text = await nativeClockReply(update.message.text, {
+            role, lang, enabled: clocksEnabled,
+            execute: this.executeClock,
+            requestId: 'telegram:' + botId + ':' + update.update_id,
+            signal,
+          }) ?? commandReply(update.message.text, role, lang, this.listCommands(), clocksEnabled);
           await this.send(config, role, text, signal);
         } catch (error) {
           this.sendFailures++;
