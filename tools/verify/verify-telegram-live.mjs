@@ -35,15 +35,20 @@ writeFileSync(entry, [
   "mkdirSync(profile, { recursive: true });",
   "app.setPath('userData', profile);",
   "app.setPath('sessionData', profile);",
-  "await app.whenReady();",
+  "console.log('Telegram host: entry loaded');",
+  "void app.whenReady().then(async () => {",
+  "console.log('Telegram host: Electron ready');",
   "const preview = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });",
   "await preview.loadURL('about:blank');",
+  "console.log('Telegram host: renderer ready');",
   "let enabled = false;",
   "const service = new TelegramService({ root, storage: credentialStorage(safeStorage), enabled: () => enabled, fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options), applyProxy: async options => { const transport = session.fromPartition('capri-telegram', { cache: false }); await transport.setProxy(options); await transport.closeAllConnections(); } });",
   "const core = new CapriCore();",
   "core.register(telegramSkill, { start:()=>service.start(), stop:()=>service.stop(), snapshot:()=>service.snapshot(), configure:(input,operation)=>service.configure(input,operation), disconnect:()=>service.disconnect(), test:(input,operation)=>service.test(input,operation), close:()=>service.close(), listCommands:()=>service.listCommands(), saveCommands:input=>service.saveCommands(input) });",
   "const call = (command,input,source='settings') => core.call({skillId:'capri.telegram',command,input},{source});",
   "globalThis.telegramLive = { configure:input=>call('configure',input), start:()=>{enabled=true;return call('start',undefined,'host');}, status:()=>call('snapshot'), test:()=>call('test'), save:input=>call('saveCommands',input), stop:async()=>{enabled=false;await call('stop',undefined,'host');await call('disconnect');await core.close();} };",
+  "console.log('Telegram host: SDK registered');",
+  "}).catch(error => { console.error('Telegram host initialization failed:', error?.message); app.exit(1); });",
 ].join('\n'));
 let muted = false;
 const output = new Writable({
@@ -63,7 +68,7 @@ try {
   stage = 'launch';
   const env = { ...process.env, TEMP: folder, TMP: folder };
   delete env.ELECTRON_RUN_AS_NODE;
-  console.log('Launching isolated Electron test host...');
+  console.log('Launching isolated Electron test host (non-blocking ESM startup)...');
   application = await _electron.launch({
     executablePath: createRequire(import.meta.url)('electron'),
     args: [entry],
