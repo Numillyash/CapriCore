@@ -24,6 +24,7 @@ const windowsSkills = new Set([
 ]);
 
 const protectedCommands = {
+  'capri.telegram': ['start', 'test'],
   'capri.microphone': ['start', 'confirm', 'listen'],
   'capri.music': ['start', 'ready'],
   'capri.reasoning': ['prepare'],

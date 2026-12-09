@@ -22,6 +22,7 @@ const skillPanels = {
   knowledge: 'knowledge-panel',
   'private-memory': 'private-memory-panel',
   discord: 'discord-panel',
+  telegram: 'telegram-panel',
   workflows: 'workflows-panel',
   'user-tools': 'user-tools-panel',
 };

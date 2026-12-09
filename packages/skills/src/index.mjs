@@ -15,6 +15,7 @@ export {
 export { microphoneSkill, musicSkill, screenSkill } from './media.mjs';
 export { ownerMemorySkill } from './owner-memory.mjs';
 export { reasoningSkill } from './reasoning/index.mjs';
+export { telegramSkill } from './telegram.mjs';
 export { timerClient, timerSkill } from './timers/index.mjs';
 export { webSearchSkill } from './web-search/index.mjs';
 export { speechSettingsSkill, voiceCallsSkill, voiceOutputSkill } from './voice.mjs';

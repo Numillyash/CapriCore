@@ -8,6 +8,7 @@ import { ChessPanel } from './chess-panel.mjs';
 import { UserToolsPanel } from './user-tools-panel.mjs';
 import { inferencePrivacy } from './inference-privacy.mjs';
 import { DiscordPanel } from './discord-panel.mjs';
+import { TelegramPanel } from './telegram-panel.mjs';
 import { MusicListeningPanel } from './music-listening-panel.mjs';
 import { AudioRoutingPanel } from './audio-routing-panel.mjs';
 import { bindAudioOutput, createAudioOutputContext } from './local-audio-output.mjs';
@@ -299,6 +300,7 @@ const userTools = new UserToolsPanel({ api, ui, onError: notice });
 let credits, developer, avatarGallery, charactersPanel, resourceMonitor;
 let galleryArtKey = '';
 const discord = new DiscordPanel(shared);
+const telegram = new TelegramPanel(shared);
 const music = new MusicListeningPanel({
   api,
   ui,
@@ -1825,6 +1827,7 @@ const betaSections = new Set([
   'music',
   'initiative',
   'computer',
+  'telegram',
 ]);
 function appendBetaBadge(element) {
   const badge = document.createElement('small');
@@ -2208,6 +2211,7 @@ const sectionLoaders = {
     }
     if (current === 'developer') await developer.open();
   },
+  telegram: () => telegram.open(),
   discord: async () => {
     const pending = dirty.has('discord-panel');
     await discord.open({ refresh: pending });

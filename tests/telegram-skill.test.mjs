@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CapriCore } from '../packages/core/src/index.mjs';
+import { telegramSkill } from '../packages/skills/src/telegram.mjs';
+import { validConfiguration, validStatus, roleFor, commandReply } from '../packages/skills/src/telegram/commands.mjs';
+const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+const status = { configured: true, enabled: true, phase: 'connected', sendFailures: 0 };
+const message = (id) => ({ chat: { id, type: 'private' }, from: { id, is_bot: false }, date: 101, text: '/ping' });
+test('strict config and sender authorization', () => {
+  assert(validConfiguration(config));
+  for (const invalid of [{...config, guestId:'111'}, {...config, token:'bad'}, {...config, extra:true}, {...config, ownerId:'111x'}]) assert(!validConfiguration(invalid));
+  assert.equal(roleFor(message(111),config,100),'owner');
+  assert.equal(roleFor(message(222),config,100),'guest');
+  for (const invalid of [message(333), {...message(111),date:100}, {...message(111),forward_origin:{}}, {...message(111),chat:{id:111,type:'group'}}, {...message(111),from:{id:222,is_bot:false}}]) assert.equal(roleFor(invalid,config,100),null);
+  assert(commandReply('/ping','owner','ru').startsWith('PONG'));
+  assert(commandReply('/status','guest','ru').includes('гость'));
+  assert(!commandReply('/status','guest','en').includes('owner'));
+  assert.equal(commandReply('/ping','unknown','ru'),null);
+  assert(commandReply('run command','owner','en').includes('Only /help'));
+  assert(validStatus(status));
+  assert(!validStatus({...status,token:config.token}));
+});
+test('SDK denies model/companion/telegram configuration and releases ports', async () => {
+  let configured=0, closed=0;
+  const core = new CapriCore();
+  core.register(telegramSkill,{
+    start:()=>status,stop:()=>status,snapshot:()=>status,
+    configure:()=>{configured++;return status;},disconnect:()=>status,test:()=>status,
+    close:()=>{closed++;},
+  });
+  const call=(command,input,source)=>core.call({skillId:'capri.telegram',command,input},{source});
+  for(const source of ['tool','chat','companion','telegram','guest']) {
+    assert.throws(()=>call('configure',config,source),/cannot invoke/);
+    assert.throws(()=>call('test',undefined,source),/cannot invoke/);
+  }
+  assert.throws(()=>call('configure',{...config,ownerId:'bad'},'settings'),/Invalid skill input/);
+  assert.deepEqual(call('configure',config,'settings'),status);
+  assert.equal(configured,1);
+  assert.deepEqual(call('snapshot',undefined,'settings'),status);
+  await core.close();
+  assert.equal(closed,1);
+});

@@ -9,6 +9,8 @@ import { codingSkill } from '../../packages/skills/src/coding.mjs';
 import { computerSkill } from '../../packages/skills/src/computer.mjs';
 import { avatarSkill } from '../../packages/skills/src/avatar/index.mjs';
 import { discordPresenceSkill } from '../../packages/skills/src/discord-presence.mjs';
+import { telegramSkill } from '../../packages/skills/src/telegram.mjs';
+import { TelegramService } from './telegram-service.mjs';
 import { reasoningSkill } from '../../packages/skills/src/reasoning/index.mjs';
 import { webSearchSkill } from '../../packages/skills/src/web-search/index.mjs';
 import { installCodingBridge } from './main/coding-bridge.mjs';
@@ -3322,6 +3324,21 @@ async function initializeDesktop() {
         record: (entry) =>
           appendKeepWarmLog(path.join(root, 'logs/keep-warm.jsonl'), entry, { fs: keepWarmFs }),
       });
+  const telegram = new TelegramService({
+    root: verification ? verificationFolder : root,
+    storage: credentialStorage(safeStorage),
+    enabled: () => !verification && skillEnabled('capri.telegram'),
+    fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options),
+  });
+  skills.register(telegramSkill, {
+    start: () => telegram.start(),
+    stop: () => telegram.stop(),
+    snapshot: () => telegram.snapshot(),
+    configure: (input, operation) => telegram.configure(input, operation),
+    disconnect: () => telegram.disconnect(),
+    test: (input, operation) => telegram.test(input, operation),
+    close: () => telegram.close(),
+  });
   const discordPresence = new DiscordPresence({
     communityLinks: loadCommunityLinks(root),
     preferences: new Preferences(
@@ -4597,6 +4614,9 @@ async function initializeDesktop() {
         break;
       case 'capri.private-memory':
         if (!enabled) privateMemory.lock();
+        break;
+      case 'capri.telegram':
+        await callSkill('capri.telegram', enabled ? 'start' : 'stop');
         break;
       case 'capri.discord-presence':
         discordPresence.configure({ ...discordPresence.preferences.snapshot(), enabled });
@@ -9714,6 +9734,24 @@ async function initializeDesktop() {
         throw new Error('Enable Full computer access in Settings → Computer control first.');
       return submitMessage({ id: randomUUID(), text, mode: 'computer' }, 'text');
     });
+    const telegramSettings = (command, input, role) => {
+      if (role !== 'settings') throw new Error('Telegram configuration is available only in Settings.');
+      if (verification && command !== 'snapshot')
+        throw new Error('Telegram network operations are disabled in desktop verification.');
+      return callSkill('capri.telegram', command, input, { source: role });
+    };
+    handle('capri:telegram-status', (_value, { role }) =>
+      telegramSettings('snapshot', undefined, role),
+    );
+    handle('capri:telegram-configure', (value, { role }) =>
+      telegramSettings('configure', value, role),
+    );
+    handle('capri:telegram-disconnect', (_value, { role }) =>
+      telegramSettings('disconnect', undefined, role),
+    );
+    handle('capri:telegram-test', (_value, { role }) =>
+      telegramSettings('test', undefined, role),
+    );
     handle('capri:discord-status', (_value, { role }) =>
       callSkill('capri.discord-presence', 'snapshot', undefined, { source: role }),
     );
@@ -12429,6 +12467,7 @@ async function initializeDesktop() {
           window.once('ready-to-show', () => {
             if (!shuttingDown) void settingsHost.open('models', 'hf-query').catch(console.error);
           });
+        if (!verification && skillEnabled('capri.telegram')) void callSkill('capri.telegram', 'start');
         if (skillEnabled('capri.discord-presence')) callSkill('capri.discord-presence', 'start');
         window.on('minimize', resetCallAudio);
         powerMonitor.on('unlock-screen', () => {

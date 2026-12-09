@@ -178,6 +178,7 @@ const rendererFiles = [
   'external-tts-panel.mjs',
   'external-tts-settings.mjs',
   'discord-panel.mjs',
+  'telegram-panel.mjs',
   'inference-panel.mjs',
   'desktop-ai-panel.mjs',
   'inference-picker.mjs',
