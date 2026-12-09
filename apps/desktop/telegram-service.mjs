@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -55,6 +55,7 @@ export class TelegramService {
     this.menuPhase = 'off';
     this.menuRevision = 0;
     this.openMenus = new Map();
+    this.pendingInputs = new Map();
     this.closed = false;
   }
   snapshot() {
@@ -86,7 +87,7 @@ export class TelegramService {
   }
   async request(token, method, body, signal) {
     // All call sites below use fixed methods and trusted local recipient bindings.
-    if (!['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage', 'setMyCommands', 'deleteMyCommands', 'editMessageText', 'answerCallbackQuery'].includes(method))
+    if (!['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage', 'setMyCommands', 'deleteMyCommands', 'editMessageText', 'editMessageReplyMarkup', 'answerCallbackQuery'].includes(method))
       throw new Error('Unsupported Telegram operation.');
     const deadline = AbortSignal.timeout(method === 'getUpdates' ? 35000 : 15000);
     try {
@@ -237,6 +238,7 @@ export class TelegramService {
       controller.abort();
       await this.notificationTask?.catch(() => {});
       this.openMenus.clear();
+      this.pendingInputs.clear();
       this.activeConfig = null;
       if (this.controller === controller) this.controller = null;
       this.task = null;
@@ -514,14 +516,74 @@ export class TelegramService {
     return this.snapshot();
   }
 
-  menuView(page, role, lang) {
+  menuView(page, role, lang, config) {
     return inlineMenu(page, { role, lang, custom: this.listCommands(),
-      clocksEnabled: this.clocksEnabled(), memoryEnabled: this.memoryEnabled() });
+      clocksEnabled: this.clocksEnabled(), memoryEnabled: this.memoryEnabled(),
+      memoryAccess: role === 'owner' && !!config && this.memoryAccess(config),
+      notificationsEnabled: role === 'owner' && !!config && this.notificationState(config).enabled });
   }
   async openMenu(config, role, lang, page, signal) {
-    const view = this.menuView(page, role, lang) ?? this.menuView('home', role, lang);
+    this.pendingInputs.delete(role);
+    const previous = this.openMenus.get(role);
+    const revision = this.menuRevision;
+    const target = this.menuView(page, role, lang, config) ? page : 'home';
+    const view = this.menuView(target, role, lang, config);
     const receipt = await this.send(config, role, view.text, signal, view.markup);
-    this.openMenus.set(role, { id: receipt.message_id, page: this.menuView(page, role, lang) ? page : 'home', lang, revision: this.menuRevision });
+    this.openMenus.set(role, { id: receipt.message_id, page: target, lang, revision });
+    // Old messages are history, not active control panels. Best effort only:
+    // Telegram can reject editing an old/deleted message; its callbacks remain invalid.
+    if (previous && previous.id !== receipt.message_id) {
+      try {
+        await this.request(config.token, 'editMessageReplyMarkup', {
+          chat_id: role === 'owner' ? config.ownerId : config.guestId,
+          message_id: previous.id, reply_markup: { inline_keyboard: [] },
+        }, signal);
+      } catch { /* Do not invalidate the new menu because history could not be edited. */ }
+    }
+  }
+  async editMenu(config, role, entry, page, signal) {
+    const next = this.menuView(page, role, entry.lang, config);
+    if (!next) return;
+    const id = role === 'owner' ? config.ownerId : config.guestId;
+    const receipt = await this.request(config.token, 'editMessageText', {
+      chat_id: id, message_id: entry.id, text: next.text, reply_markup: next.markup,
+      link_preview_options: { is_disabled: true },
+    }, signal);
+    if (receipt?.message_id !== entry.id || String(receipt?.chat?.id) !== id)
+      throw Error('Menu update not confirmed.');
+    this.openMenus.set(role, { ...entry, page });
+  }
+  promptAllowed(command, role, config) {
+    if (role !== 'owner' || !this.enabled() || this.closed) return false;
+    if (['timer', 'remind', 'cancel_clock'].includes(command)) return this.clocksEnabled();
+    if (['remember', 'recall'].includes(command)) return this.memoryEnabled() && this.memoryAccess(config);
+    return false;
+  }
+  async startInput(config, role, lang, command, signal) {
+    if (!this.promptAllowed(command, role, config)) return false;
+    const text = commandPrompt(command, lang);
+    if (!text) return false;
+    this.pendingInputs.delete(role);
+    const revision = this.menuRevision;
+    const receipt = await this.send(config, role, text, signal, { force_reply: true });
+    this.pendingInputs.set(role, { id: receipt.message_id, command, revision, expires: this.now() + 120000 });
+    return true;
+  }
+  resolveInput(message, role, config, botId) {
+    const pending = this.pendingInputs.get(role);
+    if (!pending) return null;
+    const reply = message.reply_to_message;
+    // Never consume unrelated prose or a reply to an arbitrary message.
+    if (message.text.trim().startsWith('/')) {
+      this.pendingInputs.delete(role);
+      return null;
+    }
+    if (reply?.message_id !== pending.id || reply.from?.is_bot !== true || String(reply.from.id) !== botId ||
+        String(reply.chat?.id) !== (role === 'owner' ? config.ownerId : config.guestId)) return null;
+    this.pendingInputs.delete(role);
+    if (pending.revision !== this.menuRevision || this.now() >= pending.expires ||
+        !this.promptAllowed(pending.command, role, config)) return { expired: true };
+    return { text: '/' + pending.command + ' ' + message.text.trim() };
   }
   async dispatchText(text, role, lang, config, requestId, signal) {
     return await this.memoryReply(text, role, lang, config, requestId, signal)
@@ -529,35 +591,39 @@ export class TelegramService {
         role, lang, enabled: this.clocksEnabled(), execute: this.executeClock, requestId, signal,
       }) ?? commandReply(text, role, lang, this.listCommands(), this.clocksEnabled(), this.memoryEnabled());
   }
+  async refreshPermissionMenu(config, role, command, signal) {
+    const page = ['/memory_on', '/memory_off'].includes(command) ? 'memory' :
+      ['/notify_on', '/notify_off'].includes(command) ? 'notifications' : null;
+    const entry = this.openMenus.get(role);
+    if (!page || role !== 'owner' || !entry || entry.revision !== this.menuRevision ||
+        ![page, page === 'memory' ? 'memory_confirm' : 'notify_confirm'].includes(entry.page)) return;
+    // Callers compare the old/new permission; an unchanged page is not edited.
+    await this.editMenu(config, role, entry, page, signal);
+  }
   async handleMenuCallback(query, config, botId, requestId, signal) {
     const role = callbackRole(query, config, botId);
     if (!role) return;
     const entry = this.openMenus.get(role);
-    const id = role === 'owner' ? config.ownerId : config.guestId;
     const active = entry && entry.id === query.message.message_id && entry.revision === this.menuRevision;
-    const view = active ? this.menuView(entry.page, role, entry.lang) : null;
+    const view = active ? this.menuView(entry.page, role, entry.lang, config) : null;
     const action = view && Object.hasOwn(view.actions, query.data) ? view.actions[query.data] : null;
     await this.request(config.token, 'answerCallbackQuery', {
       callback_query_id: query.id,
       ...(!action ? { text: 'Menu changed or expired. Open /menu again.' } : {}),
     }, signal);
     if (!action || signal.aborted || this.closed || !this.enabled()) return;
-    // Revalidate after the network acknowledgement; menu actions never grant permissions.
     if (this.openMenus.get(role) !== entry || entry.revision !== this.menuRevision ||
-        !Object.hasOwn(this.menuView(entry.page, role, entry.lang)?.actions ?? {}, query.data)) return;
+        !Object.hasOwn(this.menuView(entry.page, role, entry.lang, config)?.actions ?? {}, query.data)) return;
+    this.pendingInputs.delete(role);
     if (action.page) {
-      const next = this.menuView(action.page, role, entry.lang);
-      if (!next) return;
-      const receipt = await this.request(config.token, 'editMessageText', {
-        chat_id: id, message_id: entry.id, text: next.text, reply_markup: next.markup,
-        link_preview_options: { is_disabled: true },
-      }, signal);
-      if (receipt?.message_id !== entry.id || String(receipt?.chat?.id) !== id)
-        throw Error('Menu update not confirmed.');
-      this.openMenus.set(role, { ...entry, page: action.page });
+      await this.editMenu(config, role, entry, action.page, signal);
+    } else if (action.prompt) {
+      await this.startInput(config, role, entry.lang, action.prompt, signal);
     } else {
       const text = await this.dispatchText(action.command, role, entry.lang, config, requestId, signal);
       await this.send(config, role, text, signal);
+      if (['/memory_on', '/memory_off', '/notify_on', '/notify_off'].includes(action.command))
+        await this.refreshPermissionMenu(config, role, action.command, signal);
     }
   }
   async run(signal) {
@@ -615,12 +681,25 @@ export class TelegramService {
           if (!role) continue;
           const lang = update.message.from.language_code;
           const command = update.message.text.trim();
+          const input = this.resolveInput(update.message, role, config, botId);
+          if (input?.expired) {
+            await this.send(config, role, 'Input expired. Open /menu and choose the action again.', signal);
+            continue;
+          }
           if (Object.hasOwn(MENU_ROUTES, command)) {
             await this.openMenu(config, role, lang, MENU_ROUTES[command], signal);
             continue;
           }
-          const text = await this.dispatchText(update.message.text, role, lang, config, requestId, signal);
+          if (/^\/(timer|remind|cancel_clock|remember|recall)$/u.test(command) &&
+              await this.startInput(config, role, lang, command.slice(1), signal)) continue;
+          const permission = role === 'owner' && ['/memory_on', '/memory_off'].includes(command) ? this.memoryAccess(config) :
+            role === 'owner' && ['/notify_on', '/notify_off'].includes(command) ? this.notificationState(config).enabled : null;
+          const text = await this.dispatchText(input?.text ?? update.message.text, role, lang, config, requestId, signal);
           await this.send(config, role, text, signal);
+          if (permission !== null) {
+            const after = command.startsWith('/memory_') ? this.memoryAccess(config) : this.notificationState(config).enabled;
+            if (permission !== after) await this.refreshPermissionMenu(config, role, command, signal);
+          }
         } catch (error) {
           this.sendFailures++;
           if (signal.aborted) return;
