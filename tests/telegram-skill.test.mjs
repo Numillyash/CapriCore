@@ -65,7 +65,7 @@ test('Telegram proxy configuration validates trusted endpoints', async () => {
   for(const uri of ['http://u:p@localhost:8080','http://localhost:8080/path','http://localhost:8080?x','http://localhost','file:///tmp/x','http://localhost:99999']) assert.throws(()=>proxyOptions({mode:'explicit',uri}));
 });
 
-import { commandSavePlan, connectionInputError } from '../apps/desktop/renderer/telegram-panel.mjs';
+import { commandSavePlan, connectionInputError, TelegramPanel } from '../apps/desktop/renderer/telegram-panel.mjs';
 test('partial save preserves committed versions and rejects colliding renames', () => {
   const row=(name,text='ok')=>({name,action:'reply',access:'owner',text});
   const rename=row('b'), invalid=row('','');
@@ -84,4 +84,50 @@ test('menus expose only role-authorized names, never reply text', async () => {
   assert(!menuCommands(custom,'guest').some(x=>x.command==='private'));
   assert(!JSON.stringify(menuCommands(custom,'owner')).includes('SECRET'));
   assert.deepEqual(menuCommands(custom,'unknown'),[]);
+});
+
+test('Telegram success feedback expires, but warnings persist and replacement cancels expiry', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const panel = Object.create(TelegramPanel.prototype);
+  const elements = new Map();
+  panel.feedbackTimers = new Map();
+  panel.get = (name) => {
+    if (!elements.has(name)) elements.set(name, { textContent: '', dataset: {} });
+    return elements.get(name);
+  };
+  panel.setFeedback('test-result', 'sent');
+  panel.setFeedback('commands-result', 'saved');
+  context.mock.timers.tick(4000);
+  assert.equal(panel.get('test-result').textContent, 'sent');
+  panel.setFeedback('commands-result', 'invalid draft', 'warning');
+  context.mock.timers.tick(1000);
+  assert.equal(panel.get('test-result').textContent, '');
+  assert.equal(panel.get('commands-result').textContent, 'invalid draft');
+  panel.setFeedback('test-result', 'first');
+  context.mock.timers.tick(3000);
+  panel.setFeedback('test-result', 'second');
+  context.mock.timers.tick(2000);
+  assert.equal(panel.get('test-result').textContent, 'second');
+  context.mock.timers.tick(3000);
+  assert.equal(panel.get('test-result').textContent, '');
+  assert.equal(panel.get('commands-result').textContent, 'invalid draft');
+  panel.clearFeedback('commands-result');
+  assert.equal(panel.feedbackTimers.size, 0);
+});
+
+test('saving commands visibly invalidates the previously synchronized menu snapshot', () => {
+  const panel = Object.create(TelegramPanel.prototype);
+  const menu = { textContent: '', dataset: {} };
+  panel.get = () => menu;
+  panel.ui = { text: (value) => value };
+  panel.value = { enabled: true, phase: 'connected', menuPhase: 'synced' };
+  const old = panel.value;
+  panel.markMenuPending();
+  assert.equal(old.menuPhase, 'synced');
+  assert.equal(panel.value.menuPhase, 'pending');
+  assert.equal(menu.dataset.phase, 'pending');
+  assert.match(menu.textContent, /pending/);
+  panel.renderMenuStatus('synced');
+  assert.equal(menu.dataset.phase, 'synced');
+  assert.match(menu.textContent, /synchronized/);
 });
