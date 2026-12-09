@@ -329,3 +329,56 @@ test('inline navigation edits one menu, dispatches permitted actions, rejects st
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('menu prompts require a specific reply, permission changes are explicit, old keyboards retire', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-guided-'));
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  const requests = [];
+  let now = 100000;
+  const service = new TelegramService({ root, enabled: () => true, clocksEnabled: () => true, memoryEnabled: () => true, now: () => now,
+    fetchImpl: async (url, options) => {
+      const method = url.split('/').at(-1), body = JSON.parse(options.body);
+      requests.push({ method, body });
+      return Response.json({ ok: true, result: method === 'answerCallbackQuery' ? true :
+        { message_id: body.message_id ?? requests.length, chat: { id: Number(body.chat_id) } } });
+    },
+  });
+  const signal = new AbortController().signal;
+  const tap = (data) => service.handleMenuCallback({ id: 'query', data, from: { id: 111, is_bot: false },
+    message: { message_id: service.openMenus.get('owner').id, date: 101, chat: { id: 111, type: 'private' }, from: { id: 123, is_bot: true } } },
+    config, '123', 'telegram:123:1', signal);
+  try {
+    await service.openMenu(config, 'owner', 'en', 'clock', signal);
+    await tap('capri:p:timer');
+    assert.equal(requests.at(-1).body.reply_markup.force_reply, true);
+    const pending = service.pendingInputs.get('owner');
+    const reply = { text: '5m Tea', reply_to_message: { message_id: pending.id, chat: { id: 111 }, from: { id: 123, is_bot: true } } };
+    assert.equal(service.resolveInput({text:'unrelated'}, 'owner', config, '123'), null);
+    assert.equal(service.resolveInput(reply, 'guest', config, '123'), null);
+    assert.deepEqual(service.resolveInput(reply, 'owner', config, '123'), { text: '/timer 5m Tea' });
+    assert.equal(service.resolveInput(reply, 'owner', config, '123'), null);
+    await tap('capri:p:timer');
+    const later = service.pendingInputs.get('owner');
+    now += 120001;
+    assert.deepEqual(service.resolveInput({ ...reply, reply_to_message: { ...reply.reply_to_message, message_id: later.id } }, 'owner', config, '123'), { expired: true });
+    const old = service.openMenus.get('owner').id;
+    await service.openMenu(config, 'owner', 'en', 'memory', signal);
+    assert.equal(requests.at(-1).method, 'editMessageReplyMarkup');
+    assert.equal(requests.at(-1).body.message_id, old);
+    assert.deepEqual(requests.at(-1).body.reply_markup.inline_keyboard, []);
+    await tap('capri:a:memory_on');
+    assert.equal(service.memoryAccess(config), false);
+    await tap('capri:n:memory_confirm');
+    assert.equal(service.memoryAccess(config), false);
+    await tap('capri:a:memory_on');
+    assert.equal(service.memoryAccess(config), true);
+    assert.match(requests.at(-1).body.text, /access: ON/);
+    await tap('capri:a:memory_off');
+    assert.equal(service.memoryAccess(config), false);
+    assert.match(requests.at(-1).body.text, /access: OFF/);
+  } finally {
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
