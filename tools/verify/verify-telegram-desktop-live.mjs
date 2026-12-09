@@ -104,9 +104,11 @@ try {
     stage = 'menu-navigation';
     console.log('Send /menu. Root must show Timers and reminders, Memory, Custom commands, Connection check and Status.');
     console.log('Open Timers -> Notifications -> Back -> Main menu. Navigation must edit the same message.');
-    console.log('Tap Copy timer template and verify clipboard contains /timer 5m; do not send it.');
-    console.log('Open Custom commands, tap /acceptance and verify MENU_ACCEPTANCE. Return to root.');
-    await confirmStep('Confirm grouped navigation, clipboard template and custom reply.');
+    console.log('Open Timers, tap Create timer, reply to the bot prompt with 2m MENU_TIMER_TEST. Verify creation.');
+    console.log('Send /menu again: old keyboard should disappear; open Custom commands, tap /acceptance and verify MENU_ACCEPTANCE.');
+    await confirmStep('Confirm grouped navigation, guided timer input, retired keyboard and custom reply.');
+    const clocks = await page.evaluate(() => window.capri.timeStatus());
+    assert(clocks.some((row) => row.title === 'MENU_TIMER_TEST' && row.kind === 'timer'), 'Guided timer creation missing from native clock snapshot.');
     stage = 'memory-shared';
     const localFact = 'My favorite test fruit is CAPRI_DESKTOP_TEST_APPLE';
     const remoteFact = 'My favorite test color is CAPRI_TELEGRAM_TEST_VIOLET';
@@ -114,9 +116,10 @@ try {
     const before = await page.evaluate(() => window.capri.readSavedMemory());
     assert(!before.unavailable && before.items.some((item) => item.text === localFact));
     console.log('Send /memories: access must initially be off.');
-    console.log('Open Memory, copy /memory_on and explicitly send it.');
-    console.log('Send /recall CAPRI_DESKTOP_TEST_APPLE: verify the Desktop-created fact.');
-    console.log('Send /remember ' + remoteFact);
+    console.log('Desktop test fact has NOW been created and verified. Send /memory.');
+    console.log('Tap Allow access, then Confirm access. Menu must show ON.');
+    console.log('Tap Search facts and reply to the prompt with CAPRI_DESKTOP_TEST_APPLE: verify the Desktop-created fact.');
+    console.log('Tap Save fact and reply to the prompt with: ' + remoteFact);
     console.log('Tap Saved facts in the Memory menu: verify both synthetic facts.');
     await confirmStep('Confirm memory permission, lookup, save and both facts displayed.');
     const saved = await page.evaluate(() => window.capri.readSavedMemory());
@@ -131,7 +134,7 @@ try {
     stage = 'memory-revoke';
     await page.evaluate(() => window.capri.setSkill({ id: 'capri.owner-memory', enabled: true }));
     await waitForMenu(page);
-    console.log('Send /menu: Memory must return. Send /memory_off, then /memories: access must be off.');
+    console.log('Send /memory: Memory must return. Tap Revoke access: menu must show OFF. Send /memories: access must be off.');
     await confirmStep('Confirm restored category and revoked access.');
     const retained = await page.evaluate(() => window.capri.readSavedMemory());
     assert(retained.items.some((item) => item.text === localFact));
