@@ -13,7 +13,11 @@ export const timerSkill = {
       suspend: { input: noInput, output: noInput, sources: ['host'] },
       tick: { input: noInput, output: noInput, sources: ['host'] },
       snapshot: { input: noInput, output: Array.isArray, sources: ['host', 'settings'] },
-      execute: { input: isRecord, output: isRecord, sources: ['host', 'settings', 'tool'] },
+      execute: {
+        input: isRecord,
+        output: isRecord,
+        sources: ['host', 'settings', 'tool', 'telegram'],
+      },
       read: {
         input: (value) => typeof value === 'string',
         output: (value) => value === null || typeof value === 'string',
@@ -34,7 +38,10 @@ export const timerSkill = {
       formatClock: ports.formatClock,
     });
     return {
-      invoke(command, input, { requestId }) {
+      invoke(command, input, { requestId, source }) {
+        if (source === 'telegram' && command === 'execute' &&
+            !['timer', 'remind', 'status', 'cancel'].includes(input.action))
+          throw new Error('Unsupported Telegram clock action.');
         switch (command) {
           case 'start':
             return service.start();
