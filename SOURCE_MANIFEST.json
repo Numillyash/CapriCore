@@ -3109,8 +3109,8 @@
     },
     {
       "path": "apps/desktop/telegram-service.mjs",
-      "bytes": 33331,
-      "sha256": "9da75276d22b65a7c9730eaf4d70a53d38d21782a16459cc727b5c6e7790b211"
+      "bytes": 37918,
+      "sha256": "4dad327a882afdc451aecbde512a1624bb96c6534e03c9dc61dcba4d7dfbeda4"
     },
     {
       "path": "apps/desktop/thinking-briefing.mjs",
@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 20446,
-      "sha256": "d908688cf4bebe2ce1968dd8ae6a69f164ea3f24677817ed284275c72bc7e2cf"
+      "bytes": 21650,
+      "sha256": "b777bc3efc4f649a771db96f05ed3b7172de4e6190ff97bae4383cf3a8c30905"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -6289,8 +6289,8 @@
     },
     {
       "path": "packages/skills/src/telegram/commands.mjs",
-      "bytes": 18556,
-      "sha256": "a0db8021ab37371f9302a74e2653e78a4b38d35b60f508e7e04d18dd22a9260d"
+      "bytes": 20455,
+      "sha256": "cb3a00a75bbddfce5317e0b0ad91c6df9a3e169fd0a2bf1e7cfcb37f80f185b1"
     },
     {
       "path": "packages/skills/src/timers/conversation.mjs",
@@ -8539,13 +8539,13 @@
     },
     {
       "path": "tests/telegram-service.test.mjs",
-      "bytes": 17059,
-      "sha256": "d94979bbf8d6dcda84fbdee90fc9e34df21dcc0eee10b85aef30a416b36a84a7"
+      "bytes": 20132,
+      "sha256": "8c1d16b8ce2b061f180ad78dc97a21ed45a6a6f972d7a53c75ac6b8e8dd981bf"
     },
     {
       "path": "tests/telegram-skill.test.mjs",
-      "bytes": 11979,
-      "sha256": "f592016ee82a93f1bb2e49b09d57966839cdd5b88c9be0bc75a7fc3fe6b81ae2"
+      "bytes": 12439,
+      "sha256": "f2815d3fa36f2396e4531ab611dddf2b99c4102dbaa89660d3c88456cc3956df"
     },
     {
       "path": "tests/temporary-folders.mjs",
@@ -10379,8 +10379,8 @@
     },
     {
       "path": "tools/verify/verify-telegram-desktop-live.mjs",
-      "bytes": 15682,
-      "sha256": "8097ecd5b8f0e9f4a1e9d332142dbc4e8774a5880a81e28f300a1c81402c2ae3"
+      "bytes": 16151,
+      "sha256": "72737de0b85984e04980fc019399e1b475207f04f1a637f615e4adb4fdfaf7ff"
     },
     {
       "path": "tools/verify/verify-telegram-live.mjs",
