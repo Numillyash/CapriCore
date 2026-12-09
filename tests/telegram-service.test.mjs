@@ -4,7 +4,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TelegramService } from '../apps/desktop/telegram-service.mjs';
+import { TelegramService, createDialogueQueue } from '../apps/desktop/telegram-service.mjs';
 import { TimeService } from '../packages/runtime/src/time/service.mjs';
 import { nativeClockReply } from '../packages/skills/src/telegram/commands.mjs';
 import { timerSkill, timerClient } from '../packages/skills/src/timers/index.mjs';
@@ -433,6 +433,107 @@ test('guest menu failure does not invalidate owner connection; startup diagnosti
     assert.equal(service.snapshot().phase, 'failed');
     assert.equal(service.diagnostics().connectionStage, 'read-configuration');
     assert(!JSON.stringify(service.diagnostics()).includes('sensitive'));
+  } finally {
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('dialogue FIFO gates admission, limits waiting by role and cancels only own queue', async () => {
+  const started = [], releases = [];
+  const queue = createDialogueQueue((job) => {
+    started.push(job.id);
+    return new Promise((resolve) => releases.push(resolve));
+  });
+  const job = (id, role) => ({ id: 'telegram:123:' + id, role, text: 'synthetic' });
+  assert.equal(queue.submit(job(1, 'owner')), 'accepted');
+  assert.equal(queue.submit(job(2, 'guest')), 'queued');
+  queue.release(job(2).id);
+  await Promise.resolve();
+  assert.deepEqual(started, []);
+  queue.release(job(1).id);
+  await Promise.resolve();
+  assert.deepEqual(started, [job(1).id]);
+  assert.equal(queue.submit(job(3, 'guest')), 'full');
+  assert.equal(queue.submit(job(4, 'owner')), 'queued');
+  assert.deepEqual(queue.status('owner'), { active: true, queued: true });
+  assert.deepEqual(queue.status('guest'), { active: false, queued: true });
+  assert.equal(queue.cancel('owner'), true);
+  assert.equal(queue.cancel('owner'), false);
+  assert.deepEqual(queue.status('guest'), { active: false, queued: true });
+  releases.shift()();
+  for (let i = 0; i < 10 && started.length < 2; i++) await Promise.resolve();
+  assert.deepEqual(started, [job(1).id, job(2).id]);
+  queue.close();
+  assert.equal(queue.submit(job(5, 'owner')), 'closed');
+  releases.shift()();
+  await queue.drain();
+});
+
+test('native dialogue transport passes trusted scoped requests without blocking polling or deterministic commands', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-dialogue-'));
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  let stored, enabled = false, batch = 0, release;
+  const sends = [], turns = [];
+  const message = (id, text) => ({ chat: { id, type: 'private' }, from: { id, is_bot: false }, date: 102, text });
+  const updates = [
+    [{ update_id: 1, message: message(111, 'Owner test') }],
+    [{ update_id: 2, message: message(222, 'Guest test') },
+     { update_id: 3, message: message(111, '/ping') },
+     { update_id: 4, message: message(222, '/status') },
+     { update_id: 5, message: message(333, 'Unauthorized') }],
+  ];
+  const service = new TelegramService({ root, enabled: () => enabled, now: () => 101000,
+    storage: { available: async () => true, encrypt: async (value) => { stored = value; return Buffer.from('mock'); }, decrypt: async () => stored },
+    dialogueAllowed: (role) => ['owner', 'guest'].includes(role),
+    executeDialogue: async (turn) => {
+      turns.push(turn);
+      if (turn.role === 'owner') await new Promise((resolve, reject) => {
+        release = resolve;
+        turn.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+      });
+      return { status: 'complete', text: turn.role === 'owner' ? 'Owner answer' : 'Guest answer' };
+    },
+    fetchImpl: async (url, options) => {
+      const method = url.split('/').at(-1), body = JSON.parse(options.body);
+      let result = true;
+      if (method === 'getMe') result = { id: 123, is_bot: true };
+      else if (method === 'getWebhookInfo') result = { url: '' };
+      else if (method === 'getUpdates') {
+        if (batch < updates.length) result = updates[batch++];
+        else return new Promise((_, reject) => {
+          if (options.signal.aborted) reject(Error('abort'));
+          else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+        });
+      } else if (method === 'sendMessage') {
+        sends.push(body);
+        result = { message_id: sends.length, chat: { id: Number(body.chat_id) } };
+      }
+      return Response.json({ ok: true, result });
+    },
+  });
+  const waitUntil = async (predicate) => {
+    for (let i = 0; i < 200 && !predicate(); i++) await new Promise((r) => setTimeout(r, 5));
+    assert(predicate());
+  };
+  try {
+    await service.configure(config);
+    enabled = true;
+    await service.start();
+    await waitUntil(() => release && sends.some((row) => row.text.includes('Your dialogue: queued')));
+    assert.equal(turns.length, 1);
+    assert(sends.some((row) => row.chat_id === '111' && row.text.startsWith('PONG')));
+    assert(!sends.some((row) => row.chat_id === '333'));
+    release();
+    await waitUntil(() => sends.some((row) => row.text === 'Guest answer'));
+    assert.deepEqual(turns.map((row) => row.role), ['owner', 'guest']);
+    assert.equal(turns[0].scope, 'owner');
+    assert.match(turns[1].scope, /^[a-f0-9]{64}$/u);
+    assert(!JSON.stringify(turns).includes(config.token));
+    assert(sends.some((row) => row.chat_id === '111' && row.text === 'Owner answer'));
+    assert(sends.some((row) => row.chat_id === '222' && row.text === 'Guest answer'));
+    assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Owner answer'));
   } finally {
     await service.close();
     fs.rmSync(root, { recursive: true, force: true });
