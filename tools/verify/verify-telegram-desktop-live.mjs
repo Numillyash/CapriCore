@@ -22,6 +22,8 @@ const terminal = createInterface({ input: process.stdin, output: process.stdout 
 let folder, server, application;
 let stage = 'confirmation';
 const clockMode = process.argv.includes('--clock-notifications');
+const menuMode = process.argv.includes('--menu-memory');
+if (clockMode && menuMode) throw Error('Choose a single focused live acceptance mode.');
 try {
   const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
   if (confirm !== 'TEST') throw new Error('Cancelled.');
@@ -75,9 +77,9 @@ try {
   console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings.');
   console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
   console.log('Wait for automatic connected status; do not press Refresh status.');
-  if (!clockMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
+  if (!clockMode && !menuMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
   stage = 'manual-pairing';
-  await terminal.question(clockMode
+  await terminal.question(clockMode || menuMode
     ? 'Press Enter after connected status and /ping.\n'
     : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
@@ -87,7 +89,57 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
-  if (clockMode) {
+  if (menuMode) {
+    const confirmStep = async (prompt) => {
+      const answer = await terminal.question(prompt + ' Type PASS to confirm, anything else to fail: ');
+      assert.equal(answer.trim(), 'PASS', 'Manual Telegram observation not confirmed.');
+    };
+    stage = 'menu-enable';
+    await page.evaluate(async () => {
+      await window.capri.setSkill({ id: 'capri.timers', enabled: true });
+      await window.capri.setSkill({ id: 'capri.owner-memory', enabled: true });
+      await window.capri.saveTelegramCommands([{ name: 'acceptance', action: 'reply', access: 'owner', text: 'MENU_ACCEPTANCE' }]);
+    });
+    await waitForMenu(page);
+    stage = 'menu-navigation';
+    console.log('Send /menu. Root must show Timers and reminders, Memory, Custom commands, Connection check and Status.');
+    console.log('Open Timers -> Notifications -> Back -> Main menu. Navigation must edit the same message.');
+    console.log('Tap Copy timer template and verify clipboard contains /timer 5m; do not send it.');
+    console.log('Open Custom commands, tap /acceptance and verify MENU_ACCEPTANCE. Return to root.');
+    await confirmStep('Confirm grouped navigation, clipboard template and custom reply.');
+    stage = 'memory-shared';
+    const localFact = 'My favorite test fruit is CAPRI_DESKTOP_TEST_APPLE';
+    const remoteFact = 'My favorite test color is CAPRI_TELEGRAM_TEST_VIOLET';
+    await page.evaluate((fact) => window.capri.saveMemory(fact), localFact);
+    const before = await page.evaluate(() => window.capri.readSavedMemory());
+    assert(!before.unavailable && before.items.some((item) => item.text === localFact));
+    console.log('Send /memories: access must initially be off.');
+    console.log('Open Memory, copy /memory_on and explicitly send it.');
+    console.log('Send /recall CAPRI_DESKTOP_TEST_APPLE: verify the Desktop-created fact.');
+    console.log('Send /remember ' + remoteFact);
+    console.log('Tap Saved facts in the Memory menu: verify both synthetic facts.');
+    await confirmStep('Confirm memory permission, lookup, save and both facts displayed.');
+    const saved = await page.evaluate(() => window.capri.readSavedMemory());
+    assert(!saved.unavailable && saved.items.some((item) => item.text === remoteFact));
+    console.log('Native Desktop memory readback PASS (Telegram-created fact).');
+    stage = 'menu-disabled';
+    await page.evaluate(() => window.capri.setSkill({ id: 'capri.owner-memory', enabled: false }));
+    await waitForMenu(page);
+    console.log('Tap an old Memory button: it must reject the stale menu or unavailable action.');
+    console.log('Send /menu: Memory category must be absent. Send /memories: skill-disabled response expected.');
+    await confirmStep('Confirm old button rejection and disabled category.');
+    stage = 'memory-revoke';
+    await page.evaluate(() => window.capri.setSkill({ id: 'capri.owner-memory', enabled: true }));
+    await waitForMenu(page);
+    console.log('Send /menu: Memory must return. Send /memory_off, then /memories: access must be off.');
+    await confirmStep('Confirm restored category and revoked access.');
+    const retained = await page.evaluate(() => window.capri.readSavedMemory());
+    assert(retained.items.some((item) => item.text === localFact));
+    assert(retained.items.some((item) => item.text === remoteFact));
+    const final = await page.evaluate(() => window.capri.telegramStatus());
+    assert.equal(final.sendFailures, 0);
+    console.log('Native menu and shared ordinary memory acceptance PASS. Both facts retained after revocation. No language model was started.');
+  } else if (clockMode) {
     stage = 'clock-skill';
     await page.evaluate(() => window.capri.setSkill({ id: 'capri.timers', enabled: true }));
     await waitForMenu(page);
