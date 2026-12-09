@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Tiada token GitHub disimpan dalam Capri. Sambung di bawah untuk keluaran peribadi atau gunakan log masuk CLI GitHub sedia ada.",
     "No active selected-source capture": "Tiada tangkapan sumber yang dipilih aktif",
     "No active timers or reminders.": "Tiada pemasa atau peringatan aktif.",
+    "Active timers:": "Pemasa aktif:",
+    "And {count} more.": "Dan {count} lagi.",
+    "No active timers.": "Tiada pemasa aktif.",
+    "Time remaining: {time}.": "Masa berbaki: {time}.",
     "No folders are shared with Capri.": "Tiada folder yang dikongsi dengan Capri.",
     "No frame": "Tiada bingkai",
     "No messages yet.": "Belum ada mesej.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Gaya bermain gitar",
     "Wrist-led": "Memetik kebanyakannya menggunakan pergelangan tangan",
     "Broad strokes": "Gerakan memetik yang luas",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Pilih gerakan pergelangan tangan yang padat atau strum yang lebih lebar didorong oleh lengan bawah. Pratonton sama ada gaya dalam galeri Avatar."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Pilih gerakan pergelangan tangan yang padat atau strum yang lebih lebar didorong oleh lengan bawah. Pratonton sama ada gaya dalam galeri Avatar.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Sambungkan bot Telegram khusus untuk arahan peribadi yang dibenarkan."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri-এ কোনো GitHub টোকেন সংরক্ষিত নেই। ব্যক্তিগত প্রকাশের জন্য নীচে সংযোগ করুন, অথবা একটি বিদ্যমান GitHub CLI লগইন ব্যবহার করুন৷",
     "No active selected-source capture": "কোনো সক্রিয় নির্বাচিত-উৎস ক্যাপচার নেই",
     "No active timers or reminders.": "কোনো সক্রিয় টাইমার বা অনুস্মারক নেই।",
+    "Active timers:": "সক্রিয় টাইমার:",
+    "And {count} more.": "এবং আরও {count}টি।",
+    "No active timers.": "কোনো সক্রিয় টাইমার নেই।",
+    "Time remaining: {time}.": "অবশিষ্ট সময়: {time}।",
     "No folders are shared with Capri.": "কোনো ফোল্ডার Capri-এর সাথে শেয়ার করা নেই।",
     "No frame": "কোনো ফ্রেম নেই",
     "No messages yet.": "কোনো বার্তা এখনও নেই।",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "গিটার বাজানোর স্টাইল",
     "Wrist-led": "স্ট্রাম বেশিরভাগই কব্জি ব্যবহার করে",
     "Broad strokes": "প্রশস্ত strumming গতি",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "একটি কমপ্যাক্ট কব্জি গতি বা কনুই থেকে কব্জির অংশ দ্বারা চালিত একটি প্রশস্ত স্ট্রাম চয়ন করুন। অবতার গ্যালারিতে যেকোনো একটি শৈলীর পূর্বরূপ দেখুন।"
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "একটি কমপ্যাক্ট কব্জি গতি বা কনুই থেকে কব্জির অংশ দ্বারা চালিত একটি প্রশস্ত স্ট্রাম চয়ন করুন। অবতার গ্যালারিতে যেকোনো একটি শৈলীর পূর্বরূপ দেখুন।",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "অনুমোদিত ব্যক্তিগত কমান্ডের জন্য একটি নির্দিষ্ট Telegram বট সংযুক্ত করুন।"
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

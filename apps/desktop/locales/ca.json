@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "No es desa cap testimoni de GitHub a Capri. Connecteu-vos a continuació per obtenir versions privades o utilitzeu un inici de sessió de la CLI de GitHub existent.",
     "No active selected-source capture": "Cap captura de font activa seleccionada",
     "No active timers or reminders.": "No hi ha temporitzadors ni recordatoris actius.",
+    "Active timers:": "Temporitzadors actius:",
+    "And {count} more.": "I {count} més.",
+    "No active timers.": "No hi ha temporitzadors actius.",
+    "Time remaining: {time}.": "Temps restant: {time}.",
     "No folders are shared with Capri.": "No hi ha carpetes compartides amb Capri.",
     "No frame": "Sense marc",
     "No messages yet.": "Sense missatges encara.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Estil de tocar la guitarra",
     "Wrist-led": "Rastrejar utilitzant sobretot el canell",
     "Broad strokes": "Amplis moviments de rasgueig",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Trieu un moviment compacte del canell o un rasgueig més ample impulsat per l’avantbraç. Previsualitza qualsevol estil a la galeria d'avatars."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Trieu un moviment compacte del canell o un rasgueig més ample impulsat per l’avantbraç. Previsualitza qualsevol estil a la galeria d'avatars.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Connecta un bot de Telegram dedicat a ordres privades autoritzades."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

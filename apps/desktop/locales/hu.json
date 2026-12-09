@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Nincs GitHub-token mentve a Capri-ban. Csatlakozzon alább a privát kiadásokhoz, vagy használjon egy meglévő GitHub CLI bejelentkezést.",
     "No active selected-source capture": "Nincs aktív forrású rögzítés",
     "No active timers or reminders.": "Nincsenek aktív időzítők vagy emlékeztetők.",
+    "Active timers:": "Aktív időzítők:",
+    "And {count} more.": "És még {count}.",
+    "No active timers.": "Nincsenek aktív időzítők.",
+    "Time remaining: {time}.": "Hátralévő idő: {time}.",
     "No folders are shared with Capri.": "Nincsenek megosztott mappák Capri-val.",
     "No frame": "Nincs keret",
     "No messages yet.": "Még nincsenek üzenetek.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Gitárjáték stílus",
     "Wrist-led": "Pörgessen, főleg a csuklóját használva",
     "Broad strokes": "Széles pengető mozdulatok",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Válasszon egy kompakt csuklómozdulatot vagy egy szélesebb, az alkar által hajtott ütést. Tekintse meg bármelyik stílus előnézetét az Avatar galériában."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Válasszon egy kompakt csuklómozdulatot vagy egy szélesebb, az alkar által hajtott ütést. Tekintse meg bármelyik stílus előnézetét az Avatar galériában.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Csatlakoztasson külön Telegram-botot az engedélyezett privát parancsokhoz."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri neišsaugotas joks „GitHub“ prieigos raktas. Prisijunkite toliau, jei norite gauti privačių leidimų, arba naudokite esamą GitHub CLI prisijungimą.",
     "No active selected-source capture": "Nėra aktyvaus šaltinio įrašymo",
     "No active timers or reminders.": "Nėra aktyvių laikmačių ar priminimų.",
+    "Active timers:": "Aktyvūs laikmačiai:",
+    "And {count} more.": "Ir dar {count}.",
+    "No active timers.": "Nėra aktyvių laikmačių.",
+    "Time remaining: {time}.": "Likęs laikas: {time}.",
     "No folders are shared with Capri.": "Nėra bendrinamų aplankų su Capri.",
     "No frame": "Nėra kadro",
     "No messages yet.": "Dar nėra žinučių.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Grojimo gitara stilius",
     "Wrist-led": "Stumkite daugiausia riešą",
     "Broad strokes": "Platūs trūkčiojantys judesiai",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Rinkitės kompaktišką riešo judesį arba platesnį braukimą dilbiu. Peržiūrėkite bet kurį stilių Avatarų galerijoje."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Rinkitės kompaktišką riešo judesį arba platesnį braukimą dilbiu. Peržiūrėkite bet kurį stilių Avatarų galerijoje.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Prijunkite atskirą Telegram botą leidžiamoms privačioms komandoms."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

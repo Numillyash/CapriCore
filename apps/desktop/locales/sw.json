@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Hakuna tokeni ya GitHub iliyohifadhiwa katika Capri. Unganisha hapa chini kwa matoleo ya faragha, au tumia kuingia kwa GitHub CLI iliyopo.",
     "No active selected-source capture": "Hakuna uchunguzi wa chanzo kilichochaguliwa kinachofanya kazi",
     "No active timers or reminders.": "Hakuna vipima muda au vikumbusho vinavyotumika.",
+    "Active timers:": "Vipima muda vinavyotumika:",
+    "And {count} more.": "Na vingine {count}.",
+    "No active timers.": "Hakuna vipima muda vinavyotumika.",
+    "Time remaining: {time}.": "Muda uliobaki: {time}.",
     "No folders are shared with Capri.": "Hakuna vifaa vya faili vilivyoshirikiwa na Capri.",
     "No frame": "Hakuna ramani",
     "No messages yet.": "Hakuna ujumbe bado.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Mtindo wa kucheza gitaa",
     "Wrist-led": "Strum kwa kutumia zaidi mkono",
     "Broad strokes": "Mwendo mpana wa kupiga",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Chagua mwendo wa kifundo cha mkono au mpigo mpana kwa kutumia sehemu ya mkono chini ya kiwiko. Hakiki mtindo wowote katika ghala ya Avatar."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Chagua mwendo wa kifundo cha mkono au mpigo mpana kwa kutumia sehemu ya mkono chini ya kiwiko. Hakiki mtindo wowote katika ghala ya Avatar.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Unganisha boti maalum ya Telegram kwa amri za faragha zilizoidhinishwa."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

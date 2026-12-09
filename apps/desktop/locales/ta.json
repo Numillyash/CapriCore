@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri இல் எந்த GitHub டோக்கனும் சேமிக்கப்படவில்லை. தனிப்பட்ட வெளியீடுகளுக்கு கீழே இணைக்கவும் அல்லது ஏற்கனவே உள்ள GitHub CLI உள்நுழைவைப் பயன்படுத்தவும்.",
     "No active selected-source capture": "செயலில் உள்ள தேர்ந்தெடுக்கப்பட்ட-மூலம் பதிவெடுப்பு இல்லை",
     "No active timers or reminders.": "செயலில் உள்ள டைமர்கள் அல்லது நினைவூட்டல்கள் இல்லை.",
+    "Active timers:": "செயலில் உள்ள டைமர்கள்:",
+    "And {count} more.": "மேலும் {count}.",
+    "No active timers.": "செயலில் உள்ள டைமர்கள் இல்லை.",
+    "Time remaining: {time}.": "மீதமுள்ள நேரம்: {time}.",
     "No folders are shared with Capri.": "கோப்புகள் Capri-உடன் பகிரப்படவில்லை.",
     "No frame": "காட்சி இல்லை",
     "No messages yet.": "செய்திகள் இன்னும் இல்லை.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "கிட்டார் வாசிக்கும் பாணி",
     "Wrist-led": "பெரும்பாலும் மணிக்கட்டைப் பயன்படுத்தி ஸ்ட்ரம்",
     "Broad strokes": "பரந்த ஸ்ட்ரம்மிங் இயக்கங்கள்",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "ஒரு சிறிய மணிக்கட்டு இயக்கம் அல்லது முன்கையால் இயக்கப்படும் ஒரு பரந்த ஸ்ட்ரம் ஒன்றைத் தேர்வு செய்யவும். அவதார் கேலரியில் ஏதேனும் ஒரு பாணியை முன்னோட்டமிடுங்கள்."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "ஒரு சிறிய மணிக்கட்டு இயக்கம் அல்லது முன்கையால் இயக்கப்படும் ஒரு பரந்த ஸ்ட்ரம் ஒன்றைத் தேர்வு செய்யவும். அவதார் கேலரியில் ஏதேனும் ஒரு பாணியை முன்னோட்டமிடுங்கள்.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "அங்கீகரிக்கப்பட்ட தனிப்பட்ட கட்டளைகளுக்காகத் தனி Telegram பாட்டை இணைக்கவும்."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

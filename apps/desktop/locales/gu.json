@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri માં કોઈ GitHub ટોકન સાચવેલ નથી. ખાનગી પ્રકાશનો માટે નીચે કનેક્ટ કરો અથવા હાલના GitHub CLI લૉગિનનો ઉપયોગ કરો.",
     "No active selected-source capture": "કોઈ સક્રિય પસંદ કરેલ સ્ત્રોત પકડવો નથી",
     "No active timers or reminders.": "કોઈ સક્રિય ટાઈમર અથવા રીમાઇન્ડર્સ નથી.",
+    "Active timers:": "સક્રિય ટાઇમર:",
+    "And {count} more.": "અને વધુ {count}.",
+    "No active timers.": "કોઈ સક્રિય ટાઇમર નથી.",
+    "Time remaining: {time}.": "બાકી સમય: {time}.",
     "No folders are shared with Capri.": "Capri સાથે કોઈ ફોલ્ડર શેર કરવામાં આવ્યો નથી.",
     "No frame": "કોઈ ફ્રેમ નથી",
     "No messages yet.": "હજુ કોઈ સંદેશ નથી.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "ગિટાર વગાડવાની શૈલી",
     "Wrist-led": "મોટે ભાગે કાંડાનો ઉપયોગ કરીને સ્ટ્રમ",
     "Broad strokes": "વાઈડ સ્ટ્રમિંગ ગતિ",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "કોમ્પેક્ટ કાંડાની ગતિ અથવા અગ્રબાહુ દ્વારા ચલાવવામાં આવેલ વિશાળ સ્ટ્રમ પસંદ કરો. અવતાર ગેલેરીમાં કોઈપણ શૈલીનું પૂર્વાવલોકન કરો."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "કોમ્પેક્ટ કાંડાની ગતિ અથવા અગ્રબાહુ દ્વારા ચલાવવામાં આવેલ વિશાળ સ્ટ્રમ પસંદ કરો. અવતાર ગેલેરીમાં કોઈપણ શૈલીનું પૂર્વાવલોકન કરો.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "અધિકૃત ખાનગી આદેશો માટે અલગ Telegram બોટ જોડો."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

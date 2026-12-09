@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Ниједан ГитХуб токен није сачуван у Capri. Повежите се испод за приватна издања или користите постојећу ГитХуб ЦЛИ пријаву.",
     "No active selected-source capture": "Nema aktivnog izvora snimanja",
     "No active timers or reminders.": "Нема активних тајмера или подсетника.",
+    "Active timers:": "Активни тајмери:",
+    "And {count} more.": "И још {count}.",
+    "No active timers.": "Нема активних тајмера.",
+    "Time remaining: {time}.": "Преостало време: {time}.",
     "No folders are shared with Capri.": "Nema mapodeljenih sa Capri.",
     "No frame": "Nema okvira",
     "No messages yet.": "Još nema poruka.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Стил свирања гитаре",
     "Wrist-led": "Струм користећи углавном зглоб",
     "Broad strokes": "Широки покрети дрндања",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Изаберите компактан покрет ручног зглоба или шири трзај подлактицом. Прегледајте било који стил у галерији Аватар."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Изаберите компактан покрет ручног зглоба или шири трзај подлактицом. Прегледајте било који стил у галерији Аватар.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Повежите наменског Telegram бота за дозвољене приватне команде."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

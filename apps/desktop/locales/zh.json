@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri 中未保存 GitHub 令牌。请在下面连接以获取私有版本，或使用现有的 GitHub CLI 登录。",
     "No active selected-source capture": "没有活动的源捕获",
     "No active timers or reminders.": "没有活动的计时器或提醒。",
+    "Active timers:": "正在运行的计时器：",
+    "And {count} more.": "另有 {count} 个。",
+    "No active timers.": "没有正在运行的计时器。",
+    "Time remaining: {time}.": "剩余时间：{time}。",
     "No folders are shared with Capri.": "没有文件夹与 Capri 共享。",
     "No frame": "暂无消息",
     "No messages yet.": "暂无消息",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "吉他演奏风格",
     "Wrist-led": "手腕扫弦",
     "Broad strokes": "大幅度扫弦",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "可以选择小幅手腕扫弦，也可以选择前臂带动的大幅扫弦。两种风格都可在角色图库中预览。"
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "可以选择小幅手腕扫弦，也可以选择前臂带动的大幅扫弦。两种风格都可在角色图库中预览。",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "连接专用 Telegram 机器人，以执行经过授权的私聊命令。"
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

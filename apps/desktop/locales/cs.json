@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "V Capri není uložen žádný token GitHub. Připojte se níže pro soukromá vydání nebo použijte existující přihlašovací jméno GitHub CLI.",
     "No active selected-source capture": "Neaktivní zachycení ze zdroje",
     "No active timers or reminders.": "Žádné aktivní časovače nebo připomenutí.",
+    "Active timers:": "Aktivní časovače:",
+    "And {count} more.": "A dalších {count}.",
+    "No active timers.": "Žádné aktivní časovače.",
+    "Time remaining: {time}.": "Zbývající čas: {time}.",
     "No folders are shared with Capri.": "Složky nejsou sdíleny s Capri.",
     "No frame": "Žádný snímek",
     "No messages yet.": "Zatím žádné zprávy.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Styl hry na kytaru",
     "Wrist-led": "Brnkejte převážně zápěstím",
     "Broad strokes": "Široké brnkací pohyby",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Zvolte kompaktní pohyb zápěstí nebo širší brnkání poháněné předloktím. Náhled obou stylů v galerii Avatarů."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Zvolte kompaktní pohyb zápěstí nebo širší brnkání poháněné předloktím. Náhled obou stylů v galerii Avatarů.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Připojte vyhrazeného bota Telegram pro povolené soukromé příkazy."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

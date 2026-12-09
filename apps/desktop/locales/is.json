@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Ekkert GitHub tákn er vistað í Capri. Tengstu hér að neðan fyrir einkaútgáfur, eða notaðu núverandi GitHub CLI innskráningu.",
     "No active selected-source capture": "Engin virk upptaka úr valinni heimild",
     "No active timers or reminders.": "Engir virkir tímamælar eða áminningar.",
+    "Active timers:": "Virkir tímamælar:",
+    "And {count} more.": "Og {count} til viðbótar.",
+    "No active timers.": "Engir virkir tímamælar.",
+    "Time remaining: {time}.": "Tími eftir: {time}.",
     "No folders are shared with Capri.": "Engar möppur eru deilir með Capri.",
     "No frame": "Engin korn",
     "No messages yet.": "Engar skilaboð enn.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Gítarleikstíll",
     "Wrist-led": "Strum notar aðallega úlnliðinn",
     "Broad strokes": "Breiðar strumphreyfingar",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Veldu þétta úlnliðshreyfingu eða breiðari strum knúinn áfram af framhandleggnum. Forskoðaðu annan hvorn stílinn í Avatar galleríinu."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Veldu þétta úlnliðshreyfingu eða breiðari strum knúinn áfram af framhandleggnum. Forskoðaðu annan hvorn stílinn í Avatar galleríinu.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Tengdu sérstakan Telegram-vélmenni fyrir heimilaðar einkaskipanir."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

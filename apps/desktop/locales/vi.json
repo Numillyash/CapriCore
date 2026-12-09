@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Không có mã thông báo GitHub nào được lưu trong Capri. Kết nối bên dưới để có bản phát hành riêng tư hoặc sử dụng thông tin đăng nhập GitHub CLI hiện có.",
     "No active selected-source capture": "Không có nguồn chọn đang ghi hình",
     "No active timers or reminders.": "Không có bộ hẹn giờ hoặc lời nhắc hoạt động.",
+    "Active timers:": "Bộ hẹn giờ đang chạy:",
+    "And {count} more.": "Và {count} mục khác.",
+    "No active timers.": "Không có bộ hẹn giờ đang chạy.",
+    "Time remaining: {time}.": "Thời gian còn lại: {time}.",
     "No folders are shared with Capri.": "Không có thư mục nào được chia sẻ với Capri.",
     "No frame": "Không có khung",
     "No messages yet.": "Chưa có tin nhắn nào.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Phong cách chơi ghita",
     "Wrist-led": "Gảy đàn chủ yếu sử dụng cổ tay",
     "Broad strokes": "Chuyển động gảy đàn rộng",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Chọn chuyển động cổ tay nhỏ gọn hoặc động tác quạt dây rộng hơn bằng cẳng tay. Xem trước một trong hai kiểu trong thư viện Avatar."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Chọn chuyển động cổ tay nhỏ gọn hoặc động tác quạt dây rộng hơn bằng cẳng tay. Xem trước một trong hai kiểu trong thư viện Avatar.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Kết nối bot Telegram riêng cho các lệnh riêng tư được cấp quyền."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

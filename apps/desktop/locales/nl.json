@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Er is geen GitHub-token opgeslagen in Capri. Maak hieronder verbinding voor privéreleases, of gebruik een bestaande GitHub CLI-aanmelding.",
     "No active selected-source capture": "Geen actieve opname van de geselecteerde bron",
     "No active timers or reminders.": "Geen actieve timers of herinneringen.",
+    "Active timers:": "Actieve timers:",
+    "And {count} more.": "En nog {count}.",
+    "No active timers.": "Geen actieve timers.",
+    "Time remaining: {time}.": "Resterende tijd: {time}.",
     "No folders are shared with Capri.": "Er zijn geen mappen gedeeld met Capri.",
     "No frame": "Geen frame",
     "No messages yet.": "Nog geen berichten.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Gitaar speelstijl",
     "Wrist-led": "Tokkel vooral met de pols",
     "Broad strokes": "Brede tokkelbewegingen",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Kies voor een compacte polsbeweging of een bredere tokkel, aangedreven door de onderarm. Bekijk een voorbeeld van een van beide stijlen in de Avatar-galerij."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Kies voor een compacte polsbeweging of een bredere tokkel, aangedreven door de onderarm. Bekijk een voorbeeld van een van beide stijlen in de Avatar-galerij.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Verbind een aparte Telegram-bot voor toegestane privéopdrachten."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

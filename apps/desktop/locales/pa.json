@@ -662,6 +662,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "ਕੋਈ GitHub ਟੋਕਨ Capri ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਕੀਤਾ ਗਿਆ ਹੈ। ਪ੍ਰਾਈਵੇਟ ਰੀਲੀਜ਼ਾਂ ਲਈ ਹੇਠਾਂ ਕਨੈਕਟ ਕਰੋ, ਜਾਂ ਮੌਜੂਦਾ GitHub CLI ਲੌਗਇਨ ਦੀ ਵਰਤੋਂ ਕਰੋ।",
     "No active selected-source capture": "ਕੋਈ ਸਰਗਰਮ ਚੁਣਿਆ ਹੋਇਆ ਸਰੋਤ ਕੈਪਚਰ ਨਹੀਂ ਹੈ",
     "No active timers or reminders.": "ਕੋਈ ਕਿਰਿਆਸ਼ੀਲ ਟਾਈਮਰ ਜਾਂ ਰੀਮਾਈਂਡਰ ਨਹੀਂ ਹਨ।",
+    "Active timers:": "ਸਰਗਰਮ ਟਾਈਮਰ:",
+    "And {count} more.": "ਅਤੇ ਹੋਰ {count}।",
+    "No active timers.": "ਕੋਈ ਸਰਗਰਮ ਟਾਈਮਰ ਨਹੀਂ।",
+    "Time remaining: {time}.": "ਬਾਕੀ ਸਮਾਂ: {time}।",
     "No folders are shared with Capri.": "Capri ਨਾਲ ਕੋਈ ਫੋਲਡਰ ਸਾਂਝਾ ਨਹੀਂ ਕੀਤਾ ਗਿਆ ਹੈ।",
     "No frame": "ਕੋਈ ਫਰੇਮ ਨਹੀਂ",
     "No messages yet.": "ਹਾਲੇ ਕੋਈ ਸੰਦੇਸ਼ ਨਹੀਂ",
@@ -2918,7 +2922,9 @@
     "Guitar playing style": "ਗਿਟਾਰ ਵਜਾਉਣ ਦੀ ਸ਼ੈਲੀ",
     "Wrist-led": "ਜ਼ਿਆਦਾਤਰ ਗੁੱਟ ਦੀ ਵਰਤੋਂ ਕਰਦੇ ਹੋਏ ਸਟ੍ਰਮ",
     "Broad strokes": "ਵਾਈਡ ਸਟਰਮਿੰਗ ਮੋਸ਼ਨ",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "ਇੱਕ ਸੰਖੇਪ ਗੁੱਟ ਮੋਸ਼ਨ ਜਾਂ ਕੂਹਣੀ ਤੋਂ ਹੇਠਲੀ ਬਾਂਹ ਦੁਆਰਾ ਚਲਾਏ ਗਏ ਇੱਕ ਚੌੜੇ ਸਟਰਮ ਦੀ ਚੋਣ ਕਰੋ। ਅਵਤਾਰ ਗੈਲਰੀ ਵਿੱਚ ਕਿਸੇ ਵੀ ਸ਼ੈਲੀ ਦਾ ਪੂਰਵਦਰਸ਼ਨ ਕਰੋ।"
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "ਇੱਕ ਸੰਖੇਪ ਗੁੱਟ ਮੋਸ਼ਨ ਜਾਂ ਕੂਹਣੀ ਤੋਂ ਹੇਠਲੀ ਬਾਂਹ ਦੁਆਰਾ ਚਲਾਏ ਗਏ ਇੱਕ ਚੌੜੇ ਸਟਰਮ ਦੀ ਚੋਣ ਕਰੋ। ਅਵਤਾਰ ਗੈਲਰੀ ਵਿੱਚ ਕਿਸੇ ਵੀ ਸ਼ੈਲੀ ਦਾ ਪੂਰਵਦਰਸ਼ਨ ਕਰੋ।",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "ਅਧਿਕਾਰਤ ਨਿੱਜੀ ਕਮਾਂਡਾਂ ਲਈ ਇੱਕ ਵੱਖਰਾ Telegram ਬੋਟ ਜੋੜੋ।"
   },
   "id": "pa",
   "name": "Punjabi",

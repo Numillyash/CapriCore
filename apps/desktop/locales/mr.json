@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri मध्ये कोणतेही GitHub टोकन सेव्ह केलेले नाही. खाजगी प्रकाशनांसाठी खाली कनेक्ट करा किंवा विद्यमान GitHub CLI लॉगिन वापरा.",
     "No active selected-source capture": "कोणतीही निवडलेली स्रोत कैप्चर सक्रिय नाही",
     "No active timers or reminders.": "कोणतेही सक्रिय टाइमर किंवा स्मरणपत्रे नाहीत.",
+    "Active timers:": "सक्रिय टाइमर:",
+    "And {count} more.": "आणखी {count}.",
+    "No active timers.": "कोणतेही सक्रिय टाइमर नाहीत.",
+    "Time remaining: {time}.": "उर्वरित वेळ: {time}.",
     "No folders are shared with Capri.": "कोणतेही फोल्डर 'Capri' शेअर केलेले नाहीत.",
     "No frame": "कोणताही फ्रेम नाही",
     "No messages yet.": "तात्काळ संदेश नाहीत.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "गिटार वाजवण्याची शैली",
     "Wrist-led": "मुख्यतः मनगट वापरून स्ट्रम",
     "Broad strokes": "वाइड स्ट्रमिंग हालचाली",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "कॉम्पॅक्ट मनगटाची हालचाल किंवा कोपराखालच्या हाताने चालवलेला विस्तीर्ण स्ट्रम निवडा. अवतार गॅलरीमध्ये एकतर शैलीचे पूर्वावलोकन करा."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "कॉम्पॅक्ट मनगटाची हालचाल किंवा कोपराखालच्या हाताने चालवलेला विस्तीर्ण स्ट्रम निवडा. अवतार गॅलरीमध्ये एकतर शैलीचे पूर्वावलोकन करा.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "अधिकृत खाजगी आदेशांसाठी स्वतंत्र Telegram बॉट जोडा."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

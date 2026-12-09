@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "GitHub-tunnusta ei ole tallennettu kansioon Capri. Yhdistä alla saadaksesi yksityisiä julkaisuja tai käytä olemassa olevaa GitHub CLI -kirjautumistunnusta.",
     "No active selected-source capture": "Ei aktiivista valittua lähdettä",
     "No active timers or reminders.": "Ei aktiivisia ajastimia tai muistutuksia.",
+    "Active timers:": "Aktiiviset ajastimet:",
+    "And {count} more.": "Ja {count} lisää.",
+    "No active timers.": "Ei aktiivisia ajastimia.",
+    "Time remaining: {time}.": "Jäljellä oleva aika: {time}.",
     "No folders are shared with Capri.": "Ei kansioja jaettuna Capri:n kanssa.",
     "No frame": "Ei kehyksiä",
     "No messages yet.": "Ei vielä viestejä",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Kitaran soittotyyli",
     "Wrist-led": "Painele käyttämällä enimmäkseen rannetta",
     "Broad strokes": "Leveät rypytysliikkeet",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Valitse kompakti ranteen liike tai leveämpi isku, jota ohjaa kyynärvarsi. Esikatsele kumpaa tahansa tyyliä Avatar-galleriassa."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Valitse kompakti ranteen liike tai leveämpi isku, jota ohjaa kyynärvarsi. Esikatsele kumpaa tahansa tyyliä Avatar-galleriassa.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Yhdistä erillinen Telegram-botti valtuutettuja yksityisiä komentoja varten."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

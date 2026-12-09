@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Walang GitHub token ang naka-save sa Capri. Kumonekta sa ibaba para sa mga pribadong release, o gumamit ng umiiral nang GitHub CLI login.",
     "No active selected-source capture": "Walang aktibong piniling pinagkukunan ng pagkuha",
     "No active timers or reminders.": "Walang aktibong timer o paalala.",
+    "Active timers:": "Mga aktibong timer:",
+    "And {count} more.": "At {count} pa.",
+    "No active timers.": "Walang aktibong timer.",
+    "Time remaining: {time}.": "Natitirang oras: {time}.",
     "No folders are shared with Capri.": "Walang mga folder ang iniaakma sa Capri.",
     "No frame": "Walang frame",
     "No messages yet.": "Walang mensahe pa.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Estilo ng pagtugtog ng gitara",
     "Wrist-led": "Strum gamit ang karamihan sa pulso",
     "Broad strokes": "Malapad na strumming motions",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Pumili ng isang compact wrist motion o isang mas malawak na strum na hinihimok ng ibabang bahagi ng braso. I-preview ang alinmang istilo sa Avatar gallery."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Pumili ng isang compact wrist motion o isang mas malawak na strum na hinihimok ng ibabang bahagi ng braso. I-preview ang alinmang istilo sa Avatar gallery.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Ikonekta ang isang nakalaang Telegram bot para sa mga awtorisadong pribadong utos."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capri에는 GitHub 토큰이 저장되지 않습니다. 비공개 릴리스를 위해 아래에 연결하거나 기존 GitHub CLI 로그인을 사용하세요.",
     "No active selected-source capture": "활성 소스 캡처 없음",
     "No active timers or reminders.": "활성 타이머나 알림이 없습니다.",
+    "Active timers:": "실행 중인 타이머:",
+    "And {count} more.": "외 {count}개.",
+    "No active timers.": "실행 중인 타이머가 없습니다.",
+    "Time remaining: {time}.": "남은 시간: {time}.",
     "No folders are shared with Capri.": "Capri 와 공유된 폴더가 없습니다.",
     "No frame": "프레임 없음",
     "No messages yet.": "메시지가 없습니다.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "기타 연주 스타일",
     "Wrist-led": "주로 손목을 사용하는 스트럼",
     "Broad strokes": "넓은 스트러밍 모션",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "컴팩트한 손목 동작을 선택하거나 팔뚝을 사용하여 더 넓은 힘을 가하는 동작을 선택하세요. 아바타 갤러리에서 두 스타일을 미리 볼 수 있습니다."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "컴팩트한 손목 동작을 선택하거나 팔뚝을 사용하여 더 넓은 힘을 가하는 동작을 선택하세요. 아바타 갤러리에서 두 스타일을 미리 볼 수 있습니다.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "승인된 개인 채팅 명령을 위한 전용 Telegram 봇을 연결합니다."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

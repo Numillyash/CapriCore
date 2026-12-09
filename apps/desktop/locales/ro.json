@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Niciun simbol GitHub nu este salvat în Capri. Conectați-vă mai jos pentru versiuni private sau utilizați o autentificare GitHub CLI existentă.",
     "No active selected-source capture": "Nu există captare activă de la sursa selectată",
     "No active timers or reminders.": "Fără cronometre sau mementouri active.",
+    "Active timers:": "Temporizatoare active:",
+    "And {count} more.": "Și încă {count}.",
+    "No active timers.": "Niciun temporizator activ.",
+    "Time remaining: {time}.": "Timp rămas: {time}.",
     "No folders are shared with Capri.": "Nu există foldere partajate cu Capri.",
     "No frame": "Fără cadru",
     "No messages yet.": "Nu există încă mesaje.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Stilul de a cânta la chitară",
     "Wrist-led": "Strum folosind mai ales încheietura mâinii",
     "Broad strokes": "Mișcări largi de zbârcire",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Alegeți o mișcare compactă a încheieturii mâinii sau o lovire mai amplă a corzilor cu antebrațul. Previzualizează oricare dintre stilurile în galeria Avatar."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Alegeți o mișcare compactă a încheieturii mâinii sau o lovire mai amplă a corzilor cu antebrațul. Previzualizează oricare dintre stilurile în galeria Avatar.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Conectați un bot Telegram dedicat comenzilor private autorizate."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

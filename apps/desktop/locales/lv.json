@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Mapē Capri nav saglabāts neviens GitHub marķieris. Pievienojieties tālāk, lai skatītu privātus laidienus, vai izmantojiet esošu GitHub CLI pieteikšanos.",
     "No active selected-source capture": "Nav aktīvas izvēlētās avota uztveres",
     "No active timers or reminders.": "Nav aktīvu taimeru vai atgādinājumu.",
+    "Active timers:": "Aktīvie taimeri:",
+    "And {count} more.": "Un vēl {count}.",
+    "No active timers.": "Nav aktīvu taimeru.",
+    "Time remaining: {time}.": "Atlikušais laiks: {time}.",
     "No folders are shared with Capri.": "Mapes nav koplietotas ar Capri.",
     "No frame": "Nav kadrā",
     "No messages yet.": "Vēl nav ziņu.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "Ģitāras spēles stils",
     "Wrist-led": "Strum, izmantojot galvenokārt plaukstas locītavu",
     "Broad strokes": "Plašas strinkšķināšanas kustības",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Izvēlieties kompaktu plaukstas kustību vai platāku vēzienu ar apakšdelmu. Priekšskatiet jebkuru stilu iemiesojumu galerijā."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "Izvēlieties kompaktu plaukstas kustību vai platāku vēzienu ar apakšdelmu. Priekšskatiet jebkuru stilu iemiesojumu galerijā.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "Pievienojiet atsevišķu Telegram botu autorizētām privātām komandām."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",

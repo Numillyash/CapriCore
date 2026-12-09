@@ -668,6 +668,10 @@
     "No GitHub token is saved in Capri. Connect below for private releases, or use an existing GitHub CLI login.": "Capriలో GitHub టోకెన్ ఏదీ సేవ్ చేయబడలేదు. ప్రైవేట్ విడుదలల కోసం దిగువన కనెక్ట్ చేయండి లేదా ఇప్పటికే ఉన్న GitHub CLI లాగిన్‌ని ఉపయోగించండి.",
     "No active selected-source capture": "ఎటువంటి ఎంపిక చేసిన మూలం నమూనా లేదు",
     "No active timers or reminders.": "సక్రియ టైమర్‌లు లేదా రిమైండర్‌లు లేవు.",
+    "Active timers:": "క్రియాశీల టైమర్లు:",
+    "And {count} more.": "ఇంకా {count}.",
+    "No active timers.": "క్రియాశీల టైమర్లు లేవు.",
+    "Time remaining: {time}.": "మిగిలిన సమయం: {time}.",
     "No folders are shared with Capri.": "Capri తో ఏదీ షేర్ చేయబడిన ఫోల్డర్లు లేవు.",
     "No frame": "ఫ్రేమ్ లేదు",
     "No messages yet.": "ఇంకా సందేశాలు లేవు.",
@@ -2924,7 +2928,9 @@
     "Guitar playing style": "గిటార్ వాయించే శైలి",
     "Wrist-led": "స్ట్రమ్ ఎక్కువగా మణికట్టును ఉపయోగిస్తుంది",
     "Broad strokes": "విస్తృత స్ట్రమ్మింగ్ కదలికలు",
-    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "కాంపాక్ట్ మణికట్టు మోషన్ లేదా ముంజేయితో నడిచే విస్తృత స్ట్రమ్‌ని ఎంచుకోండి. అవతార్ గ్యాలరీలో ఏదైనా శైలిని ప్రివ్యూ చేయండి."
+    "Choose a compact wrist motion or a wider strum driven by the forearm. Preview either style in the Avatar gallery.": "కాంపాక్ట్ మణికట్టు మోషన్ లేదా ముంజేయితో నడిచే విస్తృత స్ట్రమ్‌ని ఎంచుకోండి. అవతార్ గ్యాలరీలో ఏదైనా శైలిని ప్రివ్యూ చేయండి.",
+    "Telegram": "Telegram",
+    "Connect a dedicated Telegram bot for authorized private commands.": "అనుమతించిన వ్యక్తిగత ఆదేశాల కోసం ప్రత్యేక Telegram బాట్‌ను కనెక్ట్ చేయండి."
   },
   "audit": {
     "sourceRevision": "d80aa25032f8f3882663423f7a4ae90fffdf5f26c0c834b6dace1bf6a7fb6ce3",
