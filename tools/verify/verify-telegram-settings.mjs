@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Real Settings renderer with an isolated verification profile and no live bot or model.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline/promises';
+import path from 'node:path';
+import { _electron } from './sandboxed-electron.mjs';
+import { settingsView } from './settings-view.mjs';
+import { root } from '../../packages/runtime/src/host/paths.mjs';
+
+const parent = path.join(root, '.runtime', 'desktop-verification');
+mkdirSync(parent, { recursive: true });
+const folder = mkdtempSync(path.join(parent, 'telegram-'));
+const server = createServer((_request, response) => {
+  response.setHeader('content-type', 'application/json');
+  response.end('{"data":[]}');
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const env = {
+  ...process.env,
+  TEMP: folder,
+  TMP: folder,
+  CAPRI_DESKTOP_VERIFICATION_DIR: folder,
+  CAPRI_DESKTOP_VERIFICATION_PORT: String(server.address().port),
+  CAPRI_DESKTOP_VERIFICATION_SKIP_START: '1',
+  CAPRI_DESKTOP_VERIFICATION_ASR: '0',
+  CAPRI_DESKTOP_VERIFICATION_VOICE: '0',
+  CAPRI_DESKTOP_VERIFICATION_ROUTER: '0',
+};
+delete env.ELECTRON_RUN_AS_NODE;
+const report = { passed: false, folder, checks: [] };
+let application;
+try {
+  application = await _electron.launch({
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [path.join(root, 'apps/desktop/main.mjs'), '--verification'],
+    env,
+    timeout: 60000,
+  });
+  const primary = await application.firstWindow();
+  await primary.waitForFunction(() => document.body.dataset.phase === 'ready');
+  const page = await settingsView(application, 'telegram');
+  await page.waitForFunction(() => {
+    const status = document.getElementById('telegram-status');
+    return status?.textContent.trim().length > 0;
+  });
+  const status = await page.evaluate(() => window.capri.telegramStatus());
+  assert.equal(status.enabled, false);
+  assert.equal(status.configured, false);
+  assert.equal(status.phase, 'off');
+  assert.equal(await page.locator('#telegram-panel').isVisible(), true);
+  assert.equal(await page.locator('#telegram-token').getAttribute('type'), 'password');
+  assert.equal(await page.locator('#telegram-token').inputValue(), '');
+  assert.equal(await page.locator('#telegram-test').isDisabled(), true);
+  assert.equal(await page.locator('#telegram-remove').isDisabled(), true);
+  report.checks.push('Actual Settings panel, default-off status, masked empty token, disabled test/remove');
+  await page.screenshot({ path: path.join(folder, 'telegram-settings.png') });
+  report.passed = true;
+  if (process.argv.includes('--inspect')) {
+    console.log('Isolated verification window. Do not enter real credentials.');
+    const terminal = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      await terminal.question('Press Enter to close the test window.\n');
+    } finally {
+      terminal.close();
+    }
+  }
+} finally {
+  writeFileSync(path.join(folder, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  await application?.close();
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  console.log(JSON.stringify(report));
+}
