@@ -220,3 +220,62 @@ test('native clock due events queue owner Telegram notifications independently, 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('Telegram ordinary memory uses native storage, explicit consent and source-scoped SDK', async () => {
+  const { ownerMemorySkill } = await import('../packages/skills/src/owner-memory.mjs');
+  const { saveOwnerNote, listOwnerFacts } = await import('../apps/desktop/owner-notes.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-memory-'));
+  const core = new CapriCore();
+  core.register(ownerMemorySkill, {
+    save: (note) => saveOwnerNote(root, note),
+    read: () => listOwnerFacts(root),
+    recall: () => null,
+    clear: () => { throw Error('Must not clear.'); },
+  });
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  let enabled = true, calls = 0;
+  const options = {
+    root, enabled: () => true, memoryEnabled: () => enabled,
+    executeMemory: (requestId, command, input, signal) => {
+      calls++;
+      return core.call({ skillId: 'capri.owner-memory', command, input, requestId }, { source: 'telegram', signal });
+    },
+  };
+  let service = new TelegramService(options);
+  let sequence = 0;
+  const reply = (text, role = 'owner', cfg = config) =>
+    service.memoryReply(text, role, 'en', cfg, 'telegram:123:' + (++sequence), new AbortController().signal);
+  try {
+    assert.match(await reply('/memories'), /access is off/);
+    assert.match(await reply('/memory_on', 'guest'), /unavailable/);
+    assert.match(await reply('/remember TEST', 'guest'), /unavailable/);
+    assert.equal(calls, 0);
+    assert.match(await reply('/memory_on'), /enabled/);
+    assert.match(await reply('/remember My favorite color is violet'), /Saved/);
+    const local = core.call({ skillId: 'capri.owner-memory', command: 'read' }, { source: 'settings' });
+    assert.equal(local.items[0].text, 'My favorite color is violet');
+    core.call({ skillId: 'capri.owner-memory', command: 'save', input: 'My favorite fruit is apple' }, { source: 'settings' });
+    assert.match(await reply('/recall APPLE'), /favorite fruit is apple/);
+    assert.match(await reply('/memories'), /violet/);
+    assert.match(await reply('/remember password test'), /not confirmed/);
+    assert.equal(listOwnerFacts(root).items.length, 2);
+    assert.match(await reply('/recall nonexistent'), /No matching/);
+    assert.match(await reply('/memories', 'owner', { ...config, ownerId: '333' }), /access is off/);
+    assert.throws(() => core.call({ skillId: 'capri.owner-memory', command: 'clear' }, { source: 'telegram' }), /cannot invoke/);
+    assert.throws(() => core.call({ skillId: 'capri.owner-memory', command: 'read' }, { source: 'guest' }), /cannot invoke/);
+    await service.close();
+    service = new TelegramService(options);
+    assert.match(await reply('/recall violet'), /favorite color is violet/);
+    enabled = false;
+    assert.match(await reply('/memories'), /Enable/);
+    assert.match(await reply('/memory_off'), /revoked/);
+    enabled = true;
+    assert.match(await reply('/memories'), /access is off/);
+    assert.equal(listOwnerFacts(root).items.length, 2);
+  } finally {
+    await service.close();
+    await core.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
