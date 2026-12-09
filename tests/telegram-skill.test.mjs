@@ -154,3 +154,14 @@ test('native clock menu follows enabled skill, guest scope and reserved legacy a
   assert.equal(calls, 0);
   assert.equal(await nativeClockReply('start a timer', { role: 'owner', enabled: true, execute }), null);
 });
+
+
+test('ordinary memory commands follow the enabled skill and never appear in guest menus', async () => {
+  const { menuCommands, commandReply } = await import('../packages/skills/src/telegram/commands.mjs');
+  const custom = [{ name: 'remember', action: 'reply', access: 'all', text: 'old alias' }];
+  assert.equal(menuCommands(custom, 'owner', false, false).length, 4);
+  assert.equal(menuCommands(custom, 'owner', false, true).length, 9);
+  assert.equal(menuCommands(custom, 'guest', true, true).length, 4);
+  assert.match(commandReply('/help', 'owner', 'en', [], false, true), /\/recall query/);
+  assert(!commandReply('/help', 'guest', 'en', custom, true, true).includes('/remember'));
+});
