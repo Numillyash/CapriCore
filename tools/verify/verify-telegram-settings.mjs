@@ -115,6 +115,10 @@ try {
   await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent === 'Commands saved.');
   assert.deepEqual((await page.evaluate(() => window.capri.telegramCommands())).map(row=>row.name), ['check','unfinished','test2']);
   report.checks.push('Partial command save preserves invalid draft and applies independent valid commands');
+  await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent === '',
+    undefined, { timeout: 8000 });
+  assert.equal(await page.locator('#telegram-commands-result').isVisible(), false);
+  report.checks.push('Successful command save feedback expires automatically without Refresh');
   report.passed = true;
   if (process.argv.includes('--inspect')) {
     console.log('Isolated verification window. Do not enter real credentials.');
