@@ -128,6 +128,8 @@ try {
     document.getElementById('telegram-menu-status')?.dataset.phase === 'synced',
     undefined, { timeout: 10000 });
   assert.equal(await page.locator('#telegram-token').inputValue(), '');
+  assert.equal(await page.locator('#telegram-test-result').textContent(), '');
+  assert.equal(await page.locator('#telegram-commands-result').textContent(), '');
   console.log('Restart persistence PASS: encrypted configuration, enabled skill, custom commands, mask and menu restored.');
   stage = 'restart-message';
   const answer = await terminal.question('After restart, verify /ping and the custom command in Telegram. Type PASS if both reply: ');
