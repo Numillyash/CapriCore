@@ -3336,6 +3336,18 @@ async function initializeDesktop() {
     root: verification ? verificationFolder : root,
     storage: credentialStorage(safeStorage),
     enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
+    clocksEnabled: () => skillEnabled('capri.timers'),
+    executeClock: async (requestId, args, signal) => {
+      signal.throwIfAborted();
+      skillSettings.require('capri.telegram');
+      skillSettings.require('capri.timers');
+      if (sessionLocked || shuttingDown || maintenance || characterChanging)
+        throw new Error('Remote clock operation unavailable.');
+      const result = await companionActions.time.execute(requestId, args, { source: 'telegram', signal });
+      if (args.action === 'cancel' && result.ok) reminders.cancel(result.object.id);
+      if (['timer', 'remind'].includes(args.action) && result.ok) temporal?.observe(args, result);
+      return result;
+    },
     fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options),
     applyProxy: async (options) => {
       const transport = session.fromPartition('capri-telegram', { cache: false });
@@ -4623,6 +4635,7 @@ async function initializeDesktop() {
       case 'capri.timers':
         if (enabled) companionActions.time.start();
         else companionActions.time.suspend();
+        telegram.invalidateMenu();
         break;
       case 'capri.brain':
         brain.configure({ enabled, shareWithApi: brain.snapshot().shareWithApi });
