@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export function commandSavePlan(rows, originals) {
-  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock']);
+  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock','notify_on','notify_off','notifications']);
   const entries = rows.map((row,index) => {
     const original = originals.get(row);
     const candidate = {...row, name:row.name.trim().replace(/^\//,'')};
