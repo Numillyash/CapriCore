@@ -50,6 +50,9 @@ try {
   assert.equal(status.enabled, false);
   assert.equal(status.configured, false);
   assert.equal(status.phase, 'off');
+  assert.equal(status.networkDisabled, true);
+  assert.equal(await page.locator('#telegram-offline-notice').isVisible(), true);
+  assert.match(await page.locator('#telegram-save').textContent(), /offline/i);
   assert.equal(await page.locator('#telegram-panel').isVisible(), true);
   assert.equal(await page.locator('#telegram-token').getAttribute('type'), 'password');
   assert.equal(await page.locator('#telegram-token').inputValue(), '');
@@ -61,7 +64,14 @@ try {
   await page.locator('#telegram-save').click();
   assert.match(await page.locator('#telegram-connection-error').textContent(), /owner Telegram user ID/);
   assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
+  await page.locator('#telegram-owner').fill('111');
+  await page.locator('#telegram-save').click();
+  assert.match(await page.locator('#telegram-connection-error').textContent(), /no connection was saved/);
+  assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
+  assert.equal((await page.evaluate(() => window.capri.telegramStatus())).configured, false);
   await page.locator('#telegram-token').fill('');
+  await page.locator('#telegram-owner').fill('');
+  report.checks.push('Offline mode is explicit; valid synthetic input never saves credentials');
   report.checks.push('Missing owner is explained locally without dropping typed token or contacting Telegram');
   await page.locator('#telegram-add-command').click();
   await page.locator('#telegram-edit-command-name').fill('hello');
@@ -87,7 +97,9 @@ try {
   await page.locator('#telegram-add-command').click();
   await page.locator('#telegram-edit-command-name').fill('unfinished');
   await page.locator('#telegram-add-command').click();
+  assert.equal(await page.locator('#telegram-edit-command-name').getAttribute('placeholder'), 'hello');
   await page.locator('#telegram-edit-command-name').fill('/test2');
+  assert.equal(await page.locator('#telegram-edit-command-name').inputValue(), 'test2');
   await page.locator('#telegram-edit-reply-text').fill('TEST2');
   await page.locator('#telegram-save-commands').click();
   await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent.includes('Invalid drafts'));

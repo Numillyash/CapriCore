@@ -60,6 +60,9 @@ try {
   await terminal.question('Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
   console.log('Service status:', JSON.stringify(status));
+  if (status.networkDisabled !== false) throw new Error('Live network flag is incorrect.');
+  if (await page.locator('#telegram-token').inputValue() !== '' || !(await page.locator('#telegram-token').getAttribute('placeholder'))?.includes('•'))
+    throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
   stage = 'disable';

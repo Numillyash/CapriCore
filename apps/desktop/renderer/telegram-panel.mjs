@@ -63,10 +63,11 @@ export class TelegramPanel {
     this.panel.dataset.panelCut = '12';
     this.panel.innerHTML = `<h2>Telegram</h2>
       <div class="preferences-content"><div class="settings-card">
+        <p id="telegram-offline-notice" class="telegram-feedback" data-tone="warning" role="status" hidden></p>
         <p>Use a dedicated Telegram bot. Only explicitly allowed private accounts can connect.</p>
         <label for="telegram-token">Bot token</label>
         <input id="telegram-token" type="password" maxlength="160" autocomplete="off" spellcheck="false" data-untranslated>
-        <p id="telegram-credential-status" role="status"></p>
+        <p id="telegram-credential-status" class="telegram-credential-status" role="status"></p>
         <label for="telegram-owner">Owner Telegram user ID (required)</label>
         <input id="telegram-owner" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated>
         <label for="telegram-guest">Guest Telegram user ID (optional)</label>
@@ -81,7 +82,7 @@ export class TelegramPanel {
           <button id="telegram-save" type="button">Save bot connection</button>
           <button id="telegram-remove" type="button">Remove bot connection</button>
         </div>
-        <p id="telegram-connection-error" role="alert"></p>
+        <p id="telegram-connection-error" class="telegram-feedback" data-tone="error" role="alert"></p>
         <p id="telegram-status" role="status"></p>
         <div class="settings-actions">
           <button id="telegram-refresh" type="button">Refresh status</button>
@@ -92,13 +93,18 @@ export class TelegramPanel {
         <p>/start, /help, /ping, /status</p>
         <p>Custom commands can reply with text or invoke a supported built-in command. They cannot run programs or tools.</p>
         <div id="telegram-command-list"></div>
-        <p id="telegram-commands-result" role="status"></p>
+        <p id="telegram-commands-result" class="telegram-feedback" role="status"></p>
         <div class="settings-actions"><button id="telegram-add-command" type="button">Add command</button><button id="telegram-save-commands" type="button">Save commands</button></div>
         <p>Preview: connection and commands only. Guest accounts cannot access owner conversation, memory, files or computer controls.</p>
         <p>Stop other polling applications using this bot before enabling Telegram.</p>
       </div></div>`;
     document.getElementById('companion').append(this.panel);
     this.get = (name) => this.panel.querySelector('#telegram-' + name);
+    this.networkDisabled = false;
+    for (const id of ['token','owner','guest','proxy-uri']) this.get(id).addEventListener('input', () => {
+      this.get(id).removeAttribute('aria-invalid');
+      this.get('connection-error').textContent = '';
+    });
     this.get('proxy-mode').onchange = () => { this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit'; };
     this.get('save').onclick = () => {
       if (this.busy) return;
@@ -108,15 +114,24 @@ export class TelegramPanel {
         guestId: this.get('guest').value.trim(),
         proxy: { mode: this.get('proxy-mode').value, uri: this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '' },
       };
+      for (const id of ['token','owner','guest','proxy-uri']) this.get(id).removeAttribute('aria-invalid');
       const error = connectionInputError(input);
+      this.get('connection-error').dataset.tone = 'error';
       this.get('connection-error').textContent = error ? this.ui.text(error.message) : '';
       if (error) {
+        this.get(error.field).setAttribute('aria-invalid','true');
         this.get(error.field).focus();
         return;
       }
+      if (this.networkDisabled) {
+        this.get('connection-error').textContent = this.ui.text('Offline verification: form is valid, but no connection was saved. Use the live Desktop test to connect.');
+        this.get('connection-error').dataset.tone = 'warning';
+        return;
+      }
       return this.action(async () => {
-        try { return await api.configureTelegram(input); }
-        finally { this.get('token').value = ''; }
+        const status = await api.configureTelegram(input);
+        this.get('token').value = '';
+        return status;
       }, undefined, true);
     };
     this.get('remove').onclick = () => this.action(async () => {
@@ -159,6 +174,7 @@ export class TelegramPanel {
         const invalid = this.commandErrors.size;
         this.commandsDirty = invalid > 0;
         if (invalid) this.selectedCommand = plan.entries.find(entry=>entry.error).index;
+        this.get('commands-result').dataset.tone = invalid ? 'warning' : 'success';
         this.get('commands-result').textContent = invalid
           ? this.ui.text('Valid commands saved. Invalid drafts were not applied; previously saved versions remain active.') + ' (' + invalid + ')'
           : this.ui.text('Commands saved.');
@@ -185,19 +201,27 @@ export class TelegramPanel {
       if (success && value?.phase) this.get('status').textContent = this.ui.text(success);
     }
     catch (error) {
-      if (connection) this.get('connection-error').textContent = this.ui.text('Connection could not be saved. Check bot credentials, proxy and secure storage.');
+      if (connection) {
+        this.get('connection-error').dataset.tone = 'error';
+        this.get('connection-error').textContent = this.ui.text('Connection could not be saved. Check bot credentials, proxy and secure storage. The new token has not been saved.');
+      }
       else this.onError(error.message);
     }
     finally {
       this.busy = false;
       for (const id of ['save', 'refresh']) this.get(id).disabled = false;
-      this.get('remove').disabled = !this.value?.configured;
-      this.get('test').disabled = this.value?.phase !== 'connected';
+      this.get('remove').disabled = this.networkDisabled || !this.value?.configured;
+      this.get('test').disabled = this.networkDisabled || this.value?.phase !== 'connected';
     }
   }
   show(value) {
     if (!value || typeof value.phase !== 'string') return;
     this.value = value;
+    if (typeof value.networkDisabled === 'boolean') this.networkDisabled = value.networkDisabled;
+    this.get('offline-notice').hidden = !this.networkDisabled;
+    this.get('offline-notice').textContent = this.networkDisabled ? this.ui.text('OFFLINE TEST MODE — Telegram network is disabled. Use synthetic values only. To connect a real bot, launch the live Desktop test.') : '';
+    this.get('save').textContent = this.ui.text(this.networkDisabled ? 'Validate form (offline)' : 'Save bot connection');
+    this.get('credential-status').dataset.saved = String(value.configured);
     this.get('token').placeholder = value.configured ? '••••••••••••••••' : '';
     this.get('credential-status').textContent = this.ui.text(value.configured ? 'Bot token saved in secure storage. Enter a new token to replace the connection.' : 'No bot token saved.');
     const messages = {
@@ -211,8 +235,8 @@ export class TelegramPanel {
       stopped: 'Telegram is stopped. Enable the skill again to reconnect.',
     };
     this.get('status').textContent = this.ui.text(messages[value.phase] ?? messages.failed);
-    this.get('remove').disabled = !value.configured;
-    this.get('test').disabled = value.phase !== 'connected';
+    this.get('remove').disabled = this.networkDisabled || !value.configured;
+    this.get('test').disabled = this.networkDisabled || value.phase !== 'connected';
   }
   renderCommands() {
     const list = this.get('command-list');
@@ -240,6 +264,8 @@ export class TelegramPanel {
       if (this.commandErrors.has(row)) {
         const warning = document.createElement('p');
         warning.setAttribute('role','alert');
+        warning.className = 'telegram-feedback';
+        warning.dataset.tone = 'error';
         warning.textContent = this.ui.text(this.commandErrors.get(row));
         card.append(warning);
       }
@@ -257,9 +283,17 @@ export class TelegramPanel {
       const name = field('Command name', document.createElement('input'));
       name.value = row.name;
       name.maxLength = 33;
-      name.placeholder = '/hello';
+      name.placeholder = 'hello';
+      const nameWrapper = name.parentElement;
+      const nameField = document.createElement('div');
+      nameField.className = 'telegram-command-name-field';
+      const prefix = document.createElement('span');
+      prefix.textContent = '/';
+      prefix.setAttribute('aria-hidden', 'true');
+      nameWrapper.append(nameField);
+      nameField.append(prefix, name);
       name.setAttribute('data-untranslated', '');
-      name.oninput = () => { row.name = name.value; this.commandsDirty = true; chooser.options[index].textContent = row.name ? '/' + row.name.replace(/^\//, '') : this.ui.text('New command') + ' ' + (index + 1); };
+      name.oninput = () => { name.value = name.value.replace(/^\/+/, '').slice(0,32); row.name = name.value; this.commandsDirty = true; chooser.options[index].textContent = row.name ? '/' + row.name : this.ui.text('New command') + ' ' + (index + 1); };
       const select = (label, key, options) => {
         const control = field(label, document.createElement('select'));
         for (const [value, caption] of options) {

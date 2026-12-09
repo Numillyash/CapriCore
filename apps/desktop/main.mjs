@@ -9761,9 +9761,10 @@ async function initializeDesktop() {
     handle('capri:telegram-save-commands', (value, { role }) =>
       telegramSettings('saveCommands', value, role),
     );
-    handle('capri:telegram-status', (_value, { role }) =>
-      telegramSettings('snapshot', undefined, role),
-    );
+    handle('capri:telegram-status', async (_value, { role }) => ({
+      ...(await telegramSettings('snapshot', undefined, role)),
+      networkDisabled: verification && !telegramLiveVerification,
+    }));
     handle('capri:telegram-configure', (value, { role }) =>
       telegramSettings('configure', value, role),
     );

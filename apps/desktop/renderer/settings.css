@@ -2427,3 +2427,19 @@ textarea:disabled {
   margin-inline-start: 0;
   margin-block-end: 8px;
 }
+
+/* Telegram: feedback remains distinguishable from ordinary settings text. */
+#telegram-panel .telegram-feedback:not(:empty):not([hidden]) {
+  padding: 8px 10px;
+  border: 1px solid currentColor;
+  color: var(--ui-warning, #f4d976);
+  overflow-wrap: anywhere;
+}
+#telegram-panel .telegram-feedback[data-tone='error'] { color: var(--ui-danger, #ff819b); }
+#telegram-panel .telegram-feedback[data-tone='success'],
+#telegram-panel .telegram-credential-status[data-saved='true'] { color: #86dfac; }
+#telegram-panel .telegram-feedback:empty { display: none; }
+#telegram-panel input[aria-invalid='true'] { border-color: var(--ui-danger, #ff819b); }
+#telegram-panel #telegram-token::placeholder { opacity: 1; color: var(--cyan, #79eeea); }
+#telegram-panel .telegram-command-name-field { display: flex; align-items: center; gap: 8px; }
+#telegram-panel .telegram-command-name-field input { flex: 1; min-width: 0; }
