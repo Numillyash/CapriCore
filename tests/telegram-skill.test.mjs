@@ -136,7 +136,9 @@ test('native clock menu follows enabled skill, guest scope and reserved legacy a
   const { menuCommands, commandReply, nativeClockReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'timer', action: 'reply', access: 'all', text: 'old alias' }];
   assert.equal(menuCommands(custom, 'owner', false).length, 4);
-  assert.equal(menuCommands(custom, 'owner', true).length, 9);
+  assert.equal(menuCommands(custom, 'owner', true).length, 12);
+  assert(menuCommands(custom, 'owner', true).some((row) => row.command === 'notify_on'));
+  assert(!menuCommands(custom, 'guest', true).some((row) => row.command === 'notify_on'));
   assert.equal(menuCommands(custom, 'guest', true).length, 4);
   assert.match(commandReply('/help', 'owner', 'en', custom, true), /\/timer 5m/);
   assert(!commandReply('/help', 'guest', 'en', custom, true).includes('/timer'));
