@@ -2859,8 +2859,8 @@
     },
     {
       "path": "apps/desktop/renderer/telegram-panel.mjs",
-      "bytes": 20365,
-      "sha256": "f62348f1487c38215acd6676cdb5bd2e44165b06131d739f4b209eafbdd031d2"
+      "bytes": 21463,
+      "sha256": "96725f33d7aec34c601cd8552f8f311427704415d26ec470857619d07c6a8bd4"
     },
     {
       "path": "apps/desktop/renderer/teleport-effects.mjs",
@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 9618,
-      "sha256": "d804726aabcdda28369eb74fd384bce00b6ed79d2d50cda83e26010e25fb44f4"
+      "bytes": 10625,
+      "sha256": "de075615cd895114156c81a30e35c8df6dcec2b1751c1c3a36f6cc7f5e2f119e"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -10379,8 +10379,8 @@
     },
     {
       "path": "tools/verify/verify-telegram-desktop-live.mjs",
-      "bytes": 7245,
-      "sha256": "29091b3ff2f2935cd31a200ee12fddb1d7655aa763fc02179556b44e314cee50"
+      "bytes": 8434,
+      "sha256": "2f305875a7245363fe4b64032b422a95c32d29cf4a545b003ad2c0b54df769d3"
     },
     {
       "path": "tools/verify/verify-telegram-live.mjs",
