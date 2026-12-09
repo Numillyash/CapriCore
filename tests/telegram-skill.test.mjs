@@ -131,3 +131,24 @@ test('saving commands visibly invalidates the previously synchronized menu snaps
   assert.equal(menu.dataset.phase, 'synced');
   assert.match(menu.textContent, /synchronized/);
 });
+
+test('native clock menu follows enabled skill, guest scope and reserved legacy aliases', async () => {
+  const { menuCommands, commandReply, nativeClockReply } = await import('../packages/skills/src/telegram/commands.mjs');
+  const custom = [{ name: 'timer', action: 'reply', access: 'all', text: 'old alias' }];
+  assert.equal(menuCommands(custom, 'owner', false).length, 4);
+  assert.equal(menuCommands(custom, 'owner', true).length, 9);
+  assert.equal(menuCommands(custom, 'guest', true).length, 4);
+  assert.match(commandReply('/help', 'owner', 'en', custom, true), /\/timer 5m/);
+  assert(!commandReply('/help', 'guest', 'en', custom, true).includes('/timer'));
+  let calls = 0;
+  const execute = async () => { calls++; throw Error('Should not run.'); };
+  for (const [role, enabled, text] of [
+    ['guest', true, '/timer 5m'],
+    ['owner', false, '/timer 5m'],
+    ['owner', true, '/timer 0s'],
+    ['owner', true, '/remind 1m'],
+    ['owner', true, '/cancel_clock'],
+  ]) assert.equal(typeof await nativeClockReply(text, { role, enabled, execute }), 'string');
+  assert.equal(calls, 0);
+  assert.equal(await nativeClockReply('start a timer', { role: 'owner', enabled: true, execute }), null);
+});
