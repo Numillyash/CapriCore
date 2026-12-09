@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -54,6 +54,7 @@ export class TelegramService {
     this.sendFailures = 0;
     this.menuPhase = 'off';
     this.menuRevision = 0;
+    this.openMenus = new Map();
     this.closed = false;
   }
   snapshot() {
@@ -85,7 +86,7 @@ export class TelegramService {
   }
   async request(token, method, body, signal) {
     // All call sites below use fixed methods and trusted local recipient bindings.
-    if (!['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage', 'setMyCommands', 'deleteMyCommands'].includes(method))
+    if (!['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage', 'setMyCommands', 'deleteMyCommands', 'editMessageText', 'answerCallbackQuery'].includes(method))
       throw new Error('Unsupported Telegram operation.');
     const deadline = AbortSignal.timeout(method === 'getUpdates' ? 35000 : 15000);
     try {
@@ -235,6 +236,7 @@ export class TelegramService {
       clearInterval(this.notificationTimer);
       controller.abort();
       await this.notificationTask?.catch(() => {});
+      this.openMenus.clear();
       this.activeConfig = null;
       if (this.controller === controller) this.controller = null;
       this.task = null;
@@ -273,16 +275,18 @@ export class TelegramService {
       },
     };
   }
-  async send(config, role, text, signal) {
+  async send(config, role, text, signal, markup) {
     signal.throwIfAborted();
     if (!this.enabled() || this.closed) throw new Error('Telegram disabled.');
     const id = role === 'owner' ? config.ownerId : role === 'guest' ? config.guestId : '';
     if (!positiveId(id) || typeof text !== 'string' || text.length > 2000) throw new Error('Invalid Telegram message.');
     const receipt = await this.request(config.token, 'sendMessage', {
       chat_id: id, text, link_preview_options: { is_disabled: true },
+      ...(markup ? { reply_markup: markup } : {}),
     }, signal);
     if (!Number.isSafeInteger(receipt?.message_id) || String(receipt?.chat?.id) !== id)
       throw new Error('Telegram delivery not confirmed.');
+    return receipt;
   }
 
 
@@ -509,6 +513,53 @@ export class TelegramService {
     }
     return this.snapshot();
   }
+
+  menuView(page, role, lang) {
+    return inlineMenu(page, { role, lang, custom: this.listCommands(),
+      clocksEnabled: this.clocksEnabled(), memoryEnabled: this.memoryEnabled() });
+  }
+  async openMenu(config, role, lang, page, signal) {
+    const view = this.menuView(page, role, lang) ?? this.menuView('home', role, lang);
+    const receipt = await this.send(config, role, view.text, signal, view.markup);
+    this.openMenus.set(role, { id: receipt.message_id, page: this.menuView(page, role, lang) ? page : 'home', lang, revision: this.menuRevision });
+  }
+  async dispatchText(text, role, lang, config, requestId, signal) {
+    return await this.memoryReply(text, role, lang, config, requestId, signal)
+      ?? this.notificationReply(text, role, lang, config) ?? await nativeClockReply(text, {
+        role, lang, enabled: this.clocksEnabled(), execute: this.executeClock, requestId, signal,
+      }) ?? commandReply(text, role, lang, this.listCommands(), this.clocksEnabled(), this.memoryEnabled());
+  }
+  async handleMenuCallback(query, config, botId, requestId, signal) {
+    const role = callbackRole(query, config, botId);
+    if (!role) return;
+    const entry = this.openMenus.get(role);
+    const id = role === 'owner' ? config.ownerId : config.guestId;
+    const active = entry && entry.id === query.message.message_id && entry.revision === this.menuRevision;
+    const view = active ? this.menuView(entry.page, role, entry.lang) : null;
+    const action = view && Object.hasOwn(view.actions, query.data) ? view.actions[query.data] : null;
+    await this.request(config.token, 'answerCallbackQuery', {
+      callback_query_id: query.id,
+      ...(!action ? { text: 'Menu changed or expired. Open /menu again.' } : {}),
+    }, signal);
+    if (!action || signal.aborted || this.closed || !this.enabled()) return;
+    // Revalidate after the network acknowledgement; menu actions never grant permissions.
+    if (this.openMenus.get(role) !== entry || entry.revision !== this.menuRevision ||
+        !Object.hasOwn(this.menuView(entry.page, role, entry.lang)?.actions ?? {}, query.data)) return;
+    if (action.page) {
+      const next = this.menuView(action.page, role, entry.lang);
+      if (!next) return;
+      const receipt = await this.request(config.token, 'editMessageText', {
+        chat_id: id, message_id: entry.id, text: next.text, reply_markup: next.markup,
+        link_preview_options: { is_disabled: true },
+      }, signal);
+      if (receipt?.message_id !== entry.id || String(receipt?.chat?.id) !== id)
+        throw Error('Menu update not confirmed.');
+      this.openMenus.set(role, { ...entry, page: action.page });
+    } else {
+      const text = await this.dispatchText(action.command, role, entry.lang, config, requestId, signal);
+      await this.send(config, role, text, signal);
+    }
+  }
   async run(signal) {
     const config = await this.readConfig();
     if (!config) { this.phase = 'setup-required'; return; }
@@ -527,7 +578,7 @@ export class TelegramService {
       let updates;
       try {
         updates = await this.request(config.token, 'getUpdates', {
-          offset: cursor.offset, limit: 10, timeout: 20, allowed_updates: ['message'],
+          offset: cursor.offset, limit: 10, timeout: 20, allowed_updates: ['message', 'callback_query'],
         }, signal);
       } catch (error) {
         if (signal.aborted) return;
@@ -554,19 +605,21 @@ export class TelegramService {
             update.update_id >= Number.MAX_SAFE_INTEGER) continue;
         // Durable at-most-once cursor. No replay if a response was uncertain.
         cursor.advance(update.update_id + 1);
-        const role = roleFor(update.message, config, since);
-        if (!role) continue;
         try {
-          const lang = update.message.from.language_code;
-          const clocksEnabled = this.clocksEnabled();
           const requestId = 'telegram:' + botId + ':' + update.update_id;
-          const text = await this.memoryReply(update.message.text, role, lang, config, requestId, signal)
-            ?? this.notificationReply(update.message.text, role, lang, config) ?? await nativeClockReply(update.message.text, {
-            role, lang, enabled: clocksEnabled,
-            execute: this.executeClock,
-            requestId,
-            signal,
-          }) ?? commandReply(update.message.text, role, lang, this.listCommands(), clocksEnabled, this.memoryEnabled());
+          if (update.callback_query) {
+            await this.handleMenuCallback(update.callback_query, config, botId, requestId, signal);
+            continue;
+          }
+          const role = roleFor(update.message, config, since);
+          if (!role) continue;
+          const lang = update.message.from.language_code;
+          const command = update.message.text.trim();
+          if (Object.hasOwn(MENU_ROUTES, command)) {
+            await this.openMenu(config, role, lang, MENU_ROUTES[command], signal);
+            continue;
+          }
+          const text = await this.dispatchText(update.message.text, role, lang, config, requestId, signal);
           await this.send(config, role, text, signal);
         } catch (error) {
           this.sendFailures++;
