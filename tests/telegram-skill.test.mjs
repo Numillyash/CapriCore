@@ -75,3 +75,13 @@ test('partial save preserves committed versions and rejects colliding renames', 
   assert.equal(connectionInputError({ownerId:'',guestId:'',token:'',proxy:{mode:'system',uri:''}}).field,'token');
   assert.equal(connectionInputError({ownerId:'',guestId:'',token:config.token,proxy:{mode:'system',uri:''}}).field,'owner');
 });
+
+test('menus expose only role-authorized names, never reply text', async () => {
+  const {menuCommands}=await import('../packages/skills/src/telegram/commands.mjs');
+  const custom=[{name:'private',action:'reply',access:'owner',text:'SECRET'},{name:'shared',action:'ping',access:'all',text:''}];
+  assert.equal(menuCommands(custom,'owner').length,6);
+  assert.equal(menuCommands(custom,'guest').length,5);
+  assert(!menuCommands(custom,'guest').some(x=>x.command==='private'));
+  assert(!JSON.stringify(menuCommands(custom,'owner')).includes('SECRET'));
+  assert.deepEqual(menuCommands(custom,'unknown'),[]);
+});

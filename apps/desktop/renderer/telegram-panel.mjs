@@ -87,6 +87,7 @@ export class TelegramPanel {
         </div>
         <p id="telegram-connection-error" class="telegram-feedback" data-tone="error" role="alert"></p>
         <p id="telegram-status" role="status"></p>
+        <p id="telegram-menu-status" role="status"></p>
         <div class="settings-actions">
           <button id="telegram-refresh" type="button">Refresh status</button>
           <button id="telegram-test" type="button">Send test notification</button>
@@ -164,6 +165,7 @@ export class TelegramPanel {
       try {
         const plan = commandSavePlan(this.commandRows, this.savedRows);
         const saved = await api.saveTelegramCommands(plan.commands);
+        if (this.value?.enabled) this.get('menu-status').textContent = this.ui.text('Telegram command menu synchronization pending.');
         this.commandErrors.clear();
         let cursor = 0;
         for (const entry of plan.entries) {
@@ -238,6 +240,8 @@ export class TelegramPanel {
       stopped: 'Telegram is stopped. Enable the skill again to reconnect.',
     };
     this.get('status').textContent = this.ui.text(messages[value.phase] ?? messages.failed);
+    const menus = { pending:'Telegram command menu synchronization pending.', synced:'Telegram command menus synchronized.', partial:'Some command menus could not be updated. Start the bot in Telegram; synchronization will retry.', off:'' };
+    this.get('menu-status').textContent = this.ui.text(menus[value.menuPhase] ?? '');
     this.get('remove').disabled = this.networkDisabled || !value.configured;
     this.get('test').disabled = this.networkDisabled || value.phase !== 'connected';
   }

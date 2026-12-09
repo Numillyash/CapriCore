@@ -22,7 +22,7 @@ export function commandReply(text,role,lang,custom=[]){
  }
 }
 const phaseNames=["off","setup-required","connecting","connected","waiting","conflict","failed","stopped"];
-export function validStatus(v){return !!v&&typeof v==='object'&&Object.keys(v).sort().join(',')==='configured,enabled,phase,sendFailures'&&typeof v.configured==='boolean'&&typeof v.enabled==='boolean'&&phaseNames.includes(v.phase)&&Number.isSafeInteger(v.sendFailures)&&v.sendFailures>=0;}
+export function validStatus(v){return !!v&&typeof v==='object'&&['configured,enabled,phase,sendFailures','configured,enabled,menuPhase,phase,sendFailures'].includes(Object.keys(v).sort().join(','))&&(v.menuPhase===undefined||['off','pending','synced','partial'].includes(v.menuPhase))&&typeof v.configured==='boolean'&&typeof v.enabled==='boolean'&&phaseNames.includes(v.phase)&&Number.isSafeInteger(v.sendFailures)&&v.sendFailures>=0;}
 
 export function validCustomCommands(value) {
   if (!Array.isArray(value) || value.length > 20) return false;
@@ -51,3 +51,15 @@ export function proxyOptions(value) {
 }
 
 function validProxy(value) { if (value === undefined) return true; try { proxyOptions(value); return true; } catch { return false; } }
+
+export function menuCommands(custom,role) {
+  if (!['owner','guest'].includes(role)) return [];
+  const builtins = [
+    {command:'start',description:'Start CapriCore Telegram'},
+    {command:'help',description:'List available commands'},
+    {command:'ping',description:'Check connection'},
+    {command:'status',description:'Show connection status'},
+  ];
+  const descriptions = {reply:'Custom reply',ping:'Check connection',status:'Show connection status'};
+  return [...builtins,...custom.filter(row=>role==='owner'||row.access==='all').map(row=>({command:row.name,description:descriptions[row.action]}))];
+}

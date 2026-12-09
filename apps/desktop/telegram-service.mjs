@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -49,6 +49,8 @@ export class TelegramService {
     this.commandsFile = path.join(this.cursorRoot, 'commands.json');
     this.phase = 'off';
     this.sendFailures = 0;
+    this.menuPhase = 'off';
+    this.menuRevision = 0;
     this.closed = false;
   }
   snapshot() {
@@ -57,6 +59,7 @@ export class TelegramService {
       enabled: !this.closed && this.enabled(),
       phase: this.closed || !this.enabled() ? 'off' : this.phase,
       sendFailures: this.sendFailures,
+      menuPhase: this.closed || !this.enabled() ? 'off' : this.menuPhase,
     };
   }
   listCommands() {
@@ -70,11 +73,13 @@ export class TelegramService {
     if (this.closed || !validCustomCommands(commands)) throw new Error('Invalid Telegram commands.');
     noLinks(this.commandsFile);
     writeJsonAtomic(this.commandsFile, { schemaVersion: 1, commands });
+    this.menuRevision++;
+    if (this.activeConfig) this.menuPhase = 'pending';
     return this.listCommands();
   }
   async request(token, method, body, signal) {
     // All call sites below use fixed methods and trusted local recipient bindings.
-    if (!['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage'].includes(method))
+    if (!['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage', 'setMyCommands', 'deleteMyCommands'].includes(method))
       throw new Error('Unsupported Telegram operation.');
     const deadline = AbortSignal.timeout(method === 'getUpdates' ? 35000 : 15000);
     try {
@@ -95,6 +100,47 @@ export class TelegramService {
       if (error instanceof TelegramError) throw error;
       throw new Error('Telegram connection failed.');
     }
+  }
+  async syncMenus(config, signal, cache) {
+    const revision = this.menuRevision;
+    const commands = this.listCommands();
+    const results = await Promise.all(['owner','guest'].filter(role => role === 'owner' || config.guestId).map(async role => {
+      const id = role === 'owner' ? config.ownerId : config.guestId;
+      const desired = menuCommands(commands, role);
+      const key = JSON.stringify(desired);
+      const previous = cache.get(id);
+      if (previous?.key === key && previous.ok) return true;
+      if (previous?.key === key && previous.retryAt > this.now()) return false;
+      try {
+        signal.throwIfAborted();
+        const result = await this.request(config.token, 'setMyCommands', {
+          scope: { type: 'chat', chat_id: id }, commands: desired,
+        }, signal);
+        if (result !== true) throw new Error('Telegram menu not confirmed.');
+        cache.set(id, {key,ok:true});
+        return true;
+      } catch (error) {
+        const retryAfter = error instanceof TelegramError && error.code === 429 && Number.isFinite(error.retryAfter)
+          ? Math.max(60, error.retryAfter) : 60;
+        cache.set(id, {key,ok:false,retryAt:this.now()+retryAfter*1000});
+        return false;
+      }
+    }));
+    if (!signal.aborted && revision === this.menuRevision)
+      this.menuPhase = results.every(Boolean) ? 'synced' : 'partial';
+  }
+  async clearMenus(previous, next, signal) {
+    if (!previous) return;
+    const sameBot = next && previous.token === next.token;
+    const ids = [previous.ownerId, previous.guestId].filter(Boolean).filter(id =>
+      !sameBot || (id === previous.ownerId ? id !== next.ownerId : id !== next.guestId));
+    if (!ids.length) return;
+    try {
+      await this.applyProxy(proxyOptions(previous.proxy ?? {mode:'system',uri:''}));
+      await Promise.all(ids.map(id => this.request(previous.token,'deleteMyCommands',{
+        scope:{type:'chat',chat_id:id},
+      },signal).catch(()=>{})));
+    } catch { /* Revocation remains effective locally, even if remote menu cleanup fails. */ }
   }
   async identity(config, signal) {
     await this.applyProxy(proxyOptions(config.proxy ?? {mode:'system',uri:''}));
@@ -124,6 +170,7 @@ export class TelegramService {
     let committed = false;
     try {
       await this.stop();
+      const previous = await this.readConfig().catch(()=>null);
       if (!(await this.storage.available())) throw new Error('Secure storage unavailable.');
       effective.throwIfAborted();
       await this.identity(config, effective);
@@ -134,6 +181,7 @@ export class TelegramService {
       writeJsonAtomic(this.file, { schemaVersion: 1, ciphertext: Buffer.from(encrypted).toString('base64') });
       committed = true;
       this.phase = 'stopped';
+      await this.clearMenus(previous, config, effective);
     } catch {
       // Preserve previous saved config on failure, but leave polling stopped.
       this.phase = 'failed';
@@ -149,6 +197,8 @@ export class TelegramService {
     const edit = this.edit = new AbortController();
     try {
       await this.stop();
+      const previous = await this.readConfig().catch(()=>null);
+      await this.clearMenus(previous, null, edit.signal);
       noLinks(this.file);
       if (existsSync(this.file)) unlinkSync(this.file);
       this.phase = 'setup-required';
@@ -164,6 +214,7 @@ export class TelegramService {
     if (!existsSync(this.file)) { this.phase = 'setup-required'; return this.snapshot(); }
     const controller = this.controller = new AbortController();
     this.phase = 'connecting';
+    this.menuPhase = 'pending';
     this.task = this.run(controller.signal).catch(() => {
       if (!controller.signal.aborted) this.phase = 'failed';
     }).finally(() => {
@@ -177,6 +228,7 @@ export class TelegramService {
     this.controller?.abort();
     if (this.task) await this.task;
     this.phase = 'stopped';
+    this.menuPhase = 'off';
     return this.snapshot();
   }
   async close() {
@@ -239,7 +291,10 @@ export class TelegramService {
     const since = Math.floor(this.now() / 1000);
     this.activeConfig = config;
     this.phase = 'connected';
+    const menuCache = new Map();
     while (!signal.aborted && this.enabled() && !this.closed) {
+      await this.syncMenus(config, signal, menuCache);
+      if (signal.aborted || !this.enabled() || this.closed) return;
       let updates;
       try {
         updates = await this.request(config.token, 'getUpdates', {
