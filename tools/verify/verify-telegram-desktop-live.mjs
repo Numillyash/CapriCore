@@ -2,7 +2,8 @@
 // Manual acceptance of the actual desktop Settings path with a dedicated test bot.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -20,6 +21,7 @@ if (process.env.DEBUG || process.env.PWDEBUG || process.env.NODE_DEBUG)
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
 let folder, server, application;
 let stage = 'confirmation';
+const clockMode = process.argv.includes('--clock-notifications');
 try {
   const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
   if (confirm !== 'TEST') throw new Error('Cancelled.');
@@ -73,9 +75,11 @@ try {
   console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings.');
   console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
   console.log('Wait for automatic connected status; do not press Refresh status.');
-  console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
+  if (!clockMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
   stage = 'manual-pairing';
-  await terminal.question('Press Enter after connected status and /ping, custom command, test notification checks.\n');
+  await terminal.question(clockMode
+    ? 'Press Enter after connected status and /ping.\n'
+    : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
   console.log('Service status:', JSON.stringify(status));
   if (status.networkDisabled !== false) throw new Error('Live network flag is incorrect.');
@@ -83,6 +87,52 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
+  if (clockMode) {
+    stage = 'clock-skill';
+    await page.evaluate(() => window.capri.setSkill({ id: 'capri.timers', enabled: true }));
+    await waitForMenu(page);
+    console.log('Clock skill enabled; check dynamic command menu in Telegram.');
+    console.log('Send /notify_on, then /timer 30s TG_CLOCK_TEST and /remind 45s TG_REMINDER_TEST.');
+    console.log('Use only these synthetic titles. Check /timers and /remaining before expiry if possible.');
+    await terminal.question('Press Enter after both creation replies arrive. Do not wait for the due notifications yet.\n');
+    stage = 'clock-receipts';
+    const rows = await page.evaluate(() => window.capri.timeStatus());
+    const timer = rows.find((row) => row.title === 'TG_CLOCK_TEST' && row.kind === 'timer');
+    const reminder = rows.find((row) => row.title === 'TG_REMINDER_TEST' && row.kind === 'reminder');
+    assert(timer && reminder, 'Both Telegram-created objects must exist in the native clock snapshot.');
+    console.log('Telegram -> native TimeService creation PASS.');
+    const desktop = await page.evaluate(() =>
+      window.capri.timeAction({ action: 'timer', seconds: 5, title: 'DESKTOP_CLOCK_TEST' }));
+    assert.equal(desktop.ok, true);
+    assert.equal(desktop.object?.kind, 'timer');
+    console.log('Created independent Desktop timer through actual Settings IPC.');
+    stage = 'clock-delivery';
+    const ids = [timer, reminder, desktop.object].map((row) =>
+      createHash('sha256').update(row.id + ':' + row.dueAt).digest('hex'));
+    const journal = path.join(folder, 'data', 'desktop', 'telegram', 'notifications.json');
+    let states = [];
+    for (let i = 0; i < 180; i++) {
+      try {
+        const record = JSON.parse(readFileSync(journal, 'utf8'));
+        states = ids.map((id) => record.items.find((item) => item.id === id)?.state ?? 'missing');
+      } catch {
+        states = [];
+      }
+      if (states.length === 3 && states.every((state) => state === 'sent')) break;
+      if (states.some((state) => ['uncertain', 'failed', 'expired', 'cancelled'].includes(state))) break;
+      await sleep(500);
+    }
+    console.log('Native delivery receipts (Telegram timer, Telegram reminder, Desktop timer):', JSON.stringify(states));
+    assert.deepEqual(states, ['sent', 'sent', 'sent']);
+    stage = 'clock-manual-receipts';
+    const answer = await terminal.question('Confirm all three named notifications arrived exactly once in the dedicated bot chat. Type PASS, or anything else to fail: ');
+    if (answer.trim() !== 'PASS') throw new Error('Manual delivery confirmation missing.');
+    console.log('Send /notifications to inspect the journal counts, then /notify_off to revoke delivery.');
+    await terminal.question('Press Enter after opt-out confirmation. The isolated test profile will be removed.\n');
+    const record = JSON.parse(readFileSync(journal, 'utf8'));
+    assert.equal(record.enabled, false);
+    console.log('Native clock and proactive Telegram notification acceptance PASS. No language model was started.');
+  } else {
   stage = 'custom-command';
   let commands = await page.evaluate(() => window.capri.telegramCommands());
   while (!commands.length) {
@@ -135,6 +185,7 @@ try {
   const answer = await terminal.question('After restart, verify /ping and the custom command in Telegram. Type PASS if both reply: ');
   if (answer.trim() !== 'PASS') throw new Error('Manual restart message check not confirmed.');
   console.log('Desktop live acceptance PASS. Telegram message receipts and menu display manually confirmed.');
+  }
 } catch (error) {
   console.error('Desktop live acceptance did not complete. Stage:', stage);
   if (stage === 'launch') console.error(error?.stack ?? String(error));
