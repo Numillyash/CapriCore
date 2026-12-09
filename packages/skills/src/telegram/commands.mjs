@@ -52,16 +52,87 @@ export function proxyOptions(value) {
 
 function validProxy(value) { if (value === undefined) return true; try { proxyOptions(value); return true; } catch { return false; } }
 
-export function menuCommands(custom,role,clocksEnabled=false,memoryEnabled=false) {
-  if (!['owner','guest'].includes(role)) return [];
-  const builtins = [
-    {command:'start',description:'Start CapriCore Telegram'},
-    {command:'help',description:'List available commands'},
-    {command:'ping',description:'Check connection'},
-    {command:'status',description:'Show connection status'},
+export function menuCommands(custom, role, clocksEnabled = false, memoryEnabled = false) {
+  if (!['owner', 'guest'].includes(role)) return [];
+  return [
+    { command: 'menu', description: 'Open CapriCore control panel' },
+    { command: 'start', description: 'Start CapriCore Telegram' },
+    { command: 'help', description: 'Open command categories' },
+    { command: 'ping', description: 'Check connection' },
+    { command: 'status', description: 'Show connection status' },
+    ...(role === 'owner' && clocksEnabled ? [{ command: 'clock', description: 'Timers and reminders' }] : []),
+    ...(role === 'owner' && memoryEnabled ? [{ command: 'memory', description: 'Ordinary owner memory' }] : []),
+    ...(visibleCustom(custom, role).length ? [{ command: 'custom', description: 'Custom commands' }] : []),
   ];
-  const descriptions = {reply:'Custom reply',ping:'Check connection',status:'Show connection status'};
-  return [...builtins,...(role==='owner'&&clocksEnabled ? [...clockCommands, ...notificationCommands].map(row=>({...row})) : []),...(role==='owner'&&memoryEnabled ? memoryCommands.map(row=>({...row})) : []),...custom.filter(row=>!NATIVE_COMMAND_NAMES.includes(row.name)&&(role==='owner'||row.access==='all')).map(row=>({command:row.name,description:descriptions[row.action]}))];
+}
+
+const visibleCustom = (custom, role) => custom.filter((row) =>
+  !NATIVE_COMMAND_NAMES.includes(row.name) && (role === 'owner' || row.access === 'all'));
+export const MENU_ROUTES = Object.freeze({ '/start': 'home', '/help': 'home', '/menu': 'home', '/clock': 'clock', '/memory': 'memory', '/custom': 'custom' });
+
+/** Menu rendering and callback allowlist are derived from the same current capability snapshot. */
+export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false }) {
+  if (!['owner', 'guest'].includes(role)) return null;
+  const ru = isRussian(lang), say = (en, russian) => ru ? russian : en;
+  const rows = [], actions = {};
+  const nav = (label, target) => {
+    const data = 'capri:n:' + target;
+    actions[data] = { page: target };
+    return { text: label, callback_data: data };
+  };
+  const act = (label, command) => {
+    const data = 'capri:a:' + command;
+    actions[data] = { command: '/' + command };
+    return { text: label, callback_data: data };
+  };
+  const copy = (label, text) => ({ text: label, copy_text: { text } });
+  const owner = role === 'owner';
+  const customRows = visibleCustom(custom, role);
+  const allowClock = owner && clocksEnabled, allowMemory = owner && memoryEnabled;
+  let text;
+  if (page === 'home') {
+    text = say('CapriCore · Control panel\nChoose a category.', 'CapriCore · Панель управления\nВыберите раздел.');
+    if (allowClock) rows.push([nav(say('⏱ Timers and reminders', '⏱ Таймеры и напоминания'), 'clock')]);
+    if (allowMemory) rows.push([nav(say('🧠 Memory', '🧠 Память'), 'memory')]);
+    if (customRows.length) rows.push([nav(say('⚙ Custom commands', '⚙ Свои команды'), 'custom')]);
+    rows.push([act(say('Connection check', 'Проверка связи'), 'ping'), act(say('Status', 'Статус'), 'status')]);
+  } else if (page === 'clock' && allowClock) {
+    text = say('⏱ Timers and reminders\nCopy a template, paste it into the chat and edit the parameters before sending.\n/timer 5m [title]\n/remind 2m text\n/cancel_clock ID', '⏱ Таймеры и напоминания\nСкопируйте шаблон, вставьте в чат и измените параметры перед отправкой.\n/timer 5m [название]\n/remind 2m текст\n/cancel_clock ID');
+    rows.push([copy(say('Copy timer template', 'Шаблон таймера'), '/timer 5m'), copy(say('Copy reminder template', 'Шаблон напоминания'), '/remind 2m ')]);
+    rows.push([act(say('Active clocks', 'Активные таймеры'), 'timers'), act(say('Remaining time', 'Осталось времени'), 'remaining')]);
+    rows.push([copy(say('Copy cancel command', 'Шаблон отмены'), '/cancel_clock ')]);
+    rows.push([nav(say('🔔 Notifications', '🔔 Уведомления'), 'notifications')]);
+  } else if (page === 'notifications' && allowClock) {
+    text = say('🔔 Notifications\nEnable only if future clock titles and reminder text may be sent to this chat. Copy and send /notify_on or /notify_off to change permission.', '🔔 Уведомления\nРазрешайте только если названия таймеров и текст напоминаний можно передавать в этот чат. Скопируйте и отправьте /notify_on или /notify_off.');
+    rows.push([copy(say('Copy enable', 'Включить: копировать'), '/notify_on'), copy(say('Copy disable', 'Выключить: копировать'), '/notify_off')]);
+    rows.push([act(say('Delivery status', 'Статус доставки'), 'notifications')]);
+    rows.push([nav(say('‹ Timers', '‹ Таймеры'), 'clock')]);
+  } else if (page === 'memory' && allowMemory) {
+    text = say('🧠 Ordinary memory\nCopy and send /memory_on to authorize saved facts in this chat. Private Memory is excluded.\n/remember text\n/recall query\n/memory_off revokes access.', '🧠 Обычная память\nСкопируйте и отправьте /memory_on, чтобы разрешить передачу сохранённых фактов в этот чат. Private Memory недоступна.\n/remember текст\n/recall запрос\n/memory_off отзывает доступ.');
+    rows.push([copy(say('Copy save template', 'Шаблон записи'), '/remember '), copy(say('Copy search template', 'Шаблон поиска'), '/recall ')]);
+    rows.push([act(say('Saved facts', 'Сохранённые факты'), 'memories')]);
+    rows.push([copy(say('Copy enable access', 'Разрешить: копировать'), '/memory_on'), copy(say('Copy revoke access', 'Отозвать: копировать'), '/memory_off')]);
+  } else if (page === 'custom' && customRows.length) {
+    text = say('⚙ Custom commands\nChoose an action.', '⚙ Свои команды\nВыберите действие.');
+    for (const row of customRows) rows.push([act('/' + row.name, row.name)]);
+  } else return null;
+  if (page !== 'home') rows.push([nav(say('‹ Main menu', '‹ Главное меню'), 'home')]);
+  return { text, markup: { inline_keyboard: rows }, actions };
+}
+
+export function callbackRole(query, config, botId) {
+  const message = query?.message;
+  if (typeof query?.id !== 'string' || !query.id || query.id.length > 128 ||
+      typeof query.data !== 'string' || !/^capri:[na]:[a-z0-9_]{1,32}$/u.test(query.data) ||
+      query.inline_message_id || query.game_short_name ||
+      query.from?.is_bot !== false || message?.chat?.type !== 'private' ||
+      String(message.chat.id) !== String(query.from.id) ||
+      message.from?.is_bot !== true || String(message.from.id) !== botId ||
+      !Number.isSafeInteger(message.message_id) || message.message_id <= 0 ||
+      !Number.isInteger(message.date) || message.date <= 0 ||
+      message.forward_origin || message.via_bot || message.business_connection_id) return null;
+  const id = String(query.from.id);
+  return id === config.ownerId ? 'owner' : id === config.guestId ? 'guest' : null;
 }
 
 const clockCommands = [
@@ -86,7 +157,7 @@ const memoryCommands = [
   { command: 'memories', description: 'List recent ordinary saved facts' },
 ];
 export const MEMORY_COMMAND_NAMES = Object.freeze(memoryCommands.map(({ command }) => command));
-export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES]);
+export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES, 'menu', 'clock', 'memory', 'custom']);
 const isRussian = (language) => typeof language === 'string' && (language === 'ru' || language.startsWith('ru-'));
 const clockId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const active = (object) => ['running', 'paused', 'due'].includes(object.state);
