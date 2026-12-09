@@ -10,9 +10,10 @@ import path from 'node:path';
 import { root } from '../../packages/runtime/src/host/paths.mjs';
 import { _electron } from './sandboxed-electron.mjs';
 
-if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY ||
-    !process.argv.includes('--dedicated-test-bot'))
-  throw new Error('Run interactively on Windows with --dedicated-test-bot.');
+const launchOnly = process.argv.includes('--launch-only');
+if (process.platform !== 'win32' || (!launchOnly && (!process.stdin.isTTY || !process.stdout.isTTY ||
+    !process.argv.includes('--dedicated-test-bot'))))
+  throw new Error('Run on Windows with --launch-only, or interactively with --dedicated-test-bot.');
 if (process.env.DEBUG || process.env.PWDEBUG || process.env.NODE_DEBUG)
   throw new Error('Disable debug tracing before entering credentials.');
 
@@ -22,7 +23,7 @@ const folder = mkdtempSync(path.join(parent, 'run-'));
 const entry = path.join(folder, 'entry.mjs');
 const url = (file) => JSON.stringify(pathToFileURL(path.join(root, file)).href);
 writeFileSync(entry, [
-  "import { app, safeStorage, session } from 'electron';",
+  "import { app, BrowserWindow, safeStorage, session } from 'electron';",
   "import path from 'node:path';",
   "import { mkdirSync } from 'node:fs';",
   "import { TelegramService } from " + url('apps/desktop/telegram-service.mjs') + ";",
@@ -35,6 +36,8 @@ writeFileSync(entry, [
   "app.setPath('userData', profile);",
   "app.setPath('sessionData', profile);",
   "await app.whenReady();",
+  "const preview = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });",
+  "await preview.loadURL('about:blank');",
   "let enabled = false;",
   "const service = new TelegramService({ root, storage: credentialStorage(safeStorage), enabled: () => enabled, fetchImpl: (url, options) => session.fromPartition('capri-telegram', { cache: false }).fetch(url, options) });",
   "const core = new CapriCore();",
@@ -53,8 +56,34 @@ const terminal = createInterface({ input: process.stdin, output, terminal: true 
 let application;
 let stage = 'confirmation';
 try {
-  const confirmation = await terminal.question('Use a NEW dedicated test bot, not the existing bridge bot. Type TEST: ');
-  if (confirmation !== 'TEST') throw new Error('Cancelled.');
+  if (!launchOnly) {
+    const confirmation = await terminal.question('Use a NEW dedicated test bot, not the existing bridge bot. Type TEST: ');
+    if (confirmation !== 'TEST') throw new Error('Cancelled.');
+  }
+  stage = 'launch';
+  const env = { ...process.env, TEMP: folder, TMP: folder };
+  delete env.ELECTRON_RUN_AS_NODE;
+  console.log('Launching isolated Electron test host...');
+  application = await _electron.launch({
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [entry],
+    env,
+    timeout: 60000,
+  });
+  stage = 'host-ready';
+  // App readiness is distinct from the Playwright debugger connection.
+  let ready = false;
+  for (let i = 0; i < 80; i++) {
+    ready = await application.evaluate(() => Boolean(globalThis.telegramLive));
+    if (ready) break;
+    await sleep(250);
+  }
+  if (!ready) throw new Error('Telegram test host did not register its SDK service.');
+  console.log('Electron host ready:', JSON.stringify(await application.evaluate(() => globalThis.telegramLive.status())));
+  if (launchOnly) {
+    console.log('Launch-only PASS: no Telegram credentials, network or inference used.');
+  } else {
+  stage = 'credentials';
   const ownerId = (await terminal.question('Owner Telegram user ID: ')).trim();
   const guestId = (await terminal.question('Guest Telegram user ID (optional): ')).trim();
   process.stdout.write('Test bot token (hidden): ');
@@ -62,15 +91,6 @@ try {
   let token;
   try { token = (await terminal.question('')).trim(); }
   finally { muted = false; process.stdout.write('\n'); }
-  stage = 'launch';
-  const env = { ...process.env, TEMP: folder, TMP: folder };
-  delete env.ELECTRON_RUN_AS_NODE;
-  application = await _electron.launch({
-    executablePath: createRequire(import.meta.url)('electron'),
-    args: [entry],
-    env,
-    timeout: 60000,
-  });
   stage = 'configure';
   try {
     await application.evaluate(async (_electron, config) => {
@@ -100,9 +120,11 @@ try {
   console.log('Telegram API accepted owner-only test notification. Check actual device receipt.');
   await terminal.question('Press Enter after checking owner receipt and absence at guest.');
   console.log('Final service status:', JSON.stringify(await application.evaluate(() => globalThis.telegramLive.status())));
-} catch {
-  // Avoid printing potentially credential-bearing remote or debugger errors.
+  }
+} catch (error) {
+  // Before credential input, launch diagnostics cannot contain the test token.
   console.error('Live acceptance did not complete. Stage:', stage);
+  if (['launch', 'host-ready'].includes(stage)) console.error(error?.stack ?? String(error));
   process.exitCode = 1;
 } finally {
   terminal.close();
