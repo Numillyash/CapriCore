@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld(
     testInferenceApi: (id) => ipcRenderer.invoke('capri:inference-api-test', id),
     useInferenceApi: (id) => ipcRenderer.invoke('capri:inference-api-use', id),
     removeInferenceApi: (id) => ipcRenderer.invoke('capri:inference-api-remove', id),
+    telegramCommands: () => ipcRenderer.invoke('capri:telegram-commands'),
+    saveTelegramCommands: (value) => ipcRenderer.invoke('capri:telegram-save-commands', value),
     telegramStatus: () => ipcRenderer.invoke('capri:telegram-status'),
     configureTelegram: (value) => ipcRenderer.invoke('capri:telegram-configure', value),
     disconnectTelegram: () => ipcRenderer.invoke('capri:telegram-disconnect'),

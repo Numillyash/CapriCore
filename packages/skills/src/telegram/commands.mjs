@@ -7,12 +7,15 @@ export function roleFor(message,config,since){
  const id=String(message.from.id);
  return id===config.ownerId?'owner':config.guestId&&id===config.guestId?'guest':null;
 }
-export function commandReply(text,role,lang){
+export function commandReply(text,role,lang,custom=[]){
  if(!['owner','guest'].includes(role))return null;
  const ru=typeof lang==='string'&&(lang==='ru'||lang.startsWith('ru-'));
  const help=ru?'CapriCore Telegram (BETA). /ping — проверка связи; /status — состояние; /help — команды. Обычный диалог и управление ПК пока не подключены.':'CapriCore Telegram (BETA). /ping — connection check; /status — status; /help — commands. Conversation and PC control are not connected yet.';
- switch(text.trim()){
- case '/start':case '/help':return help;
+ const trimmed = text.trim();
+ const entry = custom.find(row => '/'+row.name === trimmed && (role === 'owner' || row.access === 'all'));
+ if (entry) return entry.action === 'reply' ? entry.text : commandReply('/'+entry.action,role,lang);
+ switch(trimmed){
+ case '/start':case '/help':return [help,...custom.filter(row=>role==='owner'||row.access==='all').map(row=>'/'+row.name)].join('\n');
  case '/ping':return 'PONG — CapriCore Telegram online';
  case '/status':return ru?'Telegram подключён. Доступ: '+(role==='owner'?'владелец':'гость')+'.':'Telegram connected. Access: '+role+'.';
  default:return ru?'На этом этапе доступны только команды /help, /ping и /status.':'Only /help, /ping and /status are available in this preview.';
@@ -20,3 +23,18 @@ export function commandReply(text,role,lang){
 }
 const phaseNames=["off","setup-required","connecting","connected","waiting","conflict","failed","stopped"];
 export function validStatus(v){return !!v&&typeof v==='object'&&Object.keys(v).sort().join(',')==='configured,enabled,phase,sendFailures'&&typeof v.configured==='boolean'&&typeof v.enabled==='boolean'&&phaseNames.includes(v.phase)&&Number.isSafeInteger(v.sendFailures)&&v.sendFailures>=0;}
+
+export function validCustomCommands(value) {
+  if (!Array.isArray(value) || value.length > 20) return false;
+  const names = new Set(['start', 'help', 'ping', 'status']);
+  for (const row of value) {
+    if (!row || Object.keys(row).sort().join(',') !== 'access,action,name,text' ||
+        typeof row.name !== 'string' || !/^[a-z0-9_]{1,32}$/.test(row.name) ||
+        names.has(row.name) || !['owner', 'all'].includes(row.access) ||
+        !['reply', 'ping', 'status'].includes(row.action) ||
+        typeof row.text !== 'string' || row.text.length > 1000 ||
+        (row.action === 'reply' ? !row.text.trim() : row.text !== '')) return false;
+    names.add(row.name);
+  }
+  return true;
+}

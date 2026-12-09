@@ -30,6 +30,8 @@ export const SETTINGS_CHANNELS = [
   'inference-api-test',
   'inference-api-use',
   'inference-api-remove',
+  'telegram-commands',
+  'telegram-save-commands',
   'telegram-status',
   'telegram-configure',
   'telegram-disconnect',

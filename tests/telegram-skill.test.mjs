@@ -27,12 +27,14 @@ test('SDK denies model/companion/telegram configuration and releases ports', asy
   core.register(telegramSkill,{
     start:()=>status,stop:()=>status,snapshot:()=>status,
     configure:()=>{configured++;return status;},disconnect:()=>status,test:()=>status,
-    close:()=>{closed++;},
+    close:()=>{closed++;},listCommands:()=>[],saveCommands:value=>value,
   });
   const call=(command,input,source)=>core.call({skillId:'capri.telegram',command,input},{source});
   for(const source of ['tool','chat','companion','telegram','guest']) {
     assert.throws(()=>call('configure',config,source),/cannot invoke/);
     assert.throws(()=>call('test',undefined,source),/cannot invoke/);
+    assert.throws(()=>call('saveCommands',[],source),/cannot invoke/);
+    assert.throws(()=>call('listCommands',undefined,source),/cannot invoke/);
   }
   assert.throws(()=>call('configure',{...config,ownerId:'bad'},'settings'),/Invalid skill input/);
   assert.deepEqual(call('configure',config,'settings'),status);
@@ -40,4 +42,16 @@ test('SDK denies model/companion/telegram configuration and releases ports', asy
   assert.deepEqual(call('snapshot',undefined,'settings'),status);
   await core.close();
   assert.equal(closed,1);
+});
+
+test('custom commands are validated, role scoped and never execute arbitrary actions', async () => {
+  const {validCustomCommands}=await import('../packages/skills/src/telegram/commands.mjs');
+  const row={name:'hello',action:'reply',access:'owner',text:'Hello'};
+  const alias={name:'check',action:'ping',access:'all',text:''};
+  assert(validCustomCommands([row,alias]));
+  for(const bad of [[row,row],[{...row,name:'help'}],[{...row,action:'shell'}],[{...row,text:''}]]) assert(!validCustomCommands(bad));
+  assert.equal(commandReply('/hello','owner','en',[row]),'Hello');
+  assert.notEqual(commandReply('/hello','guest','en',[row]),'Hello');
+  assert(!commandReply('/help','guest','en',[row,alias]).includes('/hello'));
+  assert(commandReply('/check','guest','en',[alias]).startsWith('PONG'));
 });

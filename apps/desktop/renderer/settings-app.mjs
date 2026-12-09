@@ -1886,6 +1886,7 @@ function showSkillSettings() {
       skillState[skill.id]?.showButton ??
       skill.showButton;
     $('skill-show-button').disabled = !supported || pendingSkills.has(skill.id);
+    $('skill-show-button').closest('.settings-card').hidden = skill.id === 'capri.telegram';
     $('skill-composer-control').hidden = !Object.hasOwn(COMPOSER_SKILLS, skill.id);
     $('skill-show-composer').checked =
       (pendingSkills.get(skill.id)?.showComposer ?? skillState[skill.id]?.showComposer) !== false;

@@ -30,6 +30,9 @@ export class TelegramPanel {
       </div><div class="settings-card">
         <h3>Telegram commands</h3>
         <p>/start, /help, /ping, /status</p>
+        <p>Custom commands can reply with text or invoke a supported built-in command. They cannot run programs or tools.</p>
+        <div id="telegram-command-list"></div>
+        <div class="settings-actions"><button id="telegram-add-command" type="button">Add command</button><button id="telegram-save-commands" type="button">Save commands</button></div>
         <p>Preview: connection and commands only. Guest accounts cannot access owner conversation, memory, files or computer controls.</p>
         <p>Stop other polling applications using this bot before enabling Telegram.</p>
       </div></div>`;
@@ -49,6 +52,33 @@ export class TelegramPanel {
       this.get('token').value = this.get('owner').value = this.get('guest').value = '';
       return status;
     });
+    this.commandRows = [];
+    this.commandsLoaded = false;
+    this.commandsDirty = false;
+    this.get('add-command').onclick = () => {
+      if (!this.commandsLoaded || this.commandsSaving || this.commandRows.length >= 20) return;
+      this.commandsDirty = true;
+      this.commandRows.push({ name: '', action: 'reply', access: 'owner', text: '' });
+      this.renderCommands();
+    };
+    this.get('save-commands').onclick = async () => {
+      if (!this.commandsLoaded || this.commandsSaving) return;
+      this.commandsSaving = true;
+      this.get('command-list').inert = true;
+      this.get('save-commands').disabled = this.get('add-command').disabled = true;
+      try {
+        this.commandRows = await api.saveTelegramCommands(this.commandRows.map(row=>({...row, name:row.name.trim().replace(/^\//,'')})));
+        this.commandsDirty = false;
+        this.renderCommands();
+      } catch (error) { this.onError(error.message); }
+      finally {
+        this.commandsSaving = false;
+        this.get('command-list').inert = false;
+        this.get('save-commands').disabled = false;
+        this.get('add-command').disabled = this.commandRows.length >= 20;
+      }
+    };
+    this.get('add-command').disabled = this.get('save-commands').disabled = true;
     this.get('refresh').onclick = () => this.open();
     this.get('test').onclick = () => this.action(() => api.testTelegram(), 'Test notification sent.');
   }
@@ -86,5 +116,73 @@ export class TelegramPanel {
     this.get('remove').disabled = !value.configured;
     this.get('test').disabled = value.phase !== 'connected';
   }
-  open() { return this.action(() => this.api.telegramStatus()); }
+  renderCommands() {
+    const list = this.get('command-list');
+    list.replaceChildren();
+    for (const [index, row] of this.commandRows.entries()) {
+      const card = document.createElement('div');
+      card.className = 'settings-card';
+      const field = (label, element) => {
+        const wrapper = document.createElement('label');
+        const title = document.createElement('span');
+        title.textContent = this.ui.text(label);
+        wrapper.append(title, element);
+        card.append(wrapper);
+        return element;
+      };
+      const name = field('Command name', document.createElement('input'));
+      name.value = row.name;
+      name.maxLength = 33;
+      name.placeholder = '/hello';
+      name.setAttribute('data-untranslated', '');
+      name.oninput = () => { row.name = name.value; this.commandsDirty = true; };
+      const select = (label, key, options) => {
+        const control = field(label, document.createElement('select'));
+        for (const [value, caption] of options) {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = this.ui.text(caption);
+          control.append(option);
+        }
+        control.value = row[key];
+        return control;
+      };
+      const action = select('Command action', 'action', [['reply','Text reply'],['ping','Connection check'],['status','Connection status']]);
+      const access = select('Command access', 'access', [['owner','Owner only'],['all','Owner and guest']]);
+      access.onchange = () => { row.access = access.value; this.commandsDirty = true; };
+      const reply = field('Reply text', document.createElement('textarea'));
+      reply.maxLength = 1000;
+      reply.value = row.text;
+      reply.setAttribute('data-untranslated', '');
+      reply.disabled = row.action !== 'reply';
+      reply.oninput = () => { row.text = reply.value; this.commandsDirty = true; };
+      action.onchange = () => {
+        row.action = action.value;
+        if (row.action !== 'reply') row.text = reply.value = '';
+        reply.disabled = row.action !== 'reply';
+        this.commandsDirty = true;
+      };
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = this.ui.text('Remove command');
+      remove.onclick = () => {
+        this.commandRows.splice(index, 1);
+        this.commandsDirty = true;
+        this.renderCommands();
+      };
+      card.append(remove);
+      list.append(card);
+    }
+    this.get('add-command').disabled = this.commandRows.length >= 20;
+    this.get('save-commands').disabled = false;
+  }
+  async open() {
+    await this.action(() => this.api.telegramStatus());
+    if (this.commandsDirty || this.commandsSaving) return;
+    try {
+      this.commandRows = await this.api.telegramCommands();
+      this.commandsLoaded = true;
+      this.renderCommands();
+    } catch (error) { this.onError(error.message); }
+  }
 }

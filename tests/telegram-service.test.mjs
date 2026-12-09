@@ -41,6 +41,10 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
   try {
     assert.equal((await service.start()).phase,'off');
     assert.equal(calls.length,0);
+    const custom=[{name:'hello',action:'reply',access:'owner',text:'Hello'}];
+    assert.deepEqual(service.saveCommands(custom),custom);
+    assert.deepEqual(service.listCommands(),custom);
+    assert.throws(()=>service.saveCommands([{...custom[0],action:'shell'}]));
     const saved=await service.configure(cfg);
     assert(saved.configured&&!saved.enabled);
     assert(!JSON.stringify(saved).includes(cfg.token));

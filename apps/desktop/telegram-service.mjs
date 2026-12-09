@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -46,6 +46,7 @@ export class TelegramService {
     Object.assign(this, { storage, enabled, fetchImpl, now, wait });
     this.file = path.join(root, 'data/secrets/telegram.json');
     this.cursorRoot = path.join(root, 'data/desktop/telegram');
+    this.commandsFile = path.join(this.cursorRoot, 'commands.json');
     this.phase = 'off';
     this.sendFailures = 0;
     this.closed = false;
@@ -57,6 +58,19 @@ export class TelegramService {
       phase: this.closed || !this.enabled() ? 'off' : this.phase,
       sendFailures: this.sendFailures,
     };
+  }
+  listCommands() {
+    const record = readRecord(this.commandsFile, 160000);
+    if (!record) return [];
+    if (record.schemaVersion !== 1 || !validCustomCommands(record.commands))
+      throw new Error('Invalid Telegram commands.');
+    return record.commands;
+  }
+  saveCommands(commands) {
+    if (this.closed || !validCustomCommands(commands)) throw new Error('Invalid Telegram commands.');
+    noLinks(this.commandsFile);
+    writeJsonAtomic(this.commandsFile, { schemaVersion: 1, commands });
+    return this.listCommands();
   }
   async request(token, method, body, signal) {
     // All call sites below use fixed methods and trusted local recipient bindings.
@@ -256,7 +270,7 @@ export class TelegramService {
         cursor.advance(update.update_id + 1);
         const role = roleFor(update.message, config, since);
         if (!role) continue;
-        const text = commandReply(update.message.text, role, update.message.from.language_code);
+        const text = commandReply(update.message.text, role, update.message.from.language_code, this.listCommands());
         try {
           await this.send(config, role, text, signal);
         } catch (error) {

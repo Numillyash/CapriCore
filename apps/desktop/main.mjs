@@ -3338,6 +3338,8 @@ async function initializeDesktop() {
     disconnect: () => telegram.disconnect(),
     test: (input, operation) => telegram.test(input, operation),
     close: () => telegram.close(),
+    listCommands: () => telegram.listCommands(),
+    saveCommands: (input) => telegram.saveCommands(input),
   });
   const discordPresence = new DiscordPresence({
     communityLinks: loadCommunityLinks(root),
@@ -9736,10 +9738,16 @@ async function initializeDesktop() {
     });
     const telegramSettings = (command, input, role) => {
       if (role !== 'settings') throw new Error('Telegram configuration is available only in Settings.');
-      if (verification && command !== 'snapshot')
+      if (verification && !['snapshot', 'listCommands', 'saveCommands'].includes(command))
         throw new Error('Telegram network operations are disabled in desktop verification.');
       return callSkill('capri.telegram', command, input, { source: role });
     };
+    handle('capri:telegram-commands', (_value, { role }) =>
+      telegramSettings('listCommands', undefined, role),
+    );
+    handle('capri:telegram-save-commands', (value, { role }) =>
+      telegramSettings('saveCommands', value, role),
+    );
     handle('capri:telegram-status', (_value, { role }) =>
       telegramSettings('snapshot', undefined, role),
     );
