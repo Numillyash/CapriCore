@@ -23,7 +23,8 @@ let folder, server, application;
 let stage = 'confirmation';
 const clockMode = process.argv.includes('--clock-notifications');
 const menuMode = process.argv.includes('--menu-memory');
-if (clockMode && menuMode) throw Error('Choose a single focused live acceptance mode.');
+const uxMode = process.argv.includes('--menu-ux');
+if ([clockMode, menuMode, uxMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
 try {
   const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
   if (confirm !== 'TEST') throw new Error('Cancelled.');
@@ -77,9 +78,9 @@ try {
   console.log('Isolated Desktop ready. Configure the dedicated bot manually in Settings.');
   console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
   console.log('Wait for automatic connected status; do not press Refresh status.');
-  if (!clockMode && !menuMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
+  if (!clockMode && !menuMode && !uxMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
   stage = 'manual-pairing';
-  await terminal.question(clockMode || menuMode
+  await terminal.question(clockMode || menuMode || uxMode
     ? 'Press Enter after connected status and /ping.\n'
     : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
@@ -89,7 +90,21 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
-  if (menuMode) {
+  if (uxMode) {
+    stage = 'menu-ux';
+    await page.evaluate(() => window.capri.setSkill({ id: 'capri.timers', enabled: true }));
+    await waitForMenu(page);
+    console.log('Send /clock, tap Create timer, then ❌ Cancel. The clock menu must return below the prompt; no timer should be created.');
+    console.log('Tap Create timer again. Use Reply on the prompt and send 2m UX_MENU_TEST. Verify receipt and a fresh clock menu below it.');
+    console.log('Tap Active clocks and Remaining time in the latest menu. Each result must be followed by a fresh menu; old buttons must disappear.');
+    const answer = await terminal.question('Confirm cancellation, guided creation and bottom menu. Type PASS: ');
+    assert.equal(answer.trim(), 'PASS');
+    const clocks = await page.evaluate(() => window.capri.timeStatus());
+    assert.equal(clocks.length, 1);
+    assert.equal(clocks[0].title, 'UX_MENU_TEST');
+    assert.equal((await page.evaluate(() => window.capri.telegramStatus())).sendFailures, 0);
+    console.log('Focused menu UX acceptance PASS. Exactly one native timer; no model started.');
+  } else if (menuMode) {
     const confirmStep = async (prompt) => {
       const answer = await terminal.question(prompt + ' Type PASS to confirm, anything else to fail: ');
       assert.equal(answer.trim(), 'PASS', 'Manual Telegram observation not confirmed.');
