@@ -52,26 +52,28 @@ export function proxyOptions(value) {
 
 function validProxy(value) { if (value === undefined) return true; try { proxyOptions(value); return true; } catch { return false; } }
 
-export function menuCommands(custom, role, clocksEnabled = false, memoryEnabled = false) {
+export function menuCommands(custom, role, clocksEnabled = false, memoryEnabled = false, lang = 'en') {
   if (!['owner', 'guest'].includes(role)) return [];
+  const say = (en, ru) => isRussian(lang) ? ru : en;
   return [
-    { command: 'menu', description: 'Open CapriCore control panel' },
-    { command: 'start', description: 'Start CapriCore Telegram' },
-    { command: 'help', description: 'Open command categories' },
-    { command: 'ping', description: 'Check connection' },
-    { command: 'status', description: 'Show connection status' },
-    ...(role === 'owner' && clocksEnabled ? [{ command: 'clock', description: 'Timers and reminders' }] : []),
-    ...(role === 'owner' && memoryEnabled ? [{ command: 'memory', description: 'Ordinary owner memory' }] : []),
-    ...(visibleCustom(custom, role).length ? [{ command: 'custom', description: 'Custom commands' }] : []),
+    { command: 'menu', description: say('Open CapriCore control panel', 'Панель управления CapriCore') },
+    { command: 'start', description: say('Start CapriCore Telegram', 'Запустить CapriCore Telegram') },
+    { command: 'help', description: say('Open command categories', 'Разделы команд') },
+    { command: 'ping', description: say('Check connection', 'Проверить связь') },
+    { command: 'status', description: say('Show connection status', 'Статус подключения') },
+    { command: 'language', description: say('Bot interface language', 'Язык интерфейса бота') },
+    ...(role === 'owner' && clocksEnabled ? [{ command: 'clock', description: say('Timers and reminders', 'Таймеры и напоминания') }] : []),
+    ...(role === 'owner' && memoryEnabled ? [{ command: 'memory', description: say('Ordinary owner memory', 'Обычная память владельца') }] : []),
+    ...(visibleCustom(custom, role).length ? [{ command: 'custom', description: say('Custom commands', 'Свои команды') }] : []),
   ];
 }
 
 const visibleCustom = (custom, role) => custom.filter((row) =>
   !NATIVE_COMMAND_NAMES.includes(row.name) && (role === 'owner' || row.access === 'all'));
-export const MENU_ROUTES = Object.freeze({ '/start': 'home', '/help': 'home', '/menu': 'home', '/clock': 'clock', '/memory': 'memory', '/custom': 'custom' });
+export const MENU_ROUTES = Object.freeze({ '/start': 'home', '/help': 'home', '/menu': 'home', '/clock': 'clock', '/memory': 'memory', '/custom': 'custom', '/language': 'language' });
 
 /** Menu rendering and callback allowlist are derived from the same current capability snapshot. */
-export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false, memoryAccess = false, notificationsEnabled = false }) {
+export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false, memoryAccess = false, notificationsEnabled = false, languageMode = 'auto' }) {
   if (!['owner', 'guest'].includes(role)) return null;
   const ru = isRussian(lang), say = (en, russian) => ru ? russian : en;
   const rows = [], actions = {};
@@ -99,7 +101,16 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
     if (allowClock) rows.push([nav(say('⏱ Timers and reminders', '⏱ Таймеры и напоминания'), 'clock')]);
     if (allowMemory) rows.push([nav(say('🧠 Memory', '🧠 Память'), 'memory')]);
     if (customRows.length) rows.push([nav(say('⚙ Custom commands', '⚙ Свои команды'), 'custom')]);
+    rows.push([nav(say('🌐 Language', '🌐 Язык'), 'language')]);
     rows.push([act(say('Connection check', 'Проверка связи'), 'ping'), act(say('Status', 'Статус'), 'status')]);
+  } else if (page === 'language') {
+    text = say('Bot interface language: ', 'Язык интерфейса бота: ') + languageMode +
+      '\n' + say('Choose your own interface language. Model replies follow your conversation.', 'Выберите язык своего интерфейса. Ответы модели следуют языку разговора.');
+    rows.push(['auto','ru','en'].map((mode) => {
+      const data = 'capri:a:lang_' + mode;
+      actions[data] = { language: mode };
+      return { text: (mode === languageMode ? '✓ ' : '') + ({auto: 'Auto', ru: 'Русский', en: 'English'})[mode], callback_data: data };
+    }));
   } else if (page === 'clock' && allowClock) {
     text = say('⏱ Timers and reminders\nChoose an action. Direct commands also work: /timer 5m [title], /remind 2m text.', '⏱ Таймеры и напоминания\nВыберите действие. Прямые команды также работают: /timer 5m [название], /remind 2m текст.');
     rows.push([prompt(say('Create timer', 'Создать таймер'), 'timer'), prompt(say('Create reminder', 'Напоминание'), 'remind')]);
@@ -169,7 +180,7 @@ const memoryCommands = [
   { command: 'memories', description: 'List recent ordinary saved facts' },
 ];
 export const MEMORY_COMMAND_NAMES = Object.freeze(memoryCommands.map(({ command }) => command));
-export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES, 'menu', 'clock', 'memory', 'custom']);
+export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES, 'menu', 'clock', 'memory', 'custom', 'language', 'lang_auto', 'lang_ru', 'lang_en', 'cancel']);
 const isRussian = (language) => typeof language === 'string' && (language === 'ru' || language.startsWith('ru-'));
 const clockId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const active = (object) => ['running', 'paused', 'due'].includes(object.state);
