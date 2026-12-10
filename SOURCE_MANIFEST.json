@@ -10379,8 +10379,8 @@
     },
     {
       "path": "tools/verify/verify-telegram-desktop-live.mjs",
-      "bytes": 31835,
-      "sha256": "e19d1f875a0c2e2a786b2dd8c5dcc0688400ca06ba08cdcca60b5a910a40e51c"
+      "bytes": 31863,
+      "sha256": "e2d3b7d8dacfd255ecea9868d2dc04c517cf3f1b26e69b5b70e301298e866f1a"
     },
     {
       "path": "tools/verify/verify-telegram-live.mjs",

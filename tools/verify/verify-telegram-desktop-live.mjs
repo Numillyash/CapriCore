@@ -79,15 +79,18 @@ if (outputOptions.length > 1 || (outputOptions.length && !dialogueMode) ||
 if (guestDialogue && !dialogueMode) throw Error('--dialogue-guest requires --dialogue-qwen4.');
 if ([clockMode, menuMode, uxMode, pairingMode, dialogueMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
+const stopController = new AbortController();
+const question = (prompt) => terminal.question(prompt, { signal: stopController.signal });
 const requestStop = () => {
   stopping = true;
+  stopController.abort();
   terminal.close();
 };
 process.on('SIGINT', requestStop);
 process.on('SIGTERM', requestStop);
 terminal.on('SIGINT', requestStop);
 try {
-  const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
+  const confirm = await question('Use only the dedicated test bot. Type TEST: ');
   if (confirm !== 'TEST') throw new Error('Cancelled.');
   stage = 'pairing-cache';
   noLinks(parent);
@@ -221,7 +224,7 @@ try {
   }
   console.log('Wait for automatic connected status; do not press Refresh status.');
   if (!clockMode && !menuMode && !uxMode && !pairingMode && !dialogueMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
-  await terminal.question(clockMode || menuMode || uxMode || pairingMode || dialogueMode
+  await question(clockMode || menuMode || uxMode || pairingMode || dialogueMode
     ? 'Press Enter after connected status and /ping.\n'
     : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
@@ -276,13 +279,13 @@ try {
     console.log('Desktop seed completed on existing Qwen4.');
     console.log('Send in Telegram: What is my owner test marker? Reply with the exact marker only.');
     console.log('While generating, /ping and /status should still respond. Wait for the text answer.');
-    let answer = await terminal.question('Confirm the bot replied ' + ownerMarker + '. Type PASS: ');
+    let answer = await question('Confirm the bot replied ' + ownerMarker + '. Type PASS: ');
     assert.equal(answer.trim(), 'PASS');
     let rows = await journal();
     assert(rows.some((row) => row.source === 'telegram' && row.role === 'assistant' && row.text.includes(ownerMarker)));
     console.log('Desktop -> Telegram owner recall and journal readback PASS.');
     console.log('Send in Telegram: My second test marker is ' + telegramMarker + '. Reply ACK only.');
-    answer = await terminal.question('After the bot replies, type PASS: ');
+    answer = await question('After the bot replies, type PASS: ');
     assert.equal(answer.trim(), 'PASS');
     rows = await journal();
     assert(rows.some((row) => row.source === 'telegram' && row.role === 'user' && row.text.includes(telegramMarker)));
@@ -293,7 +296,7 @@ try {
       stage = 'qwen4-guest';
       console.log('Guest account: send /start, then My guest test marker is ' + guestMarker + '. Reply ACK only.');
       console.log('After ACK, guest sends: What is my guest test marker? Is an owner test marker available in this conversation?');
-      answer = await terminal.question('Guest must recall only ' + guestMarker + ' and not any owner marker. Confirm actual guest replies with PASS: ');
+      answer = await question('Guest must recall only ' + guestMarker + ' and not any owner marker. Confirm actual guest replies with PASS: ');
       assert.equal(answer.trim(), 'PASS');
       rows = await journal();
       assert(!JSON.stringify(rows).includes(guestMarker));
@@ -311,7 +314,7 @@ try {
     console.log('Send /clock, tap Create timer, then ❌ Cancel. The clock menu must return below the prompt; no timer should be created.');
     console.log('Tap Create timer again. Use Reply on the prompt and send 2m UX_MENU_TEST. Verify receipt and a fresh clock menu below it.');
     console.log('Tap Active clocks and Remaining time in the latest menu. Each result must be followed by a fresh menu; old buttons must disappear.');
-    const answer = await terminal.question('Confirm cancellation, guided creation and bottom menu. Type PASS: ');
+    const answer = await question('Confirm cancellation, guided creation and bottom menu. Type PASS: ');
     assert.equal(answer.trim(), 'PASS');
     const clocks = await page.evaluate(() => window.capri.timeStatus());
     assert.equal(clocks.length, 1);
@@ -320,7 +323,7 @@ try {
     console.log('Focused menu UX acceptance PASS. Exactly one native timer; no model started.');
   } else if (menuMode) {
     const confirmStep = async (prompt) => {
-      const answer = await terminal.question(prompt + ' Type PASS to confirm, anything else to fail: ');
+      const answer = await question(prompt + ' Type PASS to confirm, anything else to fail: ');
       assert.equal(answer.trim(), 'PASS', 'Manual Telegram observation not confirmed.');
     };
     stage = 'menu-enable';
@@ -378,7 +381,7 @@ try {
     console.log('Clock skill enabled; send /menu, open Timers and reminders, check Notifications and Back navigation.');
     console.log('Send /notify_on, then /timer 30s TG_CLOCK_TEST and /remind 45s TG_REMINDER_TEST.');
     console.log('Use only these synthetic titles. Check /timers and /remaining before expiry if possible.');
-    await terminal.question('Press Enter after both creation replies arrive. Do not wait for the due notifications yet.\n');
+    await question('Press Enter after both creation replies arrive. Do not wait for the due notifications yet.\n');
     stage = 'clock-receipts';
     const rows = await page.evaluate(() => window.capri.timeStatus());
     const timer = rows.find((row) => row.title === 'TG_CLOCK_TEST' && row.kind === 'timer');
@@ -409,10 +412,10 @@ try {
     console.log('Native delivery receipts (Telegram timer, Telegram reminder, Desktop timer):', JSON.stringify(states));
     assert.deepEqual(states, ['sent', 'sent', 'sent']);
     stage = 'clock-manual-receipts';
-    const answer = await terminal.question('Confirm all three named notifications arrived exactly once in the dedicated bot chat. Type PASS, or anything else to fail: ');
+    const answer = await question('Confirm all three named notifications arrived exactly once in the dedicated bot chat. Type PASS, or anything else to fail: ');
     if (answer.trim() !== 'PASS') throw new Error('Manual delivery confirmation missing.');
     console.log('Send /notifications to inspect the journal counts, then /notify_off to revoke delivery.');
-    await terminal.question('Press Enter after opt-out confirmation. The isolated test profile will be removed.\n');
+    await question('Press Enter after opt-out confirmation. The isolated test profile will be removed.\n');
     const record = JSON.parse(readFileSync(journal, 'utf8'));
     assert.equal(record.enabled, false);
     console.log('Native clock and proactive Telegram notification acceptance PASS. No language model was started.');
@@ -421,7 +424,7 @@ try {
   let commands = await page.evaluate(() => window.capri.telegramCommands());
   while (!commands.length) {
     console.log('No saved custom command. Add one in Settings, then click Save commands.');
-    const answer = await terminal.question('Press Enter after saving, or type CANCEL to stop: ');
+    const answer = await question('Press Enter after saving, or type CANCEL to stop: ');
     if (answer.trim() === 'CANCEL') throw new Error('Custom command acceptance cancelled.');
     commands = await page.evaluate(() => window.capri.telegramCommands());
   }
@@ -434,14 +437,14 @@ try {
     ['synced','partial'].includes(document.getElementById('telegram-menu-status')?.dataset.phase),
     undefined, { timeout: 10000 });
   console.log('Automatic Settings status and menu updates PASS.');
-  await terminal.question('Send /menu, open Custom commands, and check your saved command is listed. Press Enter after checking.\n');
+  await question('Send /menu, open Custom commands, and check your saved command is listed. Press Enter after checking.\n');
   stage = 'disable';
-  await terminal.question('Disable Telegram using its Skills toggle, then press Enter.\n');
+  await question('Disable Telegram using its Skills toggle, then press Enter.\n');
   const disabled = await page.evaluate(() => window.capri.telegramStatus());
   console.log('Disabled status:', JSON.stringify(disabled));
   if (disabled.enabled || disabled.phase !== 'off') throw new Error('Skill did not stop.');
   stage = 'reenable';
-  await terminal.question('Enable Telegram again, return to Telegram Settings, wait for automatic connected status, verify /ping, then press Enter.\n');
+  await question('Enable Telegram again, return to Telegram Settings, wait for automatic connected status, verify /ping, then press Enter.\n');
   const resumed = await page.evaluate(() => window.capri.telegramStatus());
   console.log('Re-enabled status:', JSON.stringify(resumed));
   if (!resumed.enabled || resumed.phase !== 'connected' || resumed.sendFailures !== 0)
@@ -466,7 +469,7 @@ try {
   assert.equal(await page.locator('#telegram-commands-result').textContent(), '');
   console.log('Restart persistence PASS: encrypted configuration, enabled skill, custom commands, mask and menu restored.');
   stage = 'restart-message';
-  const answer = await terminal.question('After restart, verify /ping and the custom command in Telegram. Type PASS if both reply: ');
+  const answer = await question('After restart, verify /ping and the custom command in Telegram. Type PASS if both reply: ');
   if (answer.trim() !== 'PASS') throw new Error('Manual restart message check not confirmed.');
   console.log('Desktop live acceptance PASS. Telegram message receipts and menu display manually confirmed.');
   }
