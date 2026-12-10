@@ -33,6 +33,7 @@ export const SETTINGS_CHANNELS = [
   'telegram-commands',
   'telegram-save-commands',
   'telegram-status',
+  'telegram-connection-details',
   'telegram-configure',
   'telegram-disconnect',
   'telegram-test',
