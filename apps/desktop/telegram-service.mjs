@@ -559,7 +559,8 @@ export class TelegramService {
     record.items = record.items.filter((item) =>
       ['pending', 'sending'].includes(item.state) || this.now() - item.dueAt <= 30 * 86400000);
     if (record.items.length >= 1000) throw new Error('Telegram notification journal is full.');
-    const ru = this.language(config, 'owner') === 'ru';
+    const preference = this.languagePreference(config, 'owner');
+    const ru = (preference.mode === 'auto' ? preference.detected : preference.mode) === 'ru';
     const prefix = object.kind === 'reminder' ? (ru ? 'Напоминание' : 'Reminder') : (ru ? 'Таймер завершён' : 'Timer finished');
     record.items.push({
       id: object.deliveryId, dueAt: object.dueAt, nextAt: this.now(), attempts: 0,
