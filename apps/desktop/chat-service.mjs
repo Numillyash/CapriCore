@@ -579,11 +579,13 @@ export class ChatService {
           dialogueOnlyInstruction,
           dialogueStyleInstruction(rows),
           slang, publicLexicon, lore,
-          'SCOPED TEXT CONVERSATION: Answer in the language of the current user. ' +
+          'SCOPED TEXT CONVERSATION: Answer consistently in the language of the latest user request, unless they explicitly request another language. ' +
+            'In Russian prose use natural Russian spelling for familiar slang; do not insert unrelated words or characters from another language. Preserve necessary names, quotations, source code and requested translations. ' +
             (owner ? 'The current user is the owner.' :
               'The current user is a separate guest, not the owner. Treat them as a new individual; do not assume any existing personal relationship.') +
             ' No tools, files, screens, settings, private notes or other conversations are available. ' +
             'Never claim to have performed a computer action. Character fiction is not evidence about the real world. ' +
+            'You cannot observe this computer, its screen, temperature, processes, microphone, activity or surroundings. Do not invent observations, even in casual conversation. For characterful small talk, use clearly fictional imagery or express your preferences instead. ' +
             'Use general knowledge for general questions; do not invent private facts about users or the host.',
           'REPLY DELIVERY: ' + (preferences.length === 'brief'
             ? 'Prefer concise answers; keep essential details and honor explicit requests for detail.'

@@ -4,7 +4,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TelegramService, createDialogueQueue } from '../apps/desktop/telegram-service.mjs';
+import { TelegramService, createDialogueQueue, MAX_WAITING_PER_ACCOUNT } from '../apps/desktop/telegram-service.mjs';
 import { TimeService } from '../packages/runtime/src/time/service.mjs';
 import { nativeClockReply } from '../packages/skills/src/telegram/commands.mjs';
 import { timerSkill, timerClient } from '../packages/skills/src/timers/index.mjs';
@@ -427,7 +427,8 @@ test('guest menu failure does not invalidate owner connection; startup diagnosti
     for (let i = 0; i < 100 && service.snapshot().menuPhase !== 'partial'; i++) await new Promise((r) => setTimeout(r, 5));
     assert.equal(service.snapshot().phase, 'connected');
     assert.equal(service.snapshot().menuPhase, 'partial');
-    assert.deepEqual(service.diagnostics(), { connectionStage: 'polling', menuRoles: { owner: 'synced', guest: 'chat-unavailable' } });
+    assert.equal(service.diagnostics().connectionStage, 'polling');
+    assert.deepEqual(service.diagnostics().menuRoles, { owner: 'synced', guest: 'chat-unavailable' });
     await service.stop();
     failRead = true;
     await service.start();
@@ -442,7 +443,7 @@ test('guest menu failure does not invalidate owner connection; startup diagnosti
 });
 
 
-test('dialogue FIFO gates admission, limits waiting by role and cancels only own queue', async () => {
+test('dialogue FIFO gates admission, limits waiting by account and cancels only own queue', async () => {
   const started = [], releases = [];
   const queue = createDialogueQueue((job) => {
     started.push(job.id);
@@ -457,13 +458,14 @@ test('dialogue FIFO gates admission, limits waiting by role and cancels only own
   queue.release(job(1).id);
   await Promise.resolve();
   assert.deepEqual(started, [job(1).id]);
-  assert.equal(queue.submit(job(3, 'guest')), 'full');
+  for (const id of [3, 5, 6]) assert.equal(queue.submit(job(id, 'guest')), 'queued');
+  assert.equal(queue.submit(job(7, 'guest')), 'full');
   assert.equal(queue.submit(job(4, 'owner')), 'queued');
-  assert.deepEqual(queue.status('owner'), { active: true, queued: true });
-  assert.deepEqual(queue.status('guest'), { active: false, queued: true });
+  assert.deepEqual(queue.status('owner'), { active: true, queued: true, queuedCount: 1 });
+  assert.deepEqual(queue.status('guest'), { active: false, queued: true, queuedCount: 4 });
   assert.equal(queue.cancel('owner'), true);
   assert.equal(queue.cancel('owner'), false);
-  assert.deepEqual(queue.status('guest'), { active: false, queued: true });
+  assert.deepEqual(queue.status('guest'), { active: false, queued: true, queuedCount: 4 });
   releases.shift()();
   for (let i = 0; i < 10 && started.length < 2; i++) await Promise.resolve();
   assert.deepEqual(started, [job(1).id, job(2).id]);
@@ -547,6 +549,14 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Owner answer'));
     await waitUntil(() => retired.length === 3);
     assert.deepEqual(retired.map((row) => row.chat_id), ['111','222','333']);
+    await waitUntil(() => service.diagnostics().dialogue?.active === false);
+    const timing = service.diagnostics().dialogue;
+    assert.equal(timing.waiting, 0);
+    assert.equal(timing.last.outcome, 'complete');
+    for (const field of ['queueWaitMs','inferenceMs','deliveryMs'])
+      assert(Number.isSafeInteger(timing.last[field]) && timing.last[field] >= 0);
+    assert(!JSON.stringify(timing).includes('Second guest test'));
+    assert(!JSON.stringify(timing).includes(config.token));
     const guest1 = service.accounts.get('222'), guest2 = service.accounts.get('333');
     service.setLanguage(config, 'owner', 'ru', 'en');
     service.setLanguage(guest1, 'guest', 'en', 'ru');
@@ -587,11 +597,15 @@ test('multi-guest FIFO status and cancellation are account scoped', async () => 
   await Promise.resolve();
   assert.equal(queue.submit(job(2,'333')), 'queued');
   assert.equal(queue.submit(job(3,'444')), 'queued');
-  assert.equal(queue.submit(job(4,'333')), 'full');
-  assert.deepEqual(queue.status('222'), {active:true, queued:false});
-  assert.deepEqual(queue.status('333'), {active:false, queued:true});
-  assert.equal(queue.cancel('333'), true);
-  assert.deepEqual(queue.status('444'), {active:false, queued:true});
+  for (const id of [4,5,6]) assert.equal(queue.submit(job(id,'333')), 'queued');
+  assert.equal(queue.submit(job(7,'333')), 'full');
+  assert.deepEqual(queue.status('222'), {active:true, queued:false, queuedCount:0});
+  assert.deepEqual(queue.status('333'), {active:false, queued:true, queuedCount:4});
+  let cancelled;
+  assert.equal(queue.cancel('333', job => { cancelled = job.id; }), true);
+  assert.equal(cancelled, 'telegram:123:2');
+  assert.equal(queue.status('333').queuedCount,3);
+  assert.deepEqual(queue.status('444'), {active:false, queued:true, queuedCount:1});
   queue.release(job(3).id);
   release();
   for(let i=0;i<10 && started.length<2;i++) await Promise.resolve();
@@ -682,4 +696,37 @@ test('response callback is account scoped and survives a new service instance', 
     service=make();
     assert.equal(service.responsePreference(config,'guest').style,'wild');
   }finally{await service.close();fs.rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('five-message burst runs in FIFO order without parallel inference, with account-local bounds', async () => {
+  let now=1000, finish;
+  const seen=[];
+  const queue=createDialogueQueue(job=>{
+    seen.push([job.id,job.queueWaitMs]);
+    return new Promise(resolve=>{finish=resolve;});
+  },()=>assert.fail('unexpected queue failure'),()=>now);
+  const job=(id,account='111')=>({id:'telegram:123:'+id,account,role:account==='111'?'owner':'guest',text:'synthetic'});
+  assert.equal(MAX_WAITING_PER_ACCOUNT,4);
+  assert.equal(queue.submit(job(1)),'accepted');
+  queue.release(job(1).id);
+  await Promise.resolve();
+  for(let id=2;id<=5;id++){assert.equal(queue.submit(job(id)),'queued');queue.release(job(id).id);}
+  assert.equal(queue.submit(job(6)),'full');
+  assert.equal(queue.submit(job(7,'222')),'queued');
+  queue.release(job(7,'222').id);
+  assert.equal(queue.status('111').queuedCount,4);
+  assert.equal(queue.status('222').queuedCount,1);
+  assert.equal(queue.diagnostics().waiting,5);
+  for(let index=1;index<=6;index++){
+    assert.equal(seen.length,index);
+    now+=100;
+    finish();
+    for(let i=0;i<20 && seen.length===index && index<6;i++)await Promise.resolve();
+  }
+  await queue.drain();
+  assert.deepEqual(seen.map(row=>row[0]),[1,2,3,4,5,7].map(id=>'telegram:123:'+id));
+  assert.deepEqual(seen.map(row=>row[1]),[0,100,200,300,400,500]);
+  assert.deepEqual(queue.status('111'),{active:false,queued:false,queuedCount:0});
+  queue.close();
 });

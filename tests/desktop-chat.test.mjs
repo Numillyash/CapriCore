@@ -3333,4 +3333,8 @@ test('scoped response preferences affect only the requested reply and preserve c
   assert.match(calls[1][0].content,/Give useful detail/);
   assert.match(calls[1][0].content,/genuinely relevant conversational question/);
   assert.match(calls[0][0].content,/directly in your character's voice/);
+  assert.match(calls[0][0].content,/language of the latest user request/);
+  assert.match(calls[0][0].content,/Preserve necessary names, quotations, source code and requested translations/);
+  assert.match(calls[0][0].content,/screen, temperature, processes/);
+  assert.match(calls[0][0].content,/Do not invent observations/);
 });

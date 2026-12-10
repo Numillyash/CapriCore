@@ -42,11 +42,13 @@ async function boundedJson(response) {
 }
 
 
-/** One shared inference slot, one waiting request per authorized account.
- * No disk replay, no cross-role status, no execution before admission receipt.
+export const MAX_WAITING_PER_ACCOUNT = 4;
+
+/** One shared inference slot, four waiting requests per authorized account.
+ * No disk replay, no cross-account status, no execution before admission receipt.
  * The injected adapter must honour the run AbortSignal and native permissions.
  */
-export function createDialogueQueue(run, onError = () => {}) {
+export function createDialogueQueue(run, onError = () => {}, clock = () => performance.now()) {
   const waiting = [];
   const accountOf = (job) => job?.account ?? job?.role;
   let active = null, task = null, closed = false;
@@ -54,6 +56,8 @@ export function createDialogueQueue(run, onError = () => {}) {
     if (closed || active || !waiting[0]?.ready) return;
     const job = waiting.shift();
     active = job;
+    job.startedAt = clock();
+    job.queueWaitMs = Math.max(0, Math.round(job.startedAt - job.enqueuedAt));
     task = Promise.resolve().then(() => run(job)).catch(() => {
       try { onError(); } catch { /* No content or exception details in diagnostics. */ }
     }).finally(() => { active = null; task = null; kick(); });
@@ -67,9 +71,11 @@ export function createDialogueQueue(run, onError = () => {}) {
           typeof job.text !== 'string' || !job.text.trim() || job.text.length > 2000)
         throw Error('Invalid dialogue request.');
       if (active?.id === job.id || waiting.some((row) => row.id === job.id)) return 'duplicate';
-      if (waiting.length >= MAX_TELEGRAM_GUESTS + 1 || waiting.some((row) => accountOf(row) === accountOf(job))) return 'full';
+      if (waiting.length >= (MAX_TELEGRAM_GUESTS + 1) * MAX_WAITING_PER_ACCOUNT ||
+          waiting.filter((row) => accountOf(row) === accountOf(job)).length >= MAX_WAITING_PER_ACCOUNT)
+        return 'full';
       const state = active || waiting.length ? 'queued' : 'accepted';
-      waiting.push({ ...job, ready: false });
+      waiting.push({ ...job, ready: false, enqueuedAt: clock() });
       return state;
     },
     release(id, receipt) {
@@ -82,7 +88,18 @@ export function createDialogueQueue(run, onError = () => {}) {
       if (index >= 0) waiting.splice(index, 1);
       kick();
     },
-    status(account) { return { active: accountOf(active) === account, queued: waiting.some((row) => accountOf(row) === account) }; },
+    status(account) {
+      const queuedCount = waiting.filter((row) => accountOf(row) === account).length;
+      return { active: !!active && accountOf(active) === account, queued: queuedCount > 0, queuedCount };
+    },
+    diagnostics() {
+      return {
+        waiting: waiting.length,
+        active: !!active,
+        activeElapsedMs: active ? Math.max(0, Math.round(clock() - active.startedAt)) : null,
+        activeQueueWaitMs: active?.queueWaitMs ?? null,
+      };
+    },
     cancel(account, onCancel = () => {}) {
       const index = waiting.findIndex((row) => accountOf(row) === account);
       if (index < 0) return false;
@@ -135,6 +152,7 @@ export class TelegramService {
     this.languageFile = path.join(this.cursorRoot, 'languages.json');
     this.phase = 'off';
     this.sendFailures = 0;
+    this.lastDialogueTiming = null;
     this.menuPhase = 'off';
     this.menuRevision = 0;
     this.connectionStage = 'idle';
@@ -153,7 +171,13 @@ export class TelegramService {
     };
   }
   diagnostics() {
-    return { connectionStage: this.connectionStage, menuRoles: { ...this.menuRoles } };
+    return {
+      connectionStage: this.connectionStage, menuRoles: { ...this.menuRoles },
+      ...(this.dialogueQueue ? { dialogue: {
+        ...this.dialogueQueue.diagnostics(),
+        last: this.lastDialogueTiming ? { ...this.lastDialogueTiming } : null,
+      } } : {}),
+    };
   }
   listCommands() {
     const record = readRecord(this.commandsFile, 160000);
@@ -846,7 +870,9 @@ export class TelegramService {
   }
   async runDialogue(job, config, signal) {
     if (!this.dialoguePermitted(job.role, config, signal)) return;
-    let chunks;
+    let chunks, outcome = 'complete';
+    const started = performance.now();
+    let inferenceMs = 0;
     try {
       // Only a native host-injected adapter can handle a turn. Never pass bot
       // credentials, recipient IDs, or the other role's conversation history.
@@ -860,16 +886,30 @@ export class TelegramService {
       if (result?.status !== 'complete') throw Error('Unconfirmed dialogue result.');
       chunks = dialogueChunks(result.text);
     } catch {
+      outcome = 'inference-failed';
       chunks = [this.language(config, job.role) === 'ru'
         ? 'Диалог не завершён. Проверьте CapriCore перед повтором.'
         : 'Dialogue did not complete. Check CapriCore before retrying.'];
     }
+    inferenceMs = Math.max(0, Math.round(performance.now() - started));
+    const deliveryStarted = performance.now();
     // Never replay inference after an unconfirmed Telegram delivery.
-    for (const chunk of chunks) {
-      if (!this.dialoguePermitted(job.role, config, signal)) return;
-      await this.send(config, job.role, chunk, signal);
+    try {
+      for (const chunk of chunks) {
+        if (!this.dialoguePermitted(job.role, config, signal)) { outcome = 'revoked'; return; }
+        await this.send(config, job.role, chunk, signal);
+      }
+      await this.retireDialogueReceipt(config, job.role, job.receipt, signal);
+    } catch (error) {
+      outcome = signal.aborted ? 'revoked' : 'delivery-failed';
+      throw error;
+    } finally {
+      // Local aggregate diagnostics only: no IDs, message text, prompts or tokens.
+      this.lastDialogueTiming = {
+        queueWaitMs: job.queueWaitMs ?? 0, inferenceMs,
+        deliveryMs: Math.max(0, Math.round(performance.now() - deliveryStarted)), outcome,
+      };
     }
-    await this.retireDialogueReceipt(config, job.role, job.receipt, signal);
   }
   async handleDialogueText(text, role, lang, config, requestId, signal) {
     if (!this.dialogueQueue || typeof this.executeDialogue !== 'function') return false;
@@ -884,12 +924,15 @@ export class TelegramService {
         await this.send(config, role, commandReply('/status', role, lang) + '\n' +
           say('Your dialogue: ', 'Ваш диалог: ') + (state.active
             ? state.queued ? say('running + queued', 'выполняется + в очереди') : say('running', 'выполняется')
-            : state.queued ? say('queued', 'в очереди') : say('idle', 'свободен')), signal);
+            : state.queued ? say('queued', 'в очереди') : say('idle', 'свободен')) +
+          '\n' + say('Your waiting requests: ', 'Ваших ожидающих запросов: ') +
+          state.queuedCount + '/' + MAX_WAITING_PER_ACCOUNT, signal);
       } else {
         let cancelledJob;
         const cancelled = queue.cancel(accountId(config, role), (job) => { cancelledJob = job; });
         await this.send(config, role, cancelled
-          ? say('Your queued request was cancelled.', 'Ваш ожидающий запрос отменён.')
+          ? say('Your oldest waiting request was cancelled. Remaining: ', 'Ваш первый ожидающий запрос отменён. Осталось: ') +
+            queue.status(accountId(config, role)).queuedCount
           : say('No queued request. Active generation is not cancelled.', 'Нет ожидающего запроса. Активная генерация не прерывается.'), signal);
         if (cancelledJob) await this.retireDialogueReceipt(config, role, cancelledJob.receipt, signal);
       }
@@ -900,7 +943,11 @@ export class TelegramService {
     const state = queue.submit({ id: requestId, role, account: accountId(config, role), text: command });
     const admitted = ['accepted', 'queued'].includes(state);
     const reply = state === 'accepted' ? say('Request accepted.', 'Запрос принят.') :
-      state === 'queued' ? say('Request queued. /cancel cancels your waiting request.', 'Запрос в очереди. /cancel отменяет ожидающий запрос.') :
+      state === 'queued' ? say('Request queued. Your waiting requests: ', 'Запрос в очереди. Ваших ожидающих запросов: ') +
+        queue.status(accountId(config, role)).queuedCount + '/' + MAX_WAITING_PER_ACCOUNT +
+        say('. /cancel removes the oldest waiting request.', '. /cancel отменяет первый ожидающий запрос.') :
+      state === 'full' ? say('Your queue is full (up to 4 waiting requests). Wait for a reply or use /cancel.', 'Ваша очередь заполнена (до 4 ожидающих запросов). Дождитесь ответа или используйте /cancel.') :
+      state === 'duplicate' ? say('This request is already in the queue.', 'Этот запрос уже принят.') :
       say('Request not accepted. Check /status.', 'Запрос не принят. Проверьте /status.');
     let receipt;
     try {
