@@ -497,6 +497,100 @@ export class ChatService {
     this.recentIds = new Set(store.snapshot().map((item) => item.turnId));
   }
 
+
+  /** Text-only scoped turn. A trusted host supplies the inference adapter and
+   * policy; no gateway/webchat, desktop approvals, tools, or private-memory
+   * provider is consulted. Initial integration is isolated verification only.
+   */
+  async sendScopedText({ role, scope, requestId, text, source, signal }, {
+    allowed, complete, characterName = 'Capri', emit = () => {},
+  }) {
+    if (!['owner', 'guest'].includes(role) || !['desktop', 'telegram'].includes(source) ||
+        (role === 'guest' && (source !== 'telegram' || !/^[a-f0-9]{64}$/u.test(scope))) ||
+        (role === 'owner' && scope !== 'owner') ||
+        typeof requestId !== 'string' || requestId.length > 79 || !requestId ||
+        typeof text !== 'string' || !text.trim() || text.length > 2000 || text.includes('\0') ||
+        typeof allowed !== 'function' || typeof complete !== 'function' || allowed() !== true)
+      throw Error('Scoped dialogue unavailable.');
+    signal?.throwIfAborted();
+    if (this.active) throw Error('A reply is already in progress.');
+    const journal = this.store;
+    const owner = role === 'owner';
+    if (owner && (journal.restoreFailed || journal.clearing)) throw Error('Owner journal unavailable.');
+    if (owner && journal.snapshot().some((row) => row.turnId === requestId))
+      throw Error('Scoped turn already committed.');
+    if (!owner && this.scopedGuest?.scope !== scope) this.scopedGuest = { scope, rows: [] };
+    const guest = owner ? null : this.scopedGuest;
+    const rows = owner ? this.turnHistory() : guest.rows;
+    const history = [];
+    let budget = 12000;
+    // Keep only completed text pairs; omit attachments, system state and tools.
+    for (let i = rows.length - 1; i > 0 && history.length < 12; i--) {
+      const assistant = rows[i], user = rows[i - 1];
+      if (assistant.role !== 'assistant' || user.role !== 'user' ||
+          user.turnId !== assistant.turnId || assistant.status !== 'complete' || user.status !== 'complete' ||
+          typeof user.text !== 'string' || typeof assistant.text !== 'string') continue;
+      const pair = [{ role: 'user', content: user.text.slice(0, 2000) },
+        { role: 'assistant', content: assistant.text.slice(0, 2000) }];
+      const size = pair.reduce((n, row) => n + row.content.length, 0);
+      if (size > budget) break;
+      budget -= size;
+      history.unshift(...pair);
+      i--;
+    }
+    const controller = new AbortController();
+    const turnSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    this.active = { id: requestId, controller, scopedText: true };
+    const check = () => {
+      turnSignal.throwIfAborted();
+      if (allowed() !== true || this.store !== journal || (owner && journal.clearing) ||
+          (!owner && this.scopedGuest !== guest)) throw Error('Scoped dialogue permission changed.');
+    };
+    try {
+      check();
+      const messages = [{
+        role: 'system',
+        content: 'You are ' + String(characterName).slice(0, 80) +
+          '. This is a text-only conversation. Answer in the user language. ' +
+          'No tools, files, screens, settings, private notes or other conversations are available. ' +
+          'Never claim to have performed a computer action. If a fact is not in this conversation, say so.',
+      }, ...history, { role: 'user', content: text.trim() }];
+      const result = await complete(messages, turnSignal);
+      check();
+      if (typeof result !== 'string' || !result.trim() || result.length > 32000)
+        throw Error('Scoped dialogue response unavailable.');
+      const createdAt = new Date().toISOString();
+      const user = { id: randomUUID(), turnId: requestId, role: 'user', text: text.trim(),
+        status: 'complete', source, createdAt };
+      const assistant = { id: randomUUID(), turnId: requestId, role: 'assistant', text: result.trim(),
+        status: 'complete', source, createdAt };
+      if (owner) {
+        if (await journal.putMany([user, assistant]) === false)
+          throw Error('Owner transcript write not confirmed.');
+        check();
+        // Display only; do not invoke local voice, approval or auto-memory handlers.
+        for (const event of [
+          { type: 'turn.started', turnId: requestId, user, assistant: { ...assistant, text: '' }, silent: true },
+          { type: 'turn.delta', turnId: requestId, text: assistant.text },
+          { type: 'turn.completed', turnId: requestId, assistant },
+        ]) {
+          try { emit(event); } catch { /* Committed answer remains committed. */ }
+        }
+      } else {
+        guest.rows.push(user, assistant);
+        while (guest.rows.length > 12 || guest.rows.reduce((n, row) => n + row.text.length, 0) > 24000)
+          guest.rows.splice(0, 2);
+      }
+      return { status: 'complete', text: assistant.text };
+    } finally {
+      if (this.active?.id === requestId) this.active = null;
+    }
+  }
+
+  clearScopedGuest() {
+    this.scopedGuest = null;
+  }
+
   diagnostics() {
     return {
       active: Boolean(this.active),
@@ -532,6 +626,7 @@ export class ChatService {
     return this.active.selectComputerTask(goal);
   }
   assertToolAllowed(tool, args) {
+    if (this.active?.scopedText) throw Error('Tools are unavailable in scoped text dialogue.');
     const desktop =
       tool === 'desktop_control' && !['end_control', 'control_status'].includes(args?.action);
     const escalate =
