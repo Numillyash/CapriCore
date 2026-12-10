@@ -311,7 +311,7 @@ test('inline navigation edits one menu, dispatches permitted actions, rejects st
     assert.equal(reads, 1);
     assert.equal(requests.at(-1).method, 'editMessageReplyMarkup');
     assert.equal(requests.at(-1).body.message_id, 1);
-    const moved = service.openMenus.get('owner').id;
+    const moved = service.openMenus.get('111').id;
     assert.notEqual(moved, 1);
     assert(requests.some((r) => r.method === 'sendMessage' && r.body.reply_markup?.inline_keyboard));
     await tap('capri:a:notify_on', moved);
@@ -325,7 +325,7 @@ test('inline navigation edits one menu, dispatches permitted actions, rejects st
     assert.equal(reads, 1);
     assert.match(requests.at(-1).body.text, /expired/);
     await service.openMenu(config, 'guest', 'en', 'clock', signal);
-    const guest = service.openMenus.get('guest');
+    const guest = service.openMenus.get('222');
     assert.equal(guest.page, 'home');
     await tap('capri:n:clock', guest.id, 222);
     assert.equal(requests.at(-1).method, 'answerCallbackQuery');
@@ -351,15 +351,15 @@ test('menu prompts require a specific reply, permission changes are explicit, ol
     },
   });
   const signal = new AbortController().signal;
-  const tap = (data, id = service.openMenus.get('owner')?.id ?? service.pendingInputs.get('owner')?.id) => service.handleMenuCallback({ id: 'query', data, from: { id: 111, is_bot: false },
+  const tap = (data, id = service.openMenus.get('111')?.id ?? service.pendingInputs.get('111')?.id) => service.handleMenuCallback({ id: 'query', data, from: { id: 111, is_bot: false },
     message: { message_id: id, date: 101, chat: { id: 111, type: 'private' }, from: { id: 123, is_bot: true } } },
     config, '123', 'telegram:123:1', signal);
   try {
     await service.openMenu(config, 'owner', 'en', 'clock', signal);
     await tap('capri:p:timer');
-    const pending = service.pendingInputs.get('owner');
+    const pending = service.pendingInputs.get('111');
     assert.equal(requests.find((r) => r.body.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'capri:a:cancel_input').body.reply_markup.inline_keyboard[0][0].text, '❌ Cancel');
-    assert.equal(service.openMenus.has('owner'), false);
+    assert.equal(service.openMenus.has('111'), false);
     const reply = { text: '5m Tea', reply_to_message: { message_id: pending.id, chat: { id: 111 }, from: { id: 123, is_bot: true } } };
     assert.equal(service.resolveInput({text:'unrelated'}, 'owner', config, '123'), null);
     assert.equal(service.resolveInput(reply, 'guest', config, '123'), null);
@@ -367,17 +367,17 @@ test('menu prompts require a specific reply, permission changes are explicit, ol
     assert.equal(service.resolveInput(reply, 'owner', config, '123'), null);
     await service.sendMenuResult(config, 'owner', 'en', 'Created', pending.page, signal);
     await tap('capri:p:timer');
-    const cancelled = service.pendingInputs.get('owner');
+    const cancelled = service.pendingInputs.get('111');
     await tap('capri:a:cancel_input', cancelled.id);
-    assert.equal(service.pendingInputs.has('owner'), false);
-    assert.equal(service.openMenus.get('owner').page, 'clock');
+    assert.equal(service.pendingInputs.has('111'), false);
+    assert.equal(service.openMenus.get('111').page, 'clock');
     assert.equal(service.resolveInput({ ...reply, reply_to_message: { ...reply.reply_to_message, message_id: cancelled.id } }, 'owner', config, '123'), null);
     await tap('capri:p:timer');
-    const later = service.pendingInputs.get('owner');
+    const later = service.pendingInputs.get('111');
     now += 120001;
     assert.deepEqual(service.resolveInput({ ...reply, reply_to_message: { ...reply.reply_to_message, message_id: later.id } }, 'owner', config, '123'), { expired: true });
     await service.openMenu(config, 'owner', 'en', 'clock', signal);
-    const old = service.openMenus.get('owner').id;
+    const old = service.openMenus.get('111').id;
     await service.openMenu(config, 'owner', 'en', 'memory', signal);
     assert.equal(requests.at(-1).method, 'editMessageReplyMarkup');
     assert.equal(requests.at(-1).body.message_id, old);

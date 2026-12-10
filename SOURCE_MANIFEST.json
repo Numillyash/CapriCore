@@ -2859,8 +2859,8 @@
     },
     {
       "path": "apps/desktop/renderer/telegram-panel.mjs",
-      "bytes": 24880,
-      "sha256": "22cd4b35fa28e156a40a75d0bdb1a9b33d2640fa6888816bea7068c52690ba44"
+      "bytes": 24941,
+      "sha256": "e097cff470d13772955dd16729ec7cd020aa740355f3ec597a665f3ad5140e59"
     },
     {
       "path": "apps/desktop/renderer/teleport-effects.mjs",
@@ -6289,8 +6289,8 @@
     },
     {
       "path": "packages/skills/src/telegram/commands.mjs",
-      "bytes": 22376,
-      "sha256": "22967ac166924b791835234ed6aa990dfd6450ba48142a5d3655498cf2949be3"
+      "bytes": 22388,
+      "sha256": "ece230b94b6696fdcbc28be7c40bd3e9ee5f80b0f52a3b16f186bc86e39ca043"
     },
     {
       "path": "packages/skills/src/timers/conversation.mjs",
@@ -8539,8 +8539,8 @@
     },
     {
       "path": "tests/telegram-service.test.mjs",
-      "bytes": 31326,
-      "sha256": "4540c328f67ad4c05b28669a75a3f478e5f199d6efb9dd8158075282f5ffd13d"
+      "bytes": 31304,
+      "sha256": "d108979fd5b4781bc8b5f606860242670994a35cb27885ba2a7f563b4b46b09d"
     },
     {
       "path": "tests/telegram-skill.test.mjs",

@@ -155,6 +155,7 @@ export class TelegramPanel {
       return this.action(async () => {
         const status = await api.configureTelegram(input);
         this.get('token').value = '';
+        this.get('guest').value = input.guestIds.join('\n');
         this.connectionDirty = false;
         return status;
       }, undefined, true);

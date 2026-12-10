@@ -13,7 +13,7 @@ export function validConfiguration(v) {
   if (Object.hasOwn(v, 'guestIds') ? !Array.isArray(v.guestIds) : typeof v.guestId !== 'string') return false;
   const ids = guestIds(v);
   return ids.length <= MAX_TELEGRAM_GUESTS && new Set(ids).size === ids.length &&
-    ids.every(id => positiveId(id) && id !== v.ownerId);
+    Array.from(ids).every(id => positiveId(id) && id !== v.ownerId);
 }
 export function roleFor(message,config,since){
  if(message?.chat?.type!=='private'||message.from?.is_bot!==false||String(message.chat.id)!==String(message.from.id)||message.forward_origin||message.via_bot||message.business_connection_id||!Number.isInteger(message.date)||message.date<=since||typeof message.text!=='string'||!message.text.trim()||message.text.length>2000)return null;
