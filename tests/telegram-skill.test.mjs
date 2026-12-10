@@ -79,9 +79,9 @@ test('partial save preserves committed versions and rejects colliding renames', 
 test('menus expose only role-authorized names, never reply text', async () => {
   const {menuCommands}=await import('../packages/skills/src/telegram/commands.mjs');
   const custom=[{name:'private',action:'reply',access:'owner',text:'SECRET'},{name:'shared',action:'ping',access:'all',text:''}];
-  assert.equal(menuCommands(custom,'owner').length,6);
+  assert.equal(menuCommands(custom,'owner').length,7);
   assert(menuCommands(custom,'owner').some(x=>x.command==='custom'));
-  assert.equal(menuCommands(custom,'guest').length,6);
+  assert.equal(menuCommands(custom,'guest').length,7);
   assert(!menuCommands(custom,'guest').some(x=>x.command==='private'));
   assert(!JSON.stringify(menuCommands(custom,'owner')).includes('SECRET'));
   assert.deepEqual(menuCommands(custom,'unknown'),[]);
@@ -202,4 +202,13 @@ test('hierarchical menu renders only available categories and safe callbacks', a
   assert.equal(callbackRole(query, config, '123'), 'owner');
   assert.equal(callbackRole({ ...query, from: { id: 222, is_bot: false } }, config, '123'), null);
   assert.equal(callbackRole({ ...query, data: 'capri:a:../../shell' }, config, '123'), null);
+});
+
+
+test('saved token placeholder is not required as an input and language menu is localized', async () => {
+  const input = { token: '', ownerId: '111', guestId: '222', proxy: { mode: 'system', uri: '' } };
+  assert.equal(connectionInputError(input, true), null);
+  assert.equal(connectionInputError(input, false).field, 'token');
+  const { menuCommands } = await import('../packages/skills/src/telegram/commands.mjs');
+  assert.equal(menuCommands([], 'guest', false, false, 'ru').find(row => row.command === 'language').description, 'Язык интерфейса бота');
 });
