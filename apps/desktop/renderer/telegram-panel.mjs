@@ -258,6 +258,7 @@ export class TelegramPanel {
       if (epoch !== this.statusEpoch || this.busy || this.commandsSaving ||
           this.panel.hidden || document.hidden) return;
       if (JSON.stringify(value) !== JSON.stringify(this.value)) this.show(value);
+      if (value.configured && !this.detailsLoaded) await this.loadConnectionDetails();
     } catch {
       // Do not turn a transient local IPC failure into a network failure or a popup.
       // Manual Refresh remains available for explicit diagnostics.
@@ -292,6 +293,7 @@ export class TelegramPanel {
   }
   show(value) {
     if (!value || typeof value.phase !== 'string') return;
+    if (!value.configured) this.detailsLoaded = false;
     this.value = value;
     this.get('status').dataset.phase = value.phase;
     if (value.phase !== 'connected') this.clearFeedback('test-result');
@@ -414,20 +416,26 @@ export class TelegramPanel {
     this.get('add-command').disabled = this.commandRows.length >= 20;
     this.get('save-commands').disabled = false;
   }
+  async loadConnectionDetails() {
+    if (this.connectionDirty || this.busy || this.detailsReading || !this.value?.configured || this.networkDisabled) return;
+    this.detailsReading = true;
+    const epoch = this.statusEpoch;
+    try {
+      const saved = await this.api.telegramConnectionDetails();
+      if (saved && epoch === this.statusEpoch && this.value?.configured && !this.connectionDirty && !this.busy) {
+        this.get('owner').value = saved.ownerId;
+        this.get('guest').value = saved.guestId;
+        this.get('proxy-mode').value = saved.proxy.mode;
+        this.get('proxy-uri').value = saved.proxy.uri;
+        this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';
+        this.detailsLoaded = true;
+      }
+    } catch { /* Never expose decrypted credentials or overwrite a draft. */ }
+    finally { this.detailsReading = false; }
+  }
   async open() {
     await this.action(() => this.api.telegramStatus());
-    if (!this.connectionDirty && this.value?.configured && !this.networkDisabled) {
-      try {
-        const saved = await this.api.telegramConnectionDetails();
-        if (saved && !this.connectionDirty && !this.busy) {
-          this.get('owner').value = saved.ownerId;
-          this.get('guest').value = saved.guestId;
-          this.get('proxy-mode').value = saved.proxy.mode;
-          this.get('proxy-uri').value = saved.proxy.uri;
-          this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';
-        }
-      } catch { /* Never expose decrypted credentials or overwrite a draft. */ }
-    }
+    await this.loadConnectionDetails();
     if (this.commandsDirty || this.commandsSaving || this.commandsLoading) return;
     this.commandsLoading = true;
     try {
