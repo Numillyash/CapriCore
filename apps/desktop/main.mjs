@@ -558,6 +558,12 @@ if (telegramLiveVerification && (
   !verificationFolder ||
   !path.resolve(verificationFolder).startsWith(path.join(root, '.runtime', 'telegram-desktop-live') + path.sep)
 )) throw new Error('Telegram live verification requires an isolated desktop test profile.');
+const telegramQwen4Verification = process.argv.includes('--telegram-qwen4-verification');
+if (telegramQwen4Verification && (!telegramLiveVerification || !verification ||
+    typeof process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL !== 'string' ||
+    !process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.trim() ||
+    process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.length > 1024))
+  throw Error('Qwen4 dialogue pilot requires explicit isolated Telegram verification.');
 const state = verification
   ? path.join(verificationFolder, 'desktop')
   : path.join(root, 'data/desktop');
@@ -2443,6 +2449,14 @@ async function initializeDesktop() {
     }
   }
   async function submitMessageTurn(value, origin = 'text') {
+    if (telegramQwen4Verification) {
+      if (origin !== 'text' || value?.mode || value?.internet || value?.thinking)
+        throw new SubmissionError('unavailable', 'This isolated Qwen4 pilot is text only.');
+      const input = validateInput(value);
+      await runQwen4VerificationDialogue({ role: 'owner', scope: 'owner',
+        requestId: input.id, text: input.text, source: 'desktop' });
+      return { ok: true };
+    }
     if (maintenance)
       throw new SubmissionError(
         'maintenance',
@@ -3332,10 +3346,48 @@ async function initializeDesktop() {
         record: (entry) =>
           appendKeepWarmLog(path.join(root, 'logs/keep-warm.jsonl'), entry, { fs: keepWarmFs }),
       });
+  // The explicitly launched verification process uses only its disposable
+  // transcript and the already running loopback Qwen4 server. Production
+  // dialogue remains disabled until the Settings/policy integration is ready.
+  function qwen4DialogueAllowed(role) {
+    return telegramQwen4Verification && !sessionLocked && !shuttingDown &&
+      !maintenance && !characterChanging &&
+      (role === 'owner' || (role === 'guest' && process.env.CAPRI_TELEGRAM_QWEN4_TEST_GUEST === '1'));
+  }
+  async function runQwen4VerificationDialogue(turn) {
+    if (!qwen4DialogueAllowed(turn.role) || currentChatTask || chat.active)
+      throw new SubmissionError('busy', 'The isolated dialogue is unavailable or busy.');
+    const allowed = () => qwen4DialogueAllowed(turn.role) &&
+      (turn.source === 'desktop' || skillEnabled('capri.telegram'));
+    const task = chat.sendScopedText(turn, {
+      allowed, characterName: profile.name,
+      emit: (event) => emit(event),
+      complete: async (messages, signal) => {
+        const data = await request('http://127.0.0.1:8081/v1/chat/completions', {
+          method: 'POST', signal, timeout: 240000, maxBytes: 262144,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ model: process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL,
+            messages, stream: false, max_tokens: 256, temperature: 0.2 }),
+        });
+        const choice = data?.choices?.[0], message = choice?.message;
+        if (choice?.finish_reason !== 'stop' || message?.tool_calls?.length || message?.function_call ||
+            typeof message?.content !== 'string' || !message.content.trim())
+          throw Error('Qwen4 did not return a completed text response.');
+        return message.content;
+      },
+    });
+    currentChatTask = task;
+    try { return await task; }
+    finally { if (currentChatTask === task) currentChatTask = null; }
+  }
   const telegram = new TelegramService({
     root: verification ? verificationFolder : root,
     storage: credentialStorage(safeStorage),
     enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
+    dialogueAllowed: (role) => qwen4DialogueAllowed(role),
+    executeDialogue: telegramQwen4Verification
+      ? (turn) => runQwen4VerificationDialogue({ ...turn, source: 'telegram' })
+      : null,
     clocksEnabled: () => skillEnabled('capri.timers'),
     memoryEnabled: () => skillEnabled('capri.owner-memory'),
     executeMemory: (requestId, command, input, signal) => {
@@ -3367,7 +3419,10 @@ async function initializeDesktop() {
   });
   skills.register(telegramSkill, {
     start: () => telegram.start(),
-    stop: () => telegram.stop(),
+    stop: async () => {
+      await telegram.stop();
+      if (telegramQwen4Verification) chat.clearScopedGuest();
+    },
     snapshot: () => telegram.snapshot(),
     configure: (input, operation) => telegram.configure(input, operation),
     disconnect: () => telegram.disconnect(),
