@@ -5,6 +5,7 @@ import {
   readApiSettings,
 } from './inference-api.mjs';
 import { CapriCore } from '../../packages/core/src/index.mjs';
+import { apiOutputTokenBudget, DEFAULT_API_OUTPUT_TOKEN_LIMIT } from '../../packages/runtime/src/config/api-output-tokens.mjs';
 import { codingSkill } from '../../packages/skills/src/coding.mjs';
 import { computerSkill } from '../../packages/skills/src/computer.mjs';
 import { avatarSkill } from '../../packages/skills/src/avatar/index.mjs';
@@ -564,6 +565,11 @@ if (telegramQwen4Verification && (!telegramLiveVerification || !verification ||
     !process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.trim() ||
     process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.length > 1024))
   throw Error('Qwen4 dialogue pilot requires explicit isolated Telegram verification.');
+// Verification uses a disposable provider profile, never installed user settings.
+const pilotOutputTokens = Number(process.env.CAPRI_TELEGRAM_QWEN4_TEST_OUTPUT_TOKENS ?? DEFAULT_API_OUTPUT_TOKEN_LIMIT);
+if (telegramQwen4Verification && (!Number.isInteger(pilotOutputTokens) ||
+    pilotOutputTokens < 1 || pilotOutputTokens > 8192))
+  throw Error('Invalid isolated Qwen4 output budget.');
 const state = verification
   ? path.join(verificationFolder, 'desktop')
   : path.join(root, 'data/desktop');
@@ -3367,13 +3373,15 @@ async function initializeDesktop() {
           method: 'POST', signal, timeout: 600000, maxBytes: 262144,
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ model: process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL,
-            messages, stream: false, max_tokens: 2048, temperature: 0.2 }),
+            messages, stream: false, max_tokens: apiOutputTokenBudget({ outputTokenLimit: pilotOutputTokens, contextTokens: 131072 }), temperature: 0.2 }),
         });
         const choice = data?.choices?.[0], message = choice?.message;
         if (!['stop','length'].includes(choice?.finish_reason) || message?.tool_calls?.length || message?.function_call ||
             typeof message?.content !== 'string' || !message.content.trim())
           throw Error('Qwen4 did not return a completed text response.');
-        return message.content + (choice.finish_reason === 'length'
+        const capped = message.content.length > 31000;
+        const text = capped ? message.content.slice(0, 31000).replace(/[\uD800-\uDBFF]$/u, '') : message.content;
+        return text + (choice.finish_reason === 'length' || capped
           ? '\n\n[Output limit reached / Достигнут лимит ответа.]' : '');
       },
     });
