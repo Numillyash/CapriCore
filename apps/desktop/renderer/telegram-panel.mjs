@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export function commandSavePlan(rows, originals) {
-  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock','notify_on','notify_off','notifications','memory_on','memory_off','remember','recall','memories','menu','clock','memory','custom']);
+  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock','notify_on','notify_off','notifications','memory_on','memory_off','remember','recall','memories','menu','clock','memory','custom','language','lang_auto','lang_ru','lang_en','cancel']);
   const entries = rows.map((row,index) => {
     const original = originals.get(row);
     const candidate = {...row, name:row.name.trim().replace(/^\//,'')};
@@ -37,9 +37,9 @@ export function commandSavePlan(rows, originals) {
   return { entries, commands: entries.flatMap(entry=>entry.value ? [entry.value] : []) };
 }
 
-export function connectionInputError(input) {
+export function connectionInputError(input, savedToken = false) {
   const id = value => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value));
-  if (!/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
+  if (!(savedToken && input.token === '') && !/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
     return {field:'token', message:'Enter a valid bot token from BotFather.'};
   if (!id(input.ownerId)) return {field:'owner', message:'Enter a valid owner Telegram user ID.'};
   if (input.guestId && (!id(input.guestId) || input.guestId === input.ownerId))
@@ -80,7 +80,7 @@ export class TelegramPanel {
         <label for="telegram-proxy-uri">Proxy URL (HTTP, HTTPS or SOCKS5)</label>
         <input id="telegram-proxy-uri" type="text" placeholder="http://127.0.0.1:8080" maxlength="256" autocomplete="off" data-untranslated disabled>
         <p>Use a trusted proxy without credentials. Proxy settings apply only to Telegram.</p>
-        <p>Credentials are stored using secure system storage. To change the connection, enter the token and both account IDs again.</p>
+        <p>Credentials are stored using secure system storage. Leave a saved token blank to keep it. Edit account IDs and proxy here.</p>
         <div class="settings-actions">
           <button id="telegram-save" type="button">Save bot connection</button>
           <button id="telegram-remove" type="button">Remove bot connection</button>
@@ -117,11 +117,13 @@ export class TelegramPanel {
       for (const timer of this.feedbackTimers.values()) clearTimeout(timer);
       this.feedbackTimers.clear();
     }, { once: true });
+    this.connectionDirty = false;
     for (const id of ['token','owner','guest','proxy-uri']) this.get(id).addEventListener('input', () => {
+      this.connectionDirty = true;
       this.get(id).removeAttribute('aria-invalid');
       this.get('connection-error').textContent = '';
     });
-    this.get('proxy-mode').onchange = () => { this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit'; };
+    this.get('proxy-mode').onchange = () => { this.connectionDirty = true; this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit'; };
     this.get('save').onclick = () => {
       if (this.busy) return;
       const input = {
@@ -131,7 +133,7 @@ export class TelegramPanel {
         proxy: { mode: this.get('proxy-mode').value, uri: this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '' },
       };
       for (const id of ['token','owner','guest','proxy-uri']) this.get(id).removeAttribute('aria-invalid');
-      const error = connectionInputError(input);
+      const error = connectionInputError(input, !!this.value?.configured && !this.networkDisabled);
       this.get('connection-error').dataset.tone = 'error';
       this.get('connection-error').textContent = error ? this.ui.text(error.message) : '';
       if (error) {
@@ -147,12 +149,17 @@ export class TelegramPanel {
       return this.action(async () => {
         const status = await api.configureTelegram(input);
         this.get('token').value = '';
+        this.connectionDirty = false;
         return status;
       }, undefined, true);
     };
     this.get('remove').onclick = () => this.action(async () => {
       const status = await api.disconnectTelegram();
       this.get('token').value = this.get('owner').value = this.get('guest').value = '';
+      this.connectionDirty = false;
+      this.get('proxy-mode').value = 'system';
+      this.get('proxy-uri').value = '';
+      this.get('proxy-uri').disabled = true;
       return status;
     });
     this.commandRows = [];
@@ -409,6 +416,18 @@ export class TelegramPanel {
   }
   async open() {
     await this.action(() => this.api.telegramStatus());
+    if (!this.connectionDirty && this.value?.configured && !this.networkDisabled) {
+      try {
+        const saved = await this.api.telegramConnectionDetails();
+        if (saved && !this.connectionDirty && !this.busy) {
+          this.get('owner').value = saved.ownerId;
+          this.get('guest').value = saved.guestId;
+          this.get('proxy-mode').value = saved.proxy.mode;
+          this.get('proxy-uri').value = saved.proxy.uri;
+          this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';
+        }
+      } catch { /* Never expose decrypted credentials or overwrite a draft. */ }
+    }
     if (this.commandsDirty || this.commandsSaving || this.commandsLoading) return;
     this.commandsLoading = true;
     try {
