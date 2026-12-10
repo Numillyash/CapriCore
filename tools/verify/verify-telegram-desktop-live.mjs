@@ -13,6 +13,7 @@ import { settingsView } from './settings-view.mjs';
 import { root } from '../../packages/runtime/src/host/paths.mjs';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from '../../packages/runtime/src/atomic-json.mjs';
+import { DEFAULT_API_OUTPUT_TOKEN_LIMIT } from '../../packages/runtime/src/config/api-output-tokens.mjs';
 
 if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY ||
     !process.argv.includes('--dedicated-test-bot'))
@@ -69,6 +70,11 @@ const menuMode = process.argv.includes('--menu-memory');
 const uxMode = process.argv.includes('--menu-ux');
 const dialogueMode = process.argv.includes('--dialogue-qwen4');
 const guestDialogue = process.argv.includes('--dialogue-guest');
+const outputOptions = process.argv.filter((arg) => arg.startsWith('--output-tokens='));
+const outputTokens = outputOptions.length ? Number(outputOptions[0].slice('--output-tokens='.length)) : DEFAULT_API_OUTPUT_TOKEN_LIMIT;
+if (outputOptions.length > 1 || (outputOptions.length && !dialogueMode) ||
+    !Number.isInteger(outputTokens) || outputTokens < 1 || outputTokens > 8192)
+  throw Error('--output-tokens= requires --dialogue-qwen4 and an integer from 1 to 8192.');
 if (guestDialogue && !dialogueMode) throw Error('--dialogue-guest requires --dialogue-qwen4.');
 if ([clockMode, menuMode, uxMode, pairingMode, dialogueMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
@@ -138,8 +144,11 @@ try {
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL;
   delete env.CAPRI_TELEGRAM_QWEN4_TEST_GUEST;
+  delete env.CAPRI_TELEGRAM_QWEN4_TEST_OUTPUT_TOKENS;
   if (dialogueMode) {
     env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL = model;
+    env.CAPRI_TELEGRAM_QWEN4_TEST_OUTPUT_TOKENS = String(outputTokens);
+    console.log('Isolated Qwen4 output budget: ' + outputTokens + ' tokens.');
     if (guestDialogue) env.CAPRI_TELEGRAM_QWEN4_TEST_GUEST = '1';
   }
   let companionPage;
