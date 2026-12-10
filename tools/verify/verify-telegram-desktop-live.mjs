@@ -193,6 +193,11 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
+  const connectionDetails = await page.evaluate(() => window.capri.telegramConnectionDetails());
+  assert(connectionDetails?.ownerId && !Object.hasOwn(connectionDetails,'token'));
+  assert.equal(await page.locator('#telegram-owner').inputValue(), connectionDetails.ownerId);
+  assert.equal(await page.locator('#telegram-guest').inputValue(), connectionDetails.guestId);
+  console.log('Saved account IDs visible in Settings; token remains masked.');
   stage = 'pairing-save';
   const ownerReady = await waitForMenu(page);
   if (ownerReady.menuPhase === 'partial')
