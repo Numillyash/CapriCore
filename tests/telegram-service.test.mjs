@@ -53,6 +53,8 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
     assert.throws(()=>service.saveCommands([{...custom[0],action:'shell'}]));
     const saved=await service.configure(cfg);
     assert(saved.configured&&!saved.enabled);
+    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestId:'222', proxy:{mode:'system',uri:''} });
+    assert(!JSON.stringify(await service.connectionDetails()).includes(cfg.token));
     assert(!JSON.stringify(saved).includes(cfg.token));
     assert(!fs.readFileSync(service.file,'utf8').includes(cfg.token));
     assert(!calls.includes('getUpdates'));
@@ -475,7 +477,7 @@ test('native dialogue transport passes trusted scoped requests without blocking 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-dialogue-'));
   const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
   let stored, enabled = false, batch = 0, release;
-  const sends = [], turns = [];
+  const sends = [], turns = [], retired = [];
   const message = (id, text) => ({ chat: { id, type: 'private' }, from: { id, is_bot: false }, date: 102, text });
   const updates = [
     [{ update_id: 1, message: message(111, 'Owner test') }],
@@ -509,7 +511,7 @@ test('native dialogue transport passes trusted scoped requests without blocking 
       } else if (method === 'sendMessage') {
         sends.push(body);
         result = { message_id: sends.length, chat: { id: Number(body.chat_id) } };
-      }
+      } else if (method === 'deleteMessage') retired.push(body);
       return Response.json({ ok: true, result });
     },
   });
@@ -534,6 +536,16 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     assert(sends.some((row) => row.chat_id === '111' && row.text === 'Owner answer'));
     assert(sends.some((row) => row.chat_id === '222' && row.text === 'Guest answer'));
     assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Owner answer'));
+    await waitUntil(() => retired.length === 2);
+    assert.deepEqual(retired.map((row) => [row.chat_id, row.message_id]), [['111',1],['222',2]]);
+    service.setLanguage(config, 'owner', 'ru', 'en');
+    service.setLanguage(config, 'guest', 'en', 'ru');
+    assert.equal(service.language(config,'owner','en'), 'ru');
+    assert.equal(service.language(config,'guest','ru'), 'en');
+    assert.equal(service.language({...config,guestId:'333'},'guest'), 'en');
+    service.setLanguage(config,'owner','auto','ru');
+    assert.equal(service.language(config,'owner'), 'ru');
+    assert.equal(service.language(config,'guest'), 'en');
   } finally {
     await service.close();
     fs.rmSync(root, { recursive: true, force: true });
