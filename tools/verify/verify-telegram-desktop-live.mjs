@@ -202,11 +202,21 @@ try {
     throw new Error('Saved token should be represented by a mask, not a value.');
   if (!status.configured || !status.enabled || status.phase !== 'connected' || status.sendFailures !== 0)
     throw new Error('Connected state with zero send failures required.');
-  const connectionDetails = await page.evaluate(() => window.capri.telegramConnectionDetails());
-  assert(connectionDetails?.ownerId && !Object.hasOwn(connectionDetails,'token'));
-  assert.equal(await page.locator('#telegram-owner').inputValue(), connectionDetails.ownerId);
-  assert.equal(await page.locator('#telegram-guest').inputValue(), connectionDetails.guestId);
-  console.log('Saved account IDs visible in Settings; token remains masked.');
+  stage = 'connection-details-ipc';
+  const detailsReady = await page.evaluate(async () => {
+    const saved = await window.capri.telegramConnectionDetails();
+    return !!saved?.ownerId && !Object.hasOwn(saved, 'token');
+  });
+  assert(detailsReady, 'Redacted connection details unavailable.');
+  stage = 'connection-details-render';
+  await page.waitForFunction(async () => {
+    const saved = await window.capri.telegramConnectionDetails();
+    return !!saved?.ownerId && document.getElementById('telegram-owner')?.value === saved.ownerId &&
+      document.getElementById('telegram-guest')?.value === saved.guestId &&
+      document.getElementById('telegram-proxy-mode')?.value === saved.proxy.mode &&
+      document.getElementById('telegram-proxy-uri')?.value === saved.proxy.uri;
+  }, undefined, { timeout: 10000 });
+  console.log('Saved account IDs and proxy visible in Settings; token remains masked.');
   stage = 'pairing-save';
   const ownerReady = await waitForMenu(page);
   if (ownerReady.menuPhase === 'partial')
@@ -435,6 +445,8 @@ try {
     console.error('Encrypted test pairing cache unavailable. No plaintext fallback. Use --forget-test-bot to pair again after confirming the prior run is closed.');
   else if (stage === 'qwen4-preflight')
     console.error('Existing Qwen4 server not ready at 127.0.0.1:8081. No model was started or stopped.');
+  else if (stage === 'connection-details-ipc' || stage === 'connection-details-render')
+    console.error('Bot connected, but redacted Settings connection details failed verification. Do not reset the bot cache.');
   else if (stage === 'manual-pairing')
     console.error('Pairing not confirmed. See fixed diagnostic stage above; reset only if cache is invalid or credentials changed.');
   else if (stage === 'automatic-status') console.error('Settings did not reflect connected and synchronized service state automatically.');
