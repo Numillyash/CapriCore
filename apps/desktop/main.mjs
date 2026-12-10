@@ -5,7 +5,7 @@ import {
   readApiSettings,
 } from './inference-api.mjs';
 import { CapriCore } from '../../packages/core/src/index.mjs';
-import { apiOutputTokenBudget, DEFAULT_API_OUTPUT_TOKEN_LIMIT } from '../../packages/runtime/src/config/api-output-tokens.mjs';
+import { DEFAULT_API_OUTPUT_TOKEN_LIMIT } from '../../packages/runtime/src/config/api-output-tokens.mjs';
 import { codingSkill } from '../../packages/skills/src/coding.mjs';
 import { computerSkill } from '../../packages/skills/src/computer.mjs';
 import { avatarSkill } from '../../packages/skills/src/avatar/index.mjs';
@@ -563,7 +563,7 @@ const telegramQwen4Verification = process.argv.includes('--telegram-qwen4-verifi
 if (telegramQwen4Verification && (!telegramLiveVerification || !verification ||
     typeof process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL !== 'string' ||
     !process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.trim() ||
-    process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.length > 1024))
+    process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.length > 128))
   throw Error('Qwen4 dialogue pilot requires explicit isolated Telegram verification.');
 // Verification uses a disposable provider profile, never installed user settings.
 const pilotOutputTokens = Number(process.env.CAPRI_TELEGRAM_QWEN4_TEST_OUTPUT_TOKENS ?? DEFAULT_API_OUTPUT_TOKEN_LIMIT);
@@ -3360,6 +3360,17 @@ async function initializeDesktop() {
       !maintenance && !characterChanging &&
       (role === 'owner' || (role === 'guest' && process.env.CAPRI_TELEGRAM_QWEN4_TEST_GUEST === '1'));
   }
+  // A separate native API profile for verification; the runtime's selected
+  // production provider, gateway and credential files are never changed.
+  const pilotInference = telegramQwen4Verification ? new InferenceApi({
+    root: verificationFolder,
+    storage: credentialStorage(safeStorage),
+    config: apiSettings({
+      enabled: true, baseUrl: 'http://127.0.0.1:8081/v1',
+      model: process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL,
+      tools: false, vision: false, contextTokens: 131072, outputTokenLimit: pilotOutputTokens,
+    }),
+  }) : null;
   async function runQwen4VerificationDialogue(turn) {
     if (!qwen4DialogueAllowed(turn.role) || currentChatTask || chat.active)
       throw new SubmissionError('busy', 'The isolated dialogue is unavailable or busy.');
@@ -3368,22 +3379,7 @@ async function initializeDesktop() {
     const task = chat.sendScopedText(turn, {
       allowed, characterName: profile.name,
       emit: (event) => emit(event),
-      complete: async (messages, signal) => {
-        const data = await request('http://127.0.0.1:8081/v1/chat/completions', {
-          method: 'POST', signal, timeout: 600000, maxBytes: 262144,
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ model: process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL,
-            messages, stream: false, max_tokens: apiOutputTokenBudget({ outputTokenLimit: pilotOutputTokens, contextTokens: 131072 }), temperature: 0.2 }),
-        });
-        const choice = data?.choices?.[0], message = choice?.message;
-        if (!['stop','length'].includes(choice?.finish_reason) || message?.tool_calls?.length || message?.function_call ||
-            typeof message?.content !== 'string' || !message.content.trim())
-          throw Error('Qwen4 did not return a completed text response.');
-        const capped = message.content.length > 31000;
-        const text = capped ? message.content.slice(0, 31000).replace(/[\uD800-\uDBFF]$/u, '') : message.content;
-        return text + (choice.finish_reason === 'length' || capped
-          ? '\n\n[Output limit reached / Достигнут лимит ответа.]' : '');
-      },
+      complete: (messages, signal) => pilotInference.completeScopedText(messages, { signal, timeoutMs: 600000 }),
     });
     currentChatTask = task;
     try { return await task; }
