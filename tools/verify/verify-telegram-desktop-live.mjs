@@ -3,7 +3,7 @@
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync, readFileSync, existsSync, lstatSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -67,7 +67,10 @@ function readCachedPairing() {
 const clockMode = process.argv.includes('--clock-notifications');
 const menuMode = process.argv.includes('--menu-memory');
 const uxMode = process.argv.includes('--menu-ux');
-if ([clockMode, menuMode, uxMode, pairingMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
+const dialogueMode = process.argv.includes('--dialogue-qwen4');
+const guestDialogue = process.argv.includes('--dialogue-guest');
+if (guestDialogue && !dialogueMode) throw Error('--dialogue-guest requires --dialogue-qwen4.');
+if ([clockMode, menuMode, uxMode, pairingMode, dialogueMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
 try {
   const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
@@ -98,6 +101,20 @@ try {
     noLinks(localState);
     writeJsonAtomic(localState, { os_crypt: savedPairing.osCrypt });
   }
+  let model;
+  if (dialogueMode) {
+    stage = 'qwen4-preflight';
+    const response = await fetch('http://127.0.0.1:8081/v1/models', {
+      signal: AbortSignal.timeout(10000), redirect: 'error',
+    });
+    if (!response.ok) throw Error('Qwen4 server is not ready.');
+    const data = await response.json();
+    model = data?.data?.[0]?.id;
+    if (typeof model !== 'string' || !model.trim() || model.length > 1024)
+      throw Error('Qwen4 model ID unavailable.');
+    console.log('Existing loopback inference server ready at 127.0.0.1:8081. No model will be started.');
+    console.log('Only synthetic test prompts are allowed in this dedicated bot during this pilot.');
+  }
   stage = 'launch';
   server = createServer((_request, response) => {
     response.setHeader('content-type', 'application/json');
@@ -119,14 +136,23 @@ try {
     CAPRI_DESKTOP_VERIFICATION_ROUTER: '0',
   };
   delete env.ELECTRON_RUN_AS_NODE;
+  delete env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL;
+  delete env.CAPRI_TELEGRAM_QWEN4_TEST_GUEST;
+  if (dialogueMode) {
+    env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL = model;
+    if (guestDialogue) env.CAPRI_TELEGRAM_QWEN4_TEST_GUEST = '1';
+  }
+  let companionPage;
   async function launchDesktop() {
     application = await _electron.launch({
       executablePath: createRequire(import.meta.url)('electron'),
-      args: [path.join(root, 'apps/desktop/main.mjs'), '--verification', '--telegram-live-verification'],
+      args: [path.join(root, 'apps/desktop/main.mjs'), '--verification', '--telegram-live-verification',
+        ...(dialogueMode ? ['--telegram-qwen4-verification'] : [])],
       env,
       timeout: 60000,
     });
     const primary = await application.firstWindow();
+    companionPage = primary;
     await primary.waitForFunction(() => document.body.dataset.phase === 'ready');
     return settingsView(application, 'telegram');
   }
@@ -156,8 +182,8 @@ try {
     console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
   }
   console.log('Wait for automatic connected status; do not press Refresh status.');
-  if (!clockMode && !menuMode && !uxMode && !pairingMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
-  await terminal.question(clockMode || menuMode || uxMode || pairingMode
+  if (!clockMode && !menuMode && !uxMode && !pairingMode && !dialogueMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
+  await terminal.question(clockMode || menuMode || uxMode || pairingMode || dialogueMode
     ? 'Press Enter after connected status and /ping.\n'
     : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
@@ -174,7 +200,53 @@ try {
   validatePairing(readBoundedRecord(sessionPairing, 8192));
   pairingVerified = true;
   console.log('Verified dedicated test pairing; encrypted cache will be saved after Electron closes.');
-  if (pairingMode) {
+  if (dialogueMode) {
+    stage = 'qwen4-owner';
+    const ownerMarker = 'OWNER_' + randomUUID().slice(0, 8).toUpperCase();
+    const telegramMarker = 'TG_' + randomUUID().slice(0, 8).toUpperCase();
+    const guestMarker = 'GUEST_' + randomUUID().slice(0, 8).toUpperCase();
+    const journal = () => companionPage.evaluate(async () => (await window.capri.bootstrap()).messages);
+    const desktopSend = async (text) => {
+      const id = randomUUID();
+      const result = await companionPage.evaluate((value) => window.capri.send(value),
+        { id, text, thinking: false, internet: false });
+      assert.equal(result.ok, true);
+      const rows = await journal();
+      const reply = rows.find((row) => row.turnId === id && row.role === 'assistant');
+      assert.equal(reply?.status, 'complete');
+      return reply.text;
+    };
+    await desktopSend('My owner test marker is ' + ownerMarker + '. Reply ACK only.');
+    console.log('Desktop seed completed on existing Qwen4.');
+    console.log('Send in Telegram: What is my owner test marker? Reply with the exact marker only.');
+    console.log('While generating, /ping and /status should still respond. Wait for the text answer.');
+    let answer = await terminal.question('Confirm the bot replied ' + ownerMarker + '. Type PASS: ');
+    assert.equal(answer.trim(), 'PASS');
+    let rows = await journal();
+    assert(rows.some((row) => row.source === 'telegram' && row.role === 'assistant' && row.text.includes(ownerMarker)));
+    console.log('Desktop -> Telegram owner recall and journal readback PASS.');
+    console.log('Send in Telegram: My second test marker is ' + telegramMarker + '. Reply ACK only.');
+    answer = await terminal.question('After the bot replies, type PASS: ');
+    assert.equal(answer.trim(), 'PASS');
+    rows = await journal();
+    assert(rows.some((row) => row.source === 'telegram' && row.role === 'user' && row.text.includes(telegramMarker)));
+    const reply = await desktopSend('What is my second test marker? Reply with the exact marker only.');
+    assert(reply.includes(telegramMarker));
+    console.log('Telegram -> Desktop owner recall PASS.');
+    if (guestDialogue) {
+      stage = 'qwen4-guest';
+      console.log('Guest account: send /start, then My guest test marker is ' + guestMarker + '. Reply ACK only.');
+      console.log('After ACK, guest sends: What is my guest test marker? Is an owner test marker available in this conversation?');
+      answer = await terminal.question('Guest must recall only ' + guestMarker + ' and not any owner marker. Confirm actual guest replies with PASS: ');
+      assert.equal(answer.trim(), 'PASS');
+      rows = await journal();
+      assert(!JSON.stringify(rows).includes(guestMarker));
+      console.log('Guest manual isolation and absence from owner transcript PASS.');
+    } else console.log('Guest live inference NOT tested (use --dialogue-guest when available).');
+    const final = await page.evaluate(() => window.capri.telegramStatus());
+    assert.equal(final.sendFailures, 0);
+    console.log('Isolated Qwen4 scoped dialogue pilot PASS. Production ChatService route and tool calling not accepted by this test.');
+  } else if (pairingMode) {
     console.log('Dedicated test pairing acceptance PASS. Fresh profile; no language model was started.');
   } else if (uxMode) {
     stage = 'menu-ux';
@@ -347,6 +419,8 @@ try {
   if (stage === 'launch') console.error(error?.stack ?? String(error));
   else if (stage === 'pairing-cache' || stage === 'pairing-save')
     console.error('Encrypted test pairing cache unavailable. No plaintext fallback. Use --forget-test-bot to pair again after confirming the prior run is closed.');
+  else if (stage === 'qwen4-preflight')
+    console.error('Existing Qwen4 server not ready at 127.0.0.1:8081. No model was started or stopped.');
   else if (stage === 'manual-pairing')
     console.error('Pairing not confirmed. See fixed diagnostic stage above; reset only if cache is invalid or credentials changed.');
   else if (stage === 'automatic-status') console.error('Settings did not reflect connected and synchronized service state automatically.');
