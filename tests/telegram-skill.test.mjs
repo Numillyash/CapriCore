@@ -136,11 +136,11 @@ test('saving commands visibly invalidates the previously synchronized menu snaps
 test('native clock menu follows enabled skill, guest scope and reserved legacy aliases', async () => {
   const { menuCommands, commandReply, nativeClockReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'timer', action: 'reply', access: 'all', text: 'old alias' }];
-  assert.equal(menuCommands(custom, 'owner', false).length, 5);
-  assert.equal(menuCommands(custom, 'owner', true).length, 6);
+  assert.equal(menuCommands(custom, 'owner', false).length, 6);
+  assert.equal(menuCommands(custom, 'owner', true).length, 7);
   assert(menuCommands(custom, 'owner', true).some((row) => row.command === 'clock'));
   assert(!menuCommands(custom, 'guest', true).some((row) => row.command === 'clock'));
-  assert.equal(menuCommands(custom, 'guest', true).length, 5);
+  assert.equal(menuCommands(custom, 'guest', true).length, 6);
   assert.match(commandReply('/help', 'owner', 'en', custom, true), /\/timer 5m/);
   assert(!commandReply('/help', 'guest', 'en', custom, true).includes('/timer'));
   let calls = 0;
@@ -160,9 +160,9 @@ test('native clock menu follows enabled skill, guest scope and reserved legacy a
 test('ordinary memory commands follow the enabled skill and never appear in guest menus', async () => {
   const { menuCommands, commandReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'remember', action: 'reply', access: 'all', text: 'old alias' }];
-  assert.equal(menuCommands(custom, 'owner', false, false).length, 5);
-  assert.equal(menuCommands(custom, 'owner', false, true).length, 6);
-  assert.equal(menuCommands(custom, 'guest', true, true).length, 5);
+  assert.equal(menuCommands(custom, 'owner', false, false).length, 6);
+  assert.equal(menuCommands(custom, 'owner', false, true).length, 7);
+  assert.equal(menuCommands(custom, 'guest', true, true).length, 6);
   assert.match(commandReply('/help', 'owner', 'en', [], false, true), /\/recall query/);
   assert(!commandReply('/help', 'guest', 'en', custom, true, true).includes('/remember'));
 });
@@ -173,7 +173,8 @@ test('hierarchical menu renders only available categories and safe callbacks', a
   const custom = [{ name: 'hello', action: 'reply', access: 'owner', text: 'private reply' }];
   const options = { role: 'owner', lang: 'ru', clocksEnabled: true, memoryEnabled: true, custom };
   const home = inlineMenu('home', options);
-  assert.deepEqual(Object.keys(home.actions), ['capri:n:clock', 'capri:n:memory', 'capri:n:custom', 'capri:a:ping', 'capri:a:status']);
+  assert.deepEqual(Object.keys(home.actions), ['capri:n:clock', 'capri:n:memory', 'capri:n:custom', 'capri:n:language', 'capri:a:ping', 'capri:a:status']);
+  assert.equal(inlineMenu('language', { ...options, role: 'guest' }).actions['capri:a:lang_ru'].language,'ru');
   const clock = inlineMenu('clock', options);
   assert.equal(clock.actions['capri:a:timers'].command, '/timers');
   assert.equal(clock.actions['capri:p:timer'].prompt, 'timer');
