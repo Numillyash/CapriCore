@@ -1250,9 +1250,10 @@ async function initializeDesktop() {
     desktopAvatarSizePercent(profile.characterId, settings);
   const liveLanguages = () => settingsPreview.languages ?? languages.snapshot();
   const liveMicrophone = () => settingsPreview.microphone ?? audioInputs.snapshot();
-  const livePersona = ({ compactDialogue = false } = {}) =>
+  const livePersona = ({ compactDialogue = false, style } = {}) =>
     personaPrompt(rt, {
       ...settingsPreview,
+      ...(style !== undefined ? { style } : {}),
       characterName: profile.name,
       prioritizeStyle: true,
       compactDialogue,
@@ -3378,17 +3379,19 @@ async function initializeDesktop() {
       (turn.source === 'desktop' || skillEnabled('capri.telegram'));
     const task = chat.sendScopedText(turn, {
       allowed, characterName: profile.name, characterId: profile.characterId,
-      ownerPersona: () => livePersona(),
+      ownerPersona: (style) => livePersona({ style: style === 'default' ? undefined : style }),
       // Explicit defaults prevent personaPrompt from reading private workspace
       // personality or communication files for an untrusted guest.
-      guestPersona: () => personaPrompt(rt, {
+      guestPersona: (style) => personaPrompt(rt, {
         personality: rt.defaultPersonality ?? defaultPersonality(),
-        style: 'neutral',
+        style: style === 'default' ? 'neutral' : style,
         characterName: profile.name,
         prioritizeStyle: true,
       }),
       emit: (event) => emit(event),
-      complete: (messages, signal) => pilotInference.completeScopedText(messages, { signal, timeoutMs: 600000 }),
+      complete: (messages, signal) => pilotInference.completeScopedText(messages, {
+        signal, timeoutMs: 600000, temperature: settings.generation.temperature,
+      }),
     });
     currentChatTask = task;
     try { return await task; }

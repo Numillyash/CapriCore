@@ -14,6 +14,7 @@ import { root } from '../../packages/runtime/src/host/paths.mjs';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from '../../packages/runtime/src/atomic-json.mjs';
 import { DEFAULT_API_OUTPUT_TOKEN_LIMIT } from '../../packages/runtime/src/config/api-output-tokens.mjs';
+import { responsePreferences } from '../../packages/skills/src/telegram/commands.mjs';
 
 if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY ||
     !process.argv.includes('--dedicated-test-bot'))
@@ -58,13 +59,35 @@ function validateCrypt(value) {
     throw Error('Unsupported or missing test profile encryption state.');
   return value;
 }
+function validateAccountPreferences(record) {
+  if (!record || record.schemaVersion !== 2 || !record.entries ||
+      Object.keys(record).sort().join(',') !== 'entries,schemaVersion' ||
+      Array.isArray(record.entries) || typeof record.entries !== 'object' ||
+      Object.keys(record.entries).length > 17) throw Error('Invalid test account preferences.');
+  const entries = {};
+  for (const [binding,row] of Object.entries(record.entries)) {
+    if (!/^[a-f0-9]{64}$/u.test(binding) || row?.binding !== binding ||
+        !['auto','ru','en'].includes(row.mode) || !['ru','en'].includes(row.detected))
+      throw Error('Invalid test account preferences.');
+    entries[binding] = {binding,mode:row.mode,detected:row.detected,response:responsePreferences(row.response)};
+  }
+  return {schemaVersion:2,entries};
+}
+function readAccountPreferences(folder) {
+  const file=path.join(folder,'data','desktop','telegram','languages.json');
+  if (!existsSync(file)) return undefined;
+  const record=readBoundedRecord(file,8192);
+  // A legacy single-account language record is left to the native service.
+  return record.schemaVersion === 2 ? validateAccountPreferences(record) : undefined;
+}
 function readCachedPairing() {
   const record = readBoundedRecord(cache, 32768);
-  if (record?.schemaVersion !== 2 || Object.keys(record).sort().join(',') !== 'osCrypt,pairing,schemaVersion') {
+  if (record?.schemaVersion !== 2 || !['osCrypt,pairing,schemaVersion','accountPreferences,osCrypt,pairing,schemaVersion'].includes(Object.keys(record).sort().join(','))) {
     console.error('Previous cache lacks the protected Electron profile key. Run once with --forget-test-bot.');
     throw Error('Legacy or invalid test pairing cache.');
   }
-  return { pairing: validatePairing(record.pairing), osCrypt: validateCrypt(record.osCrypt) };
+  return { pairing: validatePairing(record.pairing), osCrypt: validateCrypt(record.osCrypt),
+    accountPreferences: record.accountPreferences ? validateAccountPreferences(record.accountPreferences) : undefined };
 }
 const clockMode = process.argv.includes('--clock-notifications');
 const menuMode = process.argv.includes('--menu-memory');
@@ -117,6 +140,11 @@ try {
     const localState = path.join(folder, 'desktop', 'profile', 'Local State');
     noLinks(localState);
     writeJsonAtomic(localState, { os_crypt: savedPairing.osCrypt });
+    if (savedPairing.accountPreferences) {
+      const preferenceFile=path.join(folder,'data','desktop','telegram','languages.json');
+      noLinks(preferenceFile);
+      writeJsonAtomic(preferenceFile,savedPairing.accountPreferences);
+    }
   }
   let model;
   if (dialogueMode) {
@@ -196,7 +224,8 @@ try {
     const localState = path.join(folder, 'desktop', 'profile', 'Local State');
     const pairing = validatePairing(readBoundedRecord(sessionPairing, 8192));
     const osCrypt = validateCrypt(readBoundedRecord(localState, 1024 * 1024).os_crypt);
-    const record = { schemaVersion: 2, pairing, osCrypt };
+    const accountPreferences=readAccountPreferences(folder);
+    const record = { schemaVersion: 2, pairing, osCrypt, ...(accountPreferences ? {accountPreferences} : {}) };
     const stamp = JSON.stringify(record);
     if (stamp === pairingCheckpoint) return;
     noLinks(cache);
@@ -505,7 +534,8 @@ try {
       const pairing = validatePairing(readBoundedRecord(sessionPairing, 8192));
       const osCrypt = validateCrypt(readBoundedRecord(localState, 1024 * 1024).os_crypt);
       noLinks(cache);
-      writeJsonAtomic(cache, { schemaVersion: 2, pairing, osCrypt });
+      const accountPreferences=readAccountPreferences(folder);
+      writeJsonAtomic(cache, { schemaVersion: 2, pairing, osCrypt, ...(accountPreferences ? {accountPreferences} : {}) });
       console.log('Encrypted dedicated-test-bot pairing and protected profile key saved locally.');
     } catch {
       console.error('Encrypted pairing cache could not be saved with its profile key. Temporary isolated profile retained:', folder);

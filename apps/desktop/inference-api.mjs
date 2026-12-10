@@ -1208,7 +1208,7 @@ export class InferenceApi {
    * Authorization and history selection are the caller's responsibility.
    * Do not pass an arbitrary provider, model, tools or credential from a chat.
    */
-  async completeScopedText(messages, { signal, timeoutMs = 180000 } = {}) {
+  async completeScopedText(messages, { signal, timeoutMs = 180000, temperature = 0.85 } = {}) {
     const config = this.config;
     if (!config.enabled || config.setupRequired || config.authMode === 'chatgpt')
       throw new Error('Scoped API text profile unavailable.');
@@ -1219,11 +1219,12 @@ export class InferenceApi {
           typeof row.content !== 'string' || !row.content.trim() || row.content.length > (i === 0 ? 64000 : 2000) ||
           row.content.includes('\0')) ||
         messages.reduce((total, row) => total + row.content.length, 0) > 80000 ||
+        !Number.isFinite(temperature) || temperature < 0 || temperature > 2 ||
         !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000)
       throw new Error('Invalid scoped API text conversation.');
     const payload = conversationReasoning({
       messages: messages.map(({ role, content }) => ({ role, content })),
-      stream: false, temperature: 0.2,
+      stream: false, temperature,
     }, config).request;
     const controller = new AbortController();
     const effective = AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]);

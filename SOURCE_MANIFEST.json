@@ -359,8 +359,8 @@
     },
     {
       "path": "apps/desktop/chat-service.mjs",
-      "bytes": 120328,
-      "sha256": "db438c462ef7d6928f20d1b7994d8b8aeb3a2fe3bf171a68b9d50da9de403837"
+      "bytes": 121618,
+      "sha256": "e91823dbdd1f15af8bc0dd537b18b8fc23f39181fbc3122e8d6dd6e228e640e5"
     },
     {
       "path": "apps/desktop/chatgpt-plan-auth.mjs",
@@ -954,8 +954,8 @@
     },
     {
       "path": "apps/desktop/inference-api.mjs",
-      "bytes": 65879,
-      "sha256": "2de5c6412590fcafe7ad7d36a148020c5cc4a4f454b258528fda91c03aea6bc2"
+      "bytes": 65973,
+      "sha256": "c9e3786e99387f40786c7a8e8a71d499a157185808091ca2fb0b4ead5f065d03"
     },
     {
       "path": "apps/desktop/inference-startup.mjs",
@@ -1309,8 +1309,8 @@
     },
     {
       "path": "apps/desktop/main.mjs",
-      "bytes": 504451,
-      "sha256": "6ee587963f74e58a948afea83fa7fe7e20d47051c7cd8c6e9fdc52072ca99d61"
+      "bytes": 504658,
+      "sha256": "b40cd0f1459831d3fe1ba351d4e1627bd819651716abab842f8e2c68d093c493"
     },
     {
       "path": "apps/desktop/main/access-ipc.mjs",
@@ -2859,8 +2859,8 @@
     },
     {
       "path": "apps/desktop/renderer/telegram-panel.mjs",
-      "bytes": 26168,
-      "sha256": "7913212e45c9547f10e16a5bd5494e47c484f2049d73c9e9b809895e91863b71"
+      "bytes": 26179,
+      "sha256": "be8124234a9827798dd81842bb86f8bab4cb1aa083b2b820850e341a9d5767f1"
     },
     {
       "path": "apps/desktop/renderer/teleport-effects.mjs",
@@ -3109,8 +3109,8 @@
     },
     {
       "path": "apps/desktop/telegram-service.mjs",
-      "bytes": 52858,
-      "sha256": "1cef04febf558e1fd54941562840c7dad47445a05c2ac0fed2c1186dea4d5afd"
+      "bytes": 54045,
+      "sha256": "83b880a14f6fa8e6f493029a7050ddad9d16781d1fc526802ac8aa780dfe8a29"
     },
     {
       "path": "apps/desktop/thinking-briefing.mjs",
@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 35880,
-      "sha256": "1593a89d146be29179d2ced568d77b4e046343a1e49355f4a0fcda2e4f865615"
+      "bytes": 36866,
+      "sha256": "87ed789686e6d6d300e04b6e72ca339706d03496c23555916a2692e56e8aa2ed"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -6289,8 +6289,8 @@
     },
     {
       "path": "packages/skills/src/telegram/commands.mjs",
-      "bytes": 22388,
-      "sha256": "ece230b94b6696fdcbc28be7c40bd3e9ee5f80b0f52a3b16f186bc86e39ca043"
+      "bytes": 24857,
+      "sha256": "379cfe58b61da78d87ea3df96e684e29cc02270498c07da5d649fe21d47ca9cf"
     },
     {
       "path": "packages/skills/src/timers/conversation.mjs",
@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 136874,
-      "sha256": "4094f1d66e92ccb1b6d0898beae2b71db46eda5fd6e8fca58a2354c91615c973"
+      "bytes": 137899,
+      "sha256": "5652a4cec34c71675565f9559f68bd9d4d2c6c0f27065c4397d89ef9f3c717ad"
     },
     {
       "path": "tests/desktop-identity.test.mjs",
@@ -7759,8 +7759,8 @@
     },
     {
       "path": "tests/inference-api.test.mjs",
-      "bytes": 99264,
-      "sha256": "a1b73aaf959c16d18b1d15f878e3d076056b8bf63edcb15596ff244934bb17a2"
+      "bytes": 99514,
+      "sha256": "e90082c84196f69870951711c226513c925bf53f7e9d3040d01b062af5bd3524"
     },
     {
       "path": "tests/inference-key-format.test.mjs",
@@ -8539,13 +8539,13 @@
     },
     {
       "path": "tests/telegram-service.test.mjs",
-      "bytes": 34055,
-      "sha256": "6c37edf4f2d3b3a5e7e649b93d98337e10631f47017f5fb9e137a212a74549a6"
+      "bytes": 36657,
+      "sha256": "ae386835d23bf98ab55067e5f44cda8f1f0589b256cc861678f144f94ba2c30c"
     },
     {
       "path": "tests/telegram-skill.test.mjs",
-      "bytes": 15119,
-      "sha256": "bb69576edbe23ee251fc327133affea6a11a39feb8f7ead17397d9e8670a35a1"
+      "bytes": 16218,
+      "sha256": "a10c14e6d0bdf313f104d4943e5f6c7b2c18ccf68c656d5c5ff1b2deb21daa56"
     },
     {
       "path": "tests/temporary-folders.mjs",
@@ -10379,8 +10379,8 @@
     },
     {
       "path": "tools/verify/verify-telegram-desktop-live.mjs",
-      "bytes": 31863,
-      "sha256": "e2d3b7d8dacfd255ecea9868d2dc04c517cf3f1b26e69b5b70e301298e866f1a"
+      "bytes": 33788,
+      "sha256": "fa5cb3941d0d0b61210ca8fb3a700e30b1e4466c40c21398eed0ed80c4b5c071"
     },
     {
       "path": "tools/verify/verify-telegram-live.mjs",

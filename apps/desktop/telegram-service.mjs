@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, guestIds, MAX_TELEGRAM_GUESTS, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, guestIds, MAX_TELEGRAM_GUESTS, RESPONSE_CHOICES, responsePreferences, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -292,7 +292,9 @@ export class TelegramService {
     const binding = this.languageBinding(config, role);
     const entry = record?.schemaVersion === 2 ? record.entries?.[binding] : record?.schemaVersion === 1 ? record[role] : null;
     return entry?.binding === binding && ['auto','ru','en'].includes(entry.mode) &&
-      ['ru','en'].includes(entry.detected) ? entry : { binding, mode: 'auto', detected: 'en' };
+      ['ru','en'].includes(entry.detected)
+      ? { binding, mode: entry.mode, detected: entry.detected, response: responsePreferences(entry.response) }
+      : { binding, mode: 'auto', detected: 'en', response: responsePreferences() };
   }
   language(config, role, incoming) {
     const entry = this.languagePreference(config, role);
@@ -304,12 +306,24 @@ export class TelegramService {
     const entry = this.languagePreference(config, role);
     const detected = typeof incoming === 'string' && incoming ? (/^ru(?:-|$)/i.test(incoming) ? 'ru' : 'en') : entry.detected;
     if (entry.mode === mode && entry.detected === detected) return;
+    this.saveAccountPreference(config, role, { ...entry, mode, detected });
+  }
+  responsePreference(config, role) {
+    return this.languagePreference(config, role).response;
+  }
+  setResponsePreference(config, role, key, value) {
+    if (!['owner','guest'].includes(role) || !Object.hasOwn(RESPONSE_CHOICES,key) ||
+        !RESPONSE_CHOICES[key].includes(value)) throw Error('Invalid response preference.');
+    const entry = this.languagePreference(config, role);
+    this.saveAccountPreference(config, role, { ...entry, response: { ...entry.response, [key]:value } });
+  }
+  saveAccountPreference(config, role, entry) {
     const entries = {};
     for (const [id, scoped] of accountConfigs(this.activeConfig ?? config)) {
       const pref = this.languagePreference(scoped, id === scoped.ownerId ? 'owner' : 'guest');
       entries[pref.binding] = pref;
     }
-    entries[entry.binding] = { binding: entry.binding, mode, detected };
+    entries[entry.binding] = entry;
     const record = { schemaVersion: 2, entries };
     noLinks(this.languageFile);
     writeJsonAtomic(this.languageFile, record);
@@ -679,7 +693,8 @@ export class TelegramService {
       clocksEnabled: this.clocksEnabled(), memoryEnabled: this.memoryEnabled(),
       memoryAccess: role === 'owner' && !!config && this.memoryAccess(config),
       notificationsEnabled: role === 'owner' && !!config && this.notificationState(config).enabled,
-      languageMode: config ? this.languagePreference(config, role).mode : 'auto' });
+      languageMode: config ? this.languagePreference(config, role).mode : 'auto',
+      response: config ? this.responsePreference(config, role) : undefined });
   }
   async retireKeyboard(config, role, id, signal) {
     if (!id) return;
@@ -801,6 +816,10 @@ export class TelegramService {
     this.pendingInputs.delete(accountId(config, role));
     if (action.language) {
       await this.changeLanguage(config, role, action.language, query.from.language_code, signal);
+    } else if (action.response) {
+      this.setResponsePreference(config, role, action.response.key, action.response.value);
+      // A fresh menu invalidates the old keyboard without editing unchanged text.
+      await this.openMenu(config, role, entry.lang, 'response', signal);
     } else if (action.page) {
       await this.editMenu(config, role, entry, action.page, signal);
     } else if (action.prompt) {
@@ -833,6 +852,7 @@ export class TelegramService {
       // credentials, recipient IDs, or the other role's conversation history.
       const result = await this.executeDialogue({
         role: job.role, requestId: job.id, text: job.text,
+        response: this.responsePreference(config, job.role),
         scope: job.role === 'owner' ? 'owner' :
           createHash('sha256').update(JSON.stringify([config.token, config.guestId, this.dialogueEpoch])).digest('hex'),
         signal,

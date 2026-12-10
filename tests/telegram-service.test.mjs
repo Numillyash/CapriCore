@@ -537,6 +537,8 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Second guest answer'));
     assert(!sends.some((row) => row.chat_id === '333' && row.text === 'Guest answer'));
     assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222','333'], proxy:{mode:'system',uri:''} });
+    assert.deepEqual(turns[0].response, {style:'default',length:'auto',followups:'necessary'});
+    assert.deepEqual(turns[1].response, {style:'default',length:'auto',followups:'necessary'});
     assert.equal(turns[0].scope, 'owner');
     assert.match(turns[1].scope, /^[a-f0-9]{64}$/u);
     assert(!JSON.stringify(turns).includes(config.token));
@@ -552,6 +554,16 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     assert.equal(service.language(config,'owner','en'), 'ru');
     assert.equal(service.language(guest1,'guest','ru'), 'en');
     assert.equal(service.language(guest2,'guest'), 'ru');
+    service.setResponsePreference(guest1,'guest','style','wild');
+    service.setResponsePreference(guest2,'guest','length','brief');
+    service.setResponsePreference(guest2,'guest','followups','natural');
+    assert.equal(service.responsePreference(guest1,'guest').style,'wild');
+    assert.deepEqual(service.responsePreference(guest2,'guest'),{style:'default',length:'brief',followups:'natural'});
+    assert.equal(service.responsePreference(config,'owner').style,'default');
+    assert.throws(()=>service.setResponsePreference(guest1,'guest','tools','on'));
+    service.setLanguage(guest1,'guest','ru','ru');
+    assert.equal(service.responsePreference(guest1,'guest').style,'wild');
+    service.setLanguage(guest1,'guest','en','ru');
     service.setLanguage(config,'owner','auto','ru');
     assert.equal(service.language(config,'owner'), 'ru');
     assert.equal(service.language(guest1,'guest'), 'en');
@@ -641,4 +653,33 @@ test('encrypted multi-guest pairing survives fresh service instances, legacy mig
     service = make();
     assert.deepEqual((await service.connectionDetails()).guestIds, ['222','444']);
   } finally { await service.close(); fs.rmSync(root,{recursive:true,force:true}); }
+});
+
+
+test('response callback is account scoped and survives a new service instance', async () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'capri-telegram-response-'));
+  const config={token:'123:'+'a'.repeat(30),ownerId:'111',guestId:'222'};
+  const requests=[];
+  const make=()=>new TelegramService({root,enabled:()=>true,fetchImpl:async(url,options)=>{
+    const method=url.split('/').at(-1), body=JSON.parse(options.body);
+    requests.push({method,body});
+    return Response.json({ok:true,result:method==='answerCallbackQuery'?true:
+      {message_id:body.message_id??requests.length,chat:{id:Number(body.chat_id)}}});
+  }});
+  let service=make();
+  try{
+    const signal=new AbortController().signal;
+    await service.openMenu(config,'guest','en','response',signal);
+    const id=service.openMenus.get('222').id;
+    const callback=(from,data)=>({id:'cb',data,from:{id:from,is_bot:false},
+      message:{message_id:id,date:101,chat:{id:from,type:'private'},from:{id:123,is_bot:true}}});
+    await service.handleMenuCallback(callback(222,'capri:a:resp_style_wild'),config,'123','telegram:123:1',signal);
+    assert.equal(service.responsePreference(config,'guest').style,'wild');
+    assert.equal(service.responsePreference(config,'owner').style,'default');
+    await service.handleMenuCallback(callback(222,'capri:a:resp_style_business'),config,'123','telegram:123:2',signal);
+    assert.equal(service.responsePreference(config,'guest').style,'wild');
+    await service.close();
+    service=make();
+    assert.equal(service.responsePreference(config,'guest').style,'wild');
+  }finally{await service.close();fs.rmSync(root,{recursive:true,force:true});}
 });

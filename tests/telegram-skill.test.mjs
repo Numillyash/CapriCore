@@ -79,9 +79,9 @@ test('partial save preserves committed versions and rejects colliding renames', 
 test('menus expose only role-authorized names, never reply text', async () => {
   const {menuCommands}=await import('../packages/skills/src/telegram/commands.mjs');
   const custom=[{name:'private',action:'reply',access:'owner',text:'SECRET'},{name:'shared',action:'ping',access:'all',text:''}];
-  assert.equal(menuCommands(custom,'owner').length,7);
+  assert.equal(menuCommands(custom,'owner').length,8);
   assert(menuCommands(custom,'owner').some(x=>x.command==='custom'));
-  assert.equal(menuCommands(custom,'guest').length,7);
+  assert.equal(menuCommands(custom,'guest').length,8);
   assert(!menuCommands(custom,'guest').some(x=>x.command==='private'));
   assert(!JSON.stringify(menuCommands(custom,'owner')).includes('SECRET'));
   assert.deepEqual(menuCommands(custom,'unknown'),[]);
@@ -136,11 +136,11 @@ test('saving commands visibly invalidates the previously synchronized menu snaps
 test('native clock menu follows enabled skill, guest scope and reserved legacy aliases', async () => {
   const { menuCommands, commandReply, nativeClockReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'timer', action: 'reply', access: 'all', text: 'old alias' }];
-  assert.equal(menuCommands(custom, 'owner', false).length, 6);
-  assert.equal(menuCommands(custom, 'owner', true).length, 7);
+  assert.equal(menuCommands(custom, 'owner', false).length, 7);
+  assert.equal(menuCommands(custom, 'owner', true).length, 8);
   assert(menuCommands(custom, 'owner', true).some((row) => row.command === 'clock'));
   assert(!menuCommands(custom, 'guest', true).some((row) => row.command === 'clock'));
-  assert.equal(menuCommands(custom, 'guest', true).length, 6);
+  assert.equal(menuCommands(custom, 'guest', true).length, 7);
   assert.match(commandReply('/help', 'owner', 'en', custom, true), /\/timer 5m/);
   assert(!commandReply('/help', 'guest', 'en', custom, true).includes('/timer'));
   let calls = 0;
@@ -160,9 +160,9 @@ test('native clock menu follows enabled skill, guest scope and reserved legacy a
 test('ordinary memory commands follow the enabled skill and never appear in guest menus', async () => {
   const { menuCommands, commandReply } = await import('../packages/skills/src/telegram/commands.mjs');
   const custom = [{ name: 'remember', action: 'reply', access: 'all', text: 'old alias' }];
-  assert.equal(menuCommands(custom, 'owner', false, false).length, 6);
-  assert.equal(menuCommands(custom, 'owner', false, true).length, 7);
-  assert.equal(menuCommands(custom, 'guest', true, true).length, 6);
+  assert.equal(menuCommands(custom, 'owner', false, false).length, 7);
+  assert.equal(menuCommands(custom, 'owner', false, true).length, 8);
+  assert.equal(menuCommands(custom, 'guest', true, true).length, 7);
   assert.match(commandReply('/help', 'owner', 'en', [], false, true), /\/recall query/);
   assert(!commandReply('/help', 'guest', 'en', custom, true, true).includes('/remember'));
 });
@@ -173,7 +173,7 @@ test('hierarchical menu renders only available categories and safe callbacks', a
   const custom = [{ name: 'hello', action: 'reply', access: 'owner', text: 'private reply' }];
   const options = { role: 'owner', lang: 'ru', clocksEnabled: true, memoryEnabled: true, custom };
   const home = inlineMenu('home', options);
-  assert.deepEqual(Object.keys(home.actions), ['capri:n:clock', 'capri:n:memory', 'capri:n:custom', 'capri:n:language', 'capri:a:ping', 'capri:a:status']);
+  assert.deepEqual(Object.keys(home.actions), ['capri:n:clock', 'capri:n:memory', 'capri:n:custom', 'capri:n:language', 'capri:n:response', 'capri:a:ping', 'capri:a:status']);
   assert.equal(inlineMenu('language', { ...options, role: 'guest' }).actions['capri:a:lang_ru'].language,'ru');
   const clock = inlineMenu('clock', options);
   assert.equal(clock.actions['capri:a:timers'].command, '/timers');
@@ -252,4 +252,19 @@ test('Settings restores the entire redacted guest list and displays its saved co
   assert.deepEqual(savedGuestIds({guestId:'222'}),['222']);
   assert.deepEqual(savedGuestIds({guestIds:[]}),[]);
   assert.equal(panel.detailsLoaded,true);
+});
+
+
+test('response menu is localized, exposes only fixed personal preferences and never grants tools', async () => {
+  const {inlineMenu,responsePreferences,menuCommands} = await import('../packages/skills/src/telegram/commands.mjs');
+  for(const role of ['owner','guest']){
+    const view = inlineMenu('response',{role,lang:'ru',response:{style:'wild',length:'brief',followups:'necessary'}});
+    assert.match(view.text,/Дерзкий/);
+    assert.deepEqual(view.actions['capri:a:resp_style_business'],{response:{key:'style',value:'business'}});
+    assert.deepEqual(view.actions['capri:a:resp_length_detailed'],{response:{key:'length',value:'detailed'}});
+    assert.deepEqual(view.actions['capri:a:resp_followups_natural'],{response:{key:'followups',value:'natural'}});
+    assert(!Object.values(view.actions).some(action=>action.command||action.prompt));
+    assert(menuCommands([],role).some(row=>row.command==='response'));
+  }
+  assert.deepEqual(responsePreferences({style:'shell',length:12,followups:'always'}),{style:'default',length:'auto',followups:'necessary'});
 });

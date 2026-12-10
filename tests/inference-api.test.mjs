@@ -2492,6 +2492,10 @@ test('scoped API text uses the active profile and native output limit, with no t
   assert.equal(requests[0].model, config.model);
   assert.equal(requests[0].max_tokens, 4096);
   assert.equal(requests[0].stream, false);
+  assert.equal(requests[0].temperature, 0.85);
+  await api.completeScopedText(messages, {temperature:0.65});
+  assert.equal(requests[1].temperature,0.65);
+  await assert.rejects(api.completeScopedText(messages,{temperature:3}),/Invalid scoped API/);
   for (const field of ['tools', 'tool_choice', 'functions', 'function_call'])
     assert(!Object.hasOwn(requests[0], field));
   assert.equal(api.diagnostics().activeRequests, 0);

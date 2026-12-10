@@ -3318,3 +3318,19 @@ test('scoped character dialogue uses separate host persona sources and public Ni
   assert.match(calls[3][0].content, /PUBLIC_OTHER_PERSONA/);
   assert(!calls[3][0].content.includes('use occasional natural Night City slang'));
 });
+
+
+test('scoped response preferences affect only the requested reply and preserve clarification', async () => {
+  const service=client(), calls=[], styles=[];
+  const adapter={allowed:()=>true,guestPersona:style=>{styles.push(style);return 'PUBLIC CHARACTER';},
+    complete:async messages=>{calls.push(messages);return 'Synthetic';}};
+  for(const response of [{style:'wild',length:'brief',followups:'necessary'},{style:'business',length:'detailed',followups:'natural'}]){
+    await service.sendScopedText({role:'guest',scope:'d'.repeat(64),source:'telegram',text:'Hi',requestId:randomUUID(),response},adapter);
+  }
+  assert.deepEqual(styles,['wild','business']);
+  assert.match(calls[0][0].content,/Prefer concise answers/);
+  assert.match(calls[0][0].content,/only when essential information is missing/);
+  assert.match(calls[1][0].content,/Give useful detail/);
+  assert.match(calls[1][0].content,/genuinely relevant conversational question/);
+  assert.match(calls[0][0].content,/directly in your character's voice/);
+});
