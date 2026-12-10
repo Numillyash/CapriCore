@@ -65,7 +65,7 @@ test('Telegram proxy configuration validates trusted endpoints', async () => {
   for(const uri of ['http://u:p@localhost:8080','http://localhost:8080/path','http://localhost:8080?x','http://localhost','file:///tmp/x','http://localhost:99999']) assert.throws(()=>proxyOptions({mode:'explicit',uri}));
 });
 
-import { commandSavePlan, connectionInputError, TelegramPanel } from '../apps/desktop/renderer/telegram-panel.mjs';
+import { commandSavePlan, connectionInputError, parseGuestIds, savedGuestIds, TelegramPanel } from '../apps/desktop/renderer/telegram-panel.mjs';
 test('partial save preserves committed versions and rejects colliding renames', () => {
   const row=(name,text='ok')=>({name,action:'reply',access:'owner',text});
   const rename=row('b'), invalid=row('','');
@@ -229,4 +229,27 @@ test('multi-guest configuration validates every account and accepts legacy pairi
   const input = { ...multi, token: '', proxy: { mode:'system', uri:'' } };
   assert.equal(connectionInputError(input, true), null);
   assert.equal(connectionInputError({ ...input, guestIds: ['222','222'] }, true).field, 'guest');
+});
+
+
+test('Settings restores the entire redacted guest list and displays its saved count', async () => {
+  const panel = Object.create(TelegramPanel.prototype);
+  const elements = new Map();
+  panel.get = name => {
+    if (!elements.has(name)) elements.set(name,{value:'',textContent:'',dataset:{}});
+    return elements.get(name);
+  };
+  panel.ui = { text: value => value };
+  panel.value = {configured:true};
+  panel.statusEpoch = 0;
+  panel.api = {telegramConnectionDetails: async () => ({
+    ownerId:'111',guestIds:['222','333','444'],proxy:{mode:'system',uri:''},
+  })};
+  await panel.loadConnectionDetails();
+  assert.equal(panel.get('guest').value,'222\n333\n444');
+  assert.equal(panel.get('guest-status').textContent,'Saved guest accounts: 3');
+  assert.deepEqual(parseGuestIds('222,333\n444'),['222','333','444']);
+  assert.deepEqual(savedGuestIds({guestId:'222'}),['222']);
+  assert.deepEqual(savedGuestIds({guestIds:[]}),[]);
+  assert.equal(panel.detailsLoaded,true);
 });

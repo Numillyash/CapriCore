@@ -274,12 +274,13 @@ export class TelegramService {
     const decoded = await this.storage.decrypt(Buffer.from(record.ciphertext, 'base64'));
     const config = JSON.parse(typeof decoded === 'string' ? decoded : decoded?.result);
     if (!validConfiguration(config)) throw new Error('Invalid Telegram configuration.');
-    return config;
+    const { guestId: _legacy, ...canonical } = config;
+    return { ...canonical, guestIds: [...guestIds(config)] };
   }
   // Settings-only host callers use this redacted view, not the SDK snapshot.
   async connectionDetails() {
     const config = await this.readConfig();
-    return config ? { ownerId: config.ownerId, ...(Object.hasOwn(config, 'guestIds') ? { guestIds: config.guestIds } : { guestId: config.guestId }),
+    return config ? { ownerId: config.ownerId, guestIds: [...config.guestIds],
       proxy: config.proxy ?? { mode: 'system', uri: '' } } : null;
   }
   languageBinding(config, role) {
@@ -322,6 +323,9 @@ export class TelegramService {
   }
   async configure(config, { signal } = {}) {
     if (this.closed || this.edit || !validConfiguration(config)) throw new Error('Invalid or busy Telegram configuration.');
+    // Accept old callers but persist one canonical guest list.
+    const { guestId: _legacy, ...canonical } = config;
+    config = { ...canonical, guestIds: [...guestIds(config)] };
     const edit = this.edit = new AbortController();
     const effective = signal ? AbortSignal.any([signal, edit.signal]) : edit.signal;
     let committed = false;

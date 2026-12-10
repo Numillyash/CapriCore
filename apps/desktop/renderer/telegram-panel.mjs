@@ -41,6 +41,10 @@ export function parseGuestIds(value) {
   return value.trim() ? value.trim().split(/[,\s]+/u) : [];
 }
 
+export function savedGuestIds(details) {
+  return details.guestIds ?? (details.guestId ? [details.guestId] : []);
+}
+
 export function connectionInputError(input, savedToken = false) {
   const id = value => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value));
   if (!(savedToken && input.token === '') && !/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
@@ -81,6 +85,7 @@ export class TelegramPanel {
         <label for="telegram-guest">Guest Telegram user IDs (optional)</label>
         <textarea id="telegram-guest" rows="3" maxlength="320" spellcheck="false" autocomplete="off" data-untranslated aria-describedby="telegram-guest-hint"></textarea>
         <p id="telegram-guest-hint">Enter up to 16 numeric guest IDs separated by commas or new lines. Leave empty for owner-only access. Each guest has a separate chat.</p>
+        <p id="telegram-guest-status" class="telegram-feedback" role="status"></p>
         <label for="telegram-proxy-mode">Proxy mode</label>
         <select id="telegram-proxy-mode"><option value="system">System proxy</option><option value="direct">Direct connection</option><option value="explicit">Manual proxy</option></select>
         <label for="telegram-proxy-uri">Proxy URL (HTTP, HTTPS or SOCKS5)</label>
@@ -155,14 +160,28 @@ export class TelegramPanel {
       return this.action(async () => {
         const status = await api.configureTelegram(input);
         this.get('token').value = '';
-        this.get('guest').value = input.guestIds.join('\n');
+        this.detailsLoaded = false;
+        let saved;
+        try { saved = await api.telegramConnectionDetails(); } catch { /* report below */ }
+        if (!saved || saved.ownerId !== input.ownerId ||
+            JSON.stringify(savedGuestIds(saved)) !== JSON.stringify(input.guestIds) ||
+            saved.proxy?.mode !== input.proxy.mode || saved.proxy?.uri !== input.proxy.uri) {
+          this.connectionDirty = true;
+          this.get('guest-status').dataset.tone = 'warning';
+          this.get('guest-status').textContent = this.ui.text('Connection written, but saved account details could not be verified. Keep your draft and retry.');
+          return status;
+        }
+        this.get('guest').value = savedGuestIds(saved).join('\n');
+        this.showSavedGuests(saved);
         this.connectionDirty = false;
+        this.detailsLoaded = true;
         return status;
       }, undefined, true);
     };
     this.get('remove').onclick = () => this.action(async () => {
       const status = await api.disconnectTelegram();
       this.get('token').value = this.get('owner').value = this.get('guest').value = '';
+      this.get('guest-status').textContent = '';
       this.connectionDirty = false;
       this.get('proxy-mode').value = 'system';
       this.get('proxy-uri').value = '';
@@ -423,6 +442,11 @@ export class TelegramPanel {
     this.get('add-command').disabled = this.commandRows.length >= 20;
     this.get('save-commands').disabled = false;
   }
+  showSavedGuests(saved) {
+    const feedback = this.get('guest-status');
+    feedback.dataset.tone = 'success';
+    feedback.textContent = this.ui.text('Saved guest accounts:') + ' ' + savedGuestIds(saved).length;
+  }
   async loadConnectionDetails() {
     if (this.connectionDirty || this.busy || this.detailsReading || !this.value?.configured || this.networkDisabled) return;
     this.detailsReading = true;
@@ -431,7 +455,8 @@ export class TelegramPanel {
       const saved = await this.api.telegramConnectionDetails();
       if (saved && epoch === this.statusEpoch && this.value?.configured && !this.connectionDirty && !this.busy) {
         this.get('owner').value = saved.ownerId;
-        this.get('guest').value = (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).join('\n');
+        this.get('guest').value = savedGuestIds(saved).join('\n');
+        this.showSavedGuests(saved);
         this.get('proxy-mode').value = saved.proxy.mode;
         this.get('proxy-uri').value = saved.proxy.uri;
         this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';

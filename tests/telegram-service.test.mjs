@@ -53,7 +53,7 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
     assert.throws(()=>service.saveCommands([{...custom[0],action:'shell'}]));
     const saved=await service.configure(cfg);
     assert(saved.configured&&!saved.enabled);
-    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestId:'222', proxy:{mode:'system',uri:''} });
+    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222'], proxy:{mode:'system',uri:''} });
     assert(!JSON.stringify(await service.connectionDetails()).includes(cfg.token));
     assert(!JSON.stringify(saved).includes(cfg.token));
     assert(!fs.readFileSync(service.file,'utf8').includes(cfg.token));
@@ -587,4 +587,58 @@ test('multi-guest FIFO status and cancellation are account scoped', async () => 
   queue.close();
   release();
   await queue.drain();
+});
+
+
+test('encrypted multi-guest pairing survives fresh service instances, legacy migration and revocation', async () => {
+  const { createCipheriv, createDecipheriv, randomBytes } = await import('node:crypto');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-pairing-'));
+  const key = randomBytes(32);
+  const storage = {
+    available: async () => true,
+    encrypt: async text => {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', key, iv);
+      const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), body]);
+    },
+    decrypt: async data => {
+      const decipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12));
+      decipher.setAuthTag(data.subarray(12, 28));
+      return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8');
+    },
+  };
+  const make = () => new TelegramService({ root, storage, enabled: () => false,
+    fetchImpl: async (url) => {
+      const method = url.split('/').at(-1);
+      const result = method === 'getMe' ? { id:123, is_bot:true } :
+        method === 'getWebhookInfo' ? { url:'' } : true;
+      return Response.json({ok:true,result});
+    },
+  });
+  const token = '123:' + 'a'.repeat(30);
+  const proxy = { mode:'system', uri:'' };
+  let service = make();
+  try {
+    fs.mkdirSync(path.dirname(service.file), { recursive:true });
+    fs.writeFileSync(service.file, JSON.stringify({schemaVersion:1,
+      ciphertext:(await storage.encrypt(JSON.stringify({token,ownerId:'111',guestId:'222'}))).toString('base64')}));
+    assert.deepEqual(await service.connectionDetails(), {ownerId:'111',guestIds:['222'],proxy});
+    const guestIds = ['222','333','444'];
+    await service.configure({token,ownerId:'111',guestIds,proxy});
+    await service.close();
+    service = make();
+    assert.deepEqual(await service.connectionDetails(), {ownerId:'111',guestIds,proxy});
+    assert.deepEqual((await service.readConfig()).guestIds, guestIds);
+    assert(!Object.hasOwn(await service.readConfig(), 'guestId'));
+    const record = JSON.parse(fs.readFileSync(service.file,'utf8'));
+    const persisted = JSON.parse(await storage.decrypt(Buffer.from(record.ciphertext,'base64')));
+    assert.deepEqual(persisted.guestIds, guestIds);
+    assert(!Object.hasOwn(persisted,'guestId'));
+    assert(!fs.readFileSync(service.file,'utf8').includes(token));
+    await service.configure({token,ownerId:'111',guestIds:['222','444'],proxy});
+    await service.close();
+    service = make();
+    assert.deepEqual((await service.connectionDetails()).guestIds, ['222','444']);
+  } finally { await service.close(); fs.rmSync(root,{recursive:true,force:true}); }
 });

@@ -327,6 +327,8 @@ export const SKILL_TEXT_RU = Object.freeze({
   "Owner Telegram user ID": "Telegram ID владельца",
   "Guest Telegram user ID (optional)": "Telegram ID гостя (необязательно)",
   "Guest Telegram user IDs (optional)": "Telegram ID гостей (необязательно)",
+  "Saved guest accounts:": "Сохранено гостевых аккаунтов:",
+  "Connection written, but saved account details could not be verified. Keep your draft and retry.": "Подключение записано, но проверить сохранённые аккаунты не удалось. Не удаляйте введённый список и повторите попытку.",
   "Credentials are stored using secure system storage. To change the connection, enter the token and both account IDs again.": "Данные подключения хранятся в защищённом системном хранилище. Для изменения подключения введи токен и идентификаторы заново.",
   "Save bot connection": "Сохранить подключение",
   "Remove bot connection": "Удалить подключение",

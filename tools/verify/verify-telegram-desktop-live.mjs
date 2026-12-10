@@ -21,7 +21,8 @@ if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTT
 if (process.env.DEBUG || process.env.PWDEBUG || process.env.NODE_DEBUG)
   throw new Error('Disable debug tracing before entering credentials.');
 
-let folder, server, application, lockOwned = false, closeFailed = false, pairingVerified = false;
+let folder, server, application, lockOwned = false, closeFailed = false;
+let pairingCheckpoint, stopping = false;
 let stage = 'confirmation';
 const parent = path.join(root, '.runtime', 'telegram-desktop-live');
 const cache = path.join(parent, 'test-bot.encrypted.json');
@@ -78,6 +79,13 @@ if (outputOptions.length > 1 || (outputOptions.length && !dialogueMode) ||
 if (guestDialogue && !dialogueMode) throw Error('--dialogue-guest requires --dialogue-qwen4.');
 if ([clockMode, menuMode, uxMode, pairingMode, dialogueMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
+const requestStop = () => {
+  stopping = true;
+  terminal.close();
+};
+process.on('SIGINT', requestStop);
+process.on('SIGTERM', requestStop);
+terminal.on('SIGINT', requestStop);
 try {
   const confirm = await terminal.question('Use only the dedicated test bot. Type TEST: ');
   if (confirm !== 'TEST') throw new Error('Cancelled.');
@@ -178,6 +186,27 @@ try {
     throw new Error('Connection and command-menu synchronization not confirmed.');
   }
   let page = await launchDesktop();
+  // Checkpoint encrypted state independently of the manual acceptance result.
+  // Never cache plaintext or import any production profile.
+  const checkpointPairing = () => {
+    if (!folder || !existsSync(sessionPairing)) return;
+    const localState = path.join(folder, 'desktop', 'profile', 'Local State');
+    const pairing = validatePairing(readBoundedRecord(sessionPairing, 8192));
+    const osCrypt = validateCrypt(readBoundedRecord(localState, 1024 * 1024).os_crypt);
+    const record = { schemaVersion: 2, pairing, osCrypt };
+    const stamp = JSON.stringify(record);
+    if (stamp === pairingCheckpoint) return;
+    noLinks(cache);
+    writeJsonAtomic(cache, record);
+    pairingCheckpoint = stamp;
+    console.log('Encrypted dedicated-test-bot pairing checkpoint saved.');
+  };
+  const checkpointTimer = setInterval(() => {
+    try { checkpointPairing(); } catch { /* retry; final cleanup retains failed profile */ }
+  }, 1000);
+  checkpointTimer.unref();
+  // Clear the timer before removing the temporary profile.
+  terminal.once('close', () => clearInterval(checkpointTimer));
   stage = 'manual-pairing';
   if (restoredPairing) {
     console.log('Restored encrypted dedicated-test-bot pairing into a fresh isolated profile.');
@@ -221,9 +250,12 @@ try {
   const ownerReady = await waitForMenu(page);
   if (ownerReady.menuPhase === 'partial')
     console.log('Owner menu ready; guest menu pending. Guest should open the dedicated bot and send /start.');
-  validatePairing(readBoundedRecord(sessionPairing, 8192));
-  pairingVerified = true;
-  console.log('Verified dedicated test pairing; encrypted cache will be saved after Electron closes.');
+  checkpointPairing();
+  const savedGuestCount = await page.evaluate(async () => {
+    const saved = await window.capri.telegramConnectionDetails();
+    return (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).length;
+  });
+  console.log('Verified dedicated test pairing; saved guest accounts: ' + savedGuestCount);
   if (dialogueMode) {
     stage = 'qwen4-owner';
     const ownerMarker = 'OWNER_' + randomUUID().slice(0, 8).toUpperCase();
@@ -451,9 +483,11 @@ try {
     console.error('Pairing not confirmed. See fixed diagnostic stage above; reset only if cache is invalid or credentials changed.');
   else if (stage === 'automatic-status') console.error('Settings did not reflect connected and synchronized service state automatically.');
   else console.error('See the stage and sanitized status above; no credentials printed.');
-  process.exitCode = 1;
+  if (!stopping) process.exitCode = 1;
 } finally {
   terminal.close();
+  process.removeListener('SIGINT', requestStop);
+  process.removeListener('SIGTERM', requestStop);
   if (application) {
     try { await application.close(); } catch { closeFailed = true; process.exitCode = 1; }
   }
@@ -461,7 +495,7 @@ try {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   }
-  if (folder && !closeFailed && pairingVerified) {
+  if (folder && !closeFailed && existsSync(path.join(folder, 'data', 'secrets', 'telegram.json'))) {
     try {
       const sessionPairing = path.join(folder, 'data', 'secrets', 'telegram.json');
       const localState = path.join(folder, 'desktop', 'profile', 'Local State');

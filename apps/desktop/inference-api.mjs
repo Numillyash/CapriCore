@@ -1216,9 +1216,9 @@ export class InferenceApi {
         messages[0]?.role !== 'system' || messages.at(-1)?.role !== 'user' ||
         messages.some((row, i) => !row || Object.keys(row).sort().join(',') !== 'content,role' ||
           row.role !== (i === 0 ? 'system' : i % 2 ? 'user' : 'assistant') ||
-          typeof row.content !== 'string' || !row.content.trim() || row.content.length > 2000 ||
+          typeof row.content !== 'string' || !row.content.trim() || row.content.length > (i === 0 ? 64000 : 2000) ||
           row.content.includes('\0')) ||
-        messages.reduce((total, row) => total + row.content.length, 0) > 16000 ||
+        messages.reduce((total, row) => total + row.content.length, 0) > 80000 ||
         !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000)
       throw new Error('Invalid scoped API text conversation.');
     const payload = conversationReasoning({

@@ -2515,3 +2515,24 @@ test('scoped API text rejects tool input, tool output and aborted requests witho
   assert.equal(calls, 1);
   assert.equal(api.diagnostics().activeRequests, 0);
 });
+
+
+test('scoped API accepts character system prompts without widening user or history limits', async (t) => {
+  const requests = [];
+  const { api } = await fixture(t, async (_url, { body }) => {
+    requests.push(JSON.parse(body));
+    return Response.json({ choices: [{ message: { role:'assistant', content:'Nova, choom.' }, finish_reason:'stop' }] });
+  });
+  const messages = [{role:'system',content:'Character personality. '.repeat(400)},
+    {role:'user',content:'Привет!'}];
+  assert.equal(await api.completeScopedText(messages), 'Nova, choom.');
+  assert.deepEqual(requests[0].messages, messages);
+  for (const invalid of [
+    [{role:'system',content:'x'.repeat(64001)},messages[1]],
+    [messages[0],{role:'user',content:'x'.repeat(2001)}],
+    [messages[0],messages[1],{role:'assistant',content:'x'.repeat(2001)},messages[1]],
+    [{role:'system',content:'x'.repeat(64000)},...Array.from({length:6},()=>[
+      {role:'user',content:'x'.repeat(2000)},{role:'assistant',content:'x'.repeat(2000)}]).flat(),messages[1]],
+  ]) await assert.rejects(api.completeScopedText(invalid), /Invalid scoped API/);
+  assert.equal(requests.length,1);
+});
