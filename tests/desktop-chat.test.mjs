@@ -3214,3 +3214,58 @@ test('a missed first-text deadline gives the next local turn a longer prefill al
   await service.send({ id: randomUUID(), text: 'Hello again.' }, (event) => events.push(event));
   assert.deepEqual(budgets, [null, service.prefillRate.tokensPerSecond]);
 });
+
+
+test('scoped text dialogue shares owner journal and isolates guest history without tool routes', async () => {
+  const calls = [], events = [];
+  const service = client({ fetchImpl: () => assert.fail('No gateway route permitted'),
+    persona: () => assert.fail('No owner persona or workspace permitted'),
+    localTools: () => assert.fail('No tool discovery permitted') });
+  const guestScope = 'a'.repeat(64);
+  const adapter = {
+    allowed: () => true,
+    emit: (event) => events.push(event),
+    complete: async (messages) => {
+      calls.push(messages);
+      assert.throws(() => service.assertToolAllowed('time_control', {}), /unavailable/);
+      return 'Reply ' + calls.length;
+    },
+  };
+  const turn = (role, source, text, scope = role === 'owner' ? 'owner' : guestScope) =>
+    service.sendScopedText({ role, source, text, scope, requestId: randomUUID() }, adapter);
+  await turn('owner', 'desktop', 'OWNER_DESKTOP_MARKER');
+  await turn('guest', 'telegram', 'GUEST_MARKER');
+  await turn('owner', 'telegram', 'OWNER_TELEGRAM_MARKER');
+  await turn('guest', 'telegram', 'Guest follow-up');
+  await turn('owner', 'desktop', 'Owner follow-up');
+  assert.match(JSON.stringify(calls[2]), /OWNER_DESKTOP_MARKER/);
+  assert.match(JSON.stringify(calls[4]), /OWNER_TELEGRAM_MARKER/);
+  assert.match(JSON.stringify(calls[3]), /GUEST_MARKER/);
+  assert(!JSON.stringify(calls[1]).includes('OWNER_DESKTOP_MARKER'));
+  assert(!JSON.stringify(calls[3]).includes('OWNER_TELEGRAM_MARKER'));
+  assert(!JSON.stringify(calls[4]).includes('GUEST_MARKER'));
+  assert(!JSON.stringify(service.store.snapshot()).includes('GUEST_MARKER'));
+  assert.equal(events.filter((event) => event.type === 'turn.completed').length, 3);
+  assert(service.store.snapshot().some((row) => row.source === 'telegram'));
+  await turn('guest', 'telegram', 'Changed pairing', 'b'.repeat(64));
+  assert(!JSON.stringify(calls.at(-1)).includes('GUEST_MARKER'));
+  await assert.rejects(turn('guest', 'desktop', 'Invalid origin'), /unavailable/);
+  service.clearScopedGuest();
+  await turn('guest', 'telegram', 'New guest history', 'b'.repeat(64));
+  assert(!JSON.stringify(calls.at(-1)).includes('Changed pairing'));
+});
+
+test('scoped text locks concurrent turns and rechecks permission before committing', async () => {
+  const service = client();
+  let permitted = true, finish;
+  const adapter = { allowed: () => permitted,
+    complete: () => new Promise((resolve) => { finish = resolve; }) };
+  const input = { role: 'owner', scope: 'owner', source: 'telegram', requestId: randomUUID(), text: 'synthetic' };
+  const pending = service.sendScopedText(input, adapter);
+  await assert.rejects(service.sendScopedText({ ...input, requestId: randomUUID() }, adapter), /progress/);
+  permitted = false;
+  finish('Not authorized anymore');
+  await assert.rejects(pending, /permission changed/);
+  assert.equal(service.store.snapshot().length, 0);
+  assert.equal(service.active, null);
+});
