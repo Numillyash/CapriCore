@@ -2472,3 +2472,46 @@ test('Lemonade-style HTTP profiles can save and run keyless, with no model tool 
     /valid API key/,
   );
 });
+
+
+test('scoped API text uses the active profile and native output limit, with no tool schemas or hidden text', async (t) => {
+  const requests = [];
+  const { api } = await fixture(t, async (_url, { body }) => {
+    requests.push(JSON.parse(body));
+    return Response.json({ choices: [{ message: {
+      role: 'assistant', content: 'Visible ' + key, reasoning_content: 'PRIVATE_REASONING',
+    }, finish_reason: 'length' }] });
+  }, { ...config, tools: true, outputTokenLimit: 4096 });
+  const messages = [{ role: 'system', content: 'Text only' }, { role: 'user', content: 'Synthetic' }];
+  const result = await api.completeScopedText(messages);
+  assert.match(result, /Visible \[REDACTED\]/u);
+  assert.match(result, /Output limit reached/u);
+  assert(!result.includes(key) && !result.includes('PRIVATE_REASONING'));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].messages, messages);
+  assert.equal(requests[0].model, config.model);
+  assert.equal(requests[0].max_tokens, 4096);
+  assert.equal(requests[0].stream, false);
+  for (const field of ['tools', 'tool_choice', 'functions', 'function_call'])
+    assert(!Object.hasOwn(requests[0], field));
+  assert.equal(api.diagnostics().activeRequests, 0);
+});
+
+test('scoped API text rejects tool input, tool output and aborted requests without replay', async (t) => {
+  let calls = 0;
+  const { api } = await fixture(t, async () => {
+    calls++;
+    return Response.json({ choices: [{ message: {
+      role: 'assistant', content: 'Do not deliver', tool_calls: [{ type: 'function' }],
+    }, finish_reason: 'stop' }] });
+  });
+  const messages = [{ role: 'system', content: 'Text only' }, { role: 'user', content: 'Synthetic' }];
+  await assert.rejects(api.completeScopedText([messages[0], { ...messages[1], tools: [] }]), /Invalid scoped API/);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(api.completeScopedText(messages, { signal: controller.signal }), /did not finish/);
+  assert.equal(calls, 0);
+  await assert.rejects(api.completeScopedText(messages), /did not finish/);
+  assert.equal(calls, 1);
+  assert.equal(api.diagnostics().activeRequests, 0);
+});
