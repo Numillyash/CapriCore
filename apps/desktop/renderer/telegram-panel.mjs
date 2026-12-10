@@ -37,13 +37,19 @@ export function commandSavePlan(rows, originals) {
   return { entries, commands: entries.flatMap(entry=>entry.value ? [entry.value] : []) };
 }
 
+export function parseGuestIds(value) {
+  return value.trim() ? value.trim().split(/[,\s]+/u) : [];
+}
+
 export function connectionInputError(input, savedToken = false) {
   const id = value => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value));
   if (!(savedToken && input.token === '') && !/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
     return {field:'token', message:'Enter a valid bot token from BotFather.'};
   if (!id(input.ownerId)) return {field:'owner', message:'Enter a valid owner Telegram user ID.'};
-  if (input.guestId && (!id(input.guestId) || input.guestId === input.ownerId))
-    return {field:'guest', message:'Enter a valid guest ID different from the owner.'};
+  const guests = input.guestIds ?? (input.guestId ? [input.guestId] : []);
+  if (!Array.isArray(guests) || guests.length > 16 || new Set(guests).size !== guests.length ||
+      guests.some(guest => typeof guest !== 'string' || !id(guest) || guest === input.ownerId))
+    return {field:'guest', message:'Enter up to 16 unique guest IDs, different from the owner.'};
   if (input.proxy.mode === 'explicit') {
     const match = /^(http|https|socks5):\/\/([a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):([0-9]{1,5})\/?$/.exec(input.proxy.uri);
     if (!match || Number(match[3]) < 1 || Number(match[3]) > 65535)
@@ -72,9 +78,9 @@ export class TelegramPanel {
         <label for="telegram-owner">Owner Telegram user ID (required)</label>
         <input id="telegram-owner" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated aria-describedby="telegram-owner-hint">
         <p id="telegram-owner-hint">Enter your personal numeric Telegram user ID, not your username or bot ID. For example, open @userinfobot in Telegram, send /start and copy the number shown as your ID. This is a third-party bot; never send it your bot token.</p>
-        <label for="telegram-guest">Guest Telegram user ID (optional)</label>
-        <input id="telegram-guest" type="text" inputmode="numeric" maxlength="16" autocomplete="off" data-untranslated aria-describedby="telegram-guest-hint">
-        <p id="telegram-guest-hint">Leave empty if only you will use the bot. Otherwise, ask the guest to obtain their own numeric user ID in the same way.</p>
+        <label for="telegram-guest">Guest Telegram user IDs (optional)</label>
+        <textarea id="telegram-guest" rows="3" maxlength="320" spellcheck="false" autocomplete="off" data-untranslated aria-describedby="telegram-guest-hint"></textarea>
+        <p id="telegram-guest-hint">Enter up to 16 numeric guest IDs separated by commas or new lines. Leave empty for owner-only access. Each guest has a separate chat.</p>
         <label for="telegram-proxy-mode">Proxy mode</label>
         <select id="telegram-proxy-mode"><option value="system">System proxy</option><option value="direct">Direct connection</option><option value="explicit">Manual proxy</option></select>
         <label for="telegram-proxy-uri">Proxy URL (HTTP, HTTPS or SOCKS5)</label>
@@ -129,7 +135,7 @@ export class TelegramPanel {
       const input = {
         token: this.get('token').value.trim(),
         ownerId: this.get('owner').value.trim(),
-        guestId: this.get('guest').value.trim(),
+        guestIds: parseGuestIds(this.get('guest').value),
         proxy: { mode: this.get('proxy-mode').value, uri: this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '' },
       };
       for (const id of ['token','owner','guest','proxy-uri']) this.get(id).removeAttribute('aria-invalid');
@@ -424,7 +430,7 @@ export class TelegramPanel {
       const saved = await this.api.telegramConnectionDetails();
       if (saved && epoch === this.statusEpoch && this.value?.configured && !this.connectionDirty && !this.busy) {
         this.get('owner').value = saved.ownerId;
-        this.get('guest').value = saved.guestId;
+        this.get('guest').value = (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).join('\n');
         this.get('proxy-mode').value = saved.proxy.mode;
         this.get('proxy-uri').value = saved.proxy.uri;
         this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';

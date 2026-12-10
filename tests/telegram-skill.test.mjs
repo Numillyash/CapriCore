@@ -212,3 +212,21 @@ test('saved token placeholder is not required as an input and language menu is l
   const { menuCommands } = await import('../packages/skills/src/telegram/commands.mjs');
   assert.equal(menuCommands([], 'guest', false, false, 'ru').find(row => row.command === 'language').description, 'Язык интерфейса бота');
 });
+
+
+test('multi-guest configuration validates every account and accepts legacy pairing', () => {
+  const { guestId, ...base } = config;
+  const multi = { ...base, guestIds: ['222', '333'] };
+  assert(validConfiguration(config));
+  assert(validConfiguration(multi));
+  assert(validConfiguration({ ...base, guestIds: [] }));
+  for (const guestIds of [['111'], ['222','222'], ['bad'], [222], Array.from({length:17}, (_,i)=>String(500+i))])
+    assert(!validConfiguration({ ...base, guestIds }));
+  assert(!validConfiguration({ ...multi, guestId }));
+  assert.equal(roleFor(message(222), multi, 100), 'guest');
+  assert.equal(roleFor(message(333), multi, 100), 'guest');
+  assert.equal(roleFor(message(444), multi, 100), null);
+  const input = { ...multi, token: '', proxy: { mode:'system', uri:'' } };
+  assert.equal(connectionInputError(input, true), null);
+  assert.equal(connectionInputError({ ...input, guestIds: ['222','222'] }, true).field, 'guest');
+});

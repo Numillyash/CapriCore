@@ -519,8 +519,13 @@ export class ChatService {
     if (owner && (journal.restoreFailed || journal.clearing)) throw Error('Owner journal unavailable.');
     if (owner && journal.snapshot().some((row) => row.turnId === requestId))
       throw Error('Scoped turn already committed.');
-    if (!owner && this.scopedGuest?.scope !== scope) this.scopedGuest = { scope, rows: [] };
-    const guest = owner ? null : this.scopedGuest;
+    this.scopedGuests ??= new Map();
+    if (!owner && !this.scopedGuests.has(scope)) {
+      // Bound the in-memory histories; a new transport epoch cannot read older scopes.
+      if (this.scopedGuests.size >= 16) this.scopedGuests.delete(this.scopedGuests.keys().next().value);
+      this.scopedGuests.set(scope, { scope, rows: [] });
+    }
+    const guest = owner ? null : this.scopedGuests.get(scope);
     const rows = owner ? this.turnHistory() : guest.rows;
     const history = [];
     let budget = 12000;
@@ -544,7 +549,7 @@ export class ChatService {
     const check = () => {
       turnSignal.throwIfAborted();
       if (allowed() !== true || this.store !== journal || (owner && journal.clearing) ||
-          (!owner && this.scopedGuest !== guest)) throw Error('Scoped dialogue permission changed.');
+          (!owner && this.scopedGuests.get(scope) !== guest)) throw Error('Scoped dialogue permission changed.');
     };
     try {
       check();
@@ -588,7 +593,7 @@ export class ChatService {
   }
 
   clearScopedGuest() {
-    this.scopedGuest = null;
+    this.scopedGuests?.clear();
   }
 
   diagnostics() {

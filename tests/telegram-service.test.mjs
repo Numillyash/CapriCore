@@ -475,7 +475,7 @@ test('dialogue FIFO gates admission, limits waiting by role and cancels only own
 
 test('native dialogue transport passes trusted scoped requests without blocking polling or deterministic commands', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-dialogue-'));
-  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestIds: ['222', '333'] };
   let stored, enabled = false, batch = 0, release;
   const sends = [], turns = [], retired = [];
   const message = (id, text) => ({ chat: { id, type: 'private' }, from: { id, is_bot: false }, date: 102, text });
@@ -484,7 +484,9 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     [{ update_id: 2, message: message(222, 'Guest test') },
      { update_id: 3, message: message(111, '/ping') },
      { update_id: 4, message: message(222, '/status') },
-     { update_id: 5, message: message(333, 'Unauthorized') }],
+     { update_id: 5, message: message(333, 'Second guest test') },
+     { update_id: 6, message: message(444, 'Unauthorized') },
+     { update_id: 7, message: message(333, '/status') }],
   ];
   const service = new TelegramService({ root, enabled: () => enabled, now: () => 101000,
     storage: { available: async () => true, encrypt: async (value) => { stored = value; return Buffer.from('mock'); }, decrypt: async () => stored },
@@ -495,7 +497,7 @@ test('native dialogue transport passes trusted scoped requests without blocking 
         release = resolve;
         turn.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
       });
-      return { status: 'complete', text: turn.role === 'owner' ? 'Owner answer' : 'Guest answer' };
+      return { status: 'complete', text: turn.role === 'owner' ? 'Owner answer' : turn.text === 'Guest test' ? 'Guest answer' : 'Second guest answer' };
     },
     fetchImpl: async (url, options) => {
       const method = url.split('/').at(-1), body = JSON.parse(options.body);
@@ -526,28 +528,63 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     await waitUntil(() => release && sends.some((row) => row.text.includes('Your dialogue: queued')));
     assert.equal(turns.length, 1);
     assert(sends.some((row) => row.chat_id === '111' && row.text.startsWith('PONG')));
-    assert(!sends.some((row) => row.chat_id === '333'));
+    assert(!sends.some((row) => row.chat_id === '444'));
     release();
-    await waitUntil(() => sends.some((row) => row.text === 'Guest answer'));
-    assert.deepEqual(turns.map((row) => row.role), ['owner', 'guest']);
+    await waitUntil(() => sends.some((row) => row.text === 'Second guest answer'));
+    assert.deepEqual(turns.map((row) => row.role), ['owner', 'guest', 'guest']);
+    assert.notEqual(turns[1].scope, turns[2].scope);
+    assert(sends.some((row) => row.chat_id === '333' && row.text === 'Second guest answer'));
+    assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Second guest answer'));
+    assert(!sends.some((row) => row.chat_id === '333' && row.text === 'Guest answer'));
+    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222','333'], proxy:{mode:'system',uri:''} });
     assert.equal(turns[0].scope, 'owner');
     assert.match(turns[1].scope, /^[a-f0-9]{64}$/u);
     assert(!JSON.stringify(turns).includes(config.token));
     assert(sends.some((row) => row.chat_id === '111' && row.text === 'Owner answer'));
     assert(sends.some((row) => row.chat_id === '222' && row.text === 'Guest answer'));
     assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Owner answer'));
-    await waitUntil(() => retired.length === 2);
-    assert.deepEqual(retired.map((row) => [row.chat_id, row.message_id]), [['111',1],['222',2]]);
+    await waitUntil(() => retired.length === 3);
+    assert.deepEqual(retired.map((row) => row.chat_id), ['111','222','333']);
+    const guest1 = service.accounts.get('222'), guest2 = service.accounts.get('333');
     service.setLanguage(config, 'owner', 'ru', 'en');
-    service.setLanguage(config, 'guest', 'en', 'ru');
+    service.setLanguage(guest1, 'guest', 'en', 'ru');
+    service.setLanguage(guest2, 'guest', 'ru', 'en');
     assert.equal(service.language(config,'owner','en'), 'ru');
-    assert.equal(service.language(config,'guest','ru'), 'en');
-    assert.equal(service.language({...config,guestId:'333'},'guest'), 'en');
+    assert.equal(service.language(guest1,'guest','ru'), 'en');
+    assert.equal(service.language(guest2,'guest'), 'ru');
     service.setLanguage(config,'owner','auto','ru');
     assert.equal(service.language(config,'owner'), 'ru');
-    assert.equal(service.language(config,'guest'), 'en');
+    assert.equal(service.language(guest1,'guest'), 'en');
   } finally {
     await service.close();
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+
+test('multi-guest FIFO status and cancellation are account scoped', async () => {
+  const started = [];
+  let release;
+  const queue = createDialogueQueue((job) => {
+    started.push(job.account);
+    return new Promise(resolve => { release = resolve; });
+  });
+  const job = (id, account) => ({ id:'telegram:123:'+id, account, role:'guest', text:'synthetic' });
+  assert.equal(queue.submit(job(1,'222')), 'accepted');
+  queue.release(job(1).id);
+  await Promise.resolve();
+  assert.equal(queue.submit(job(2,'333')), 'queued');
+  assert.equal(queue.submit(job(3,'444')), 'queued');
+  assert.equal(queue.submit(job(4,'333')), 'full');
+  assert.deepEqual(queue.status('222'), {active:true, queued:false});
+  assert.deepEqual(queue.status('333'), {active:false, queued:true});
+  assert.equal(queue.cancel('333'), true);
+  assert.deepEqual(queue.status('444'), {active:false, queued:true});
+  queue.release(job(3).id);
+  release();
+  for(let i=0;i<10 && started.length<2;i++) await Promise.resolve();
+  assert.deepEqual(started,['222','444']);
+  queue.close();
+  release();
+  await queue.drain();
 });

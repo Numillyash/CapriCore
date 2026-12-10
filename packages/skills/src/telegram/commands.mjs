@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure, host-independent validation and deterministic Telegram commands.
 export function positiveId(v){return typeof v==='string'&&/^[1-9]\d{0,15}$/.test(v)&&Number.isSafeInteger(Number(v));}
-export function validConfiguration(v){return !!v&&typeof v==='object'&&['guestId,ownerId,token','guestId,ownerId,proxy,token'].includes(Object.keys(v).sort().join(','))&&validProxy(v.proxy)&&typeof v.token==='string'&&/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(v.token)&&positiveId(v.ownerId)&&(v.guestId===''||(positiveId(v.guestId)&&v.guestId!==v.ownerId));}
+export const MAX_TELEGRAM_GUESTS = 16;
+export function guestIds(config) {
+  return Array.isArray(config.guestIds) ? config.guestIds : config.guestId ? [config.guestId] : [];
+}
+export function validConfiguration(v) {
+  if (!v || typeof v !== 'object' ||
+      !['guestId,ownerId,token','guestId,ownerId,proxy,token','guestIds,ownerId,token','guestIds,ownerId,proxy,token'].includes(Object.keys(v).sort().join(',')) ||
+      !validProxy(v.proxy) || typeof v.token !== 'string' ||
+      !/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(v.token) || !positiveId(v.ownerId)) return false;
+  if (Object.hasOwn(v, 'guestIds') ? !Array.isArray(v.guestIds) : typeof v.guestId !== 'string') return false;
+  const ids = guestIds(v);
+  return ids.length <= MAX_TELEGRAM_GUESTS && new Set(ids).size === ids.length &&
+    ids.every(id => positiveId(id) && id !== v.ownerId);
+}
 export function roleFor(message,config,since){
  if(message?.chat?.type!=='private'||message.from?.is_bot!==false||String(message.chat.id)!==String(message.from.id)||message.forward_origin||message.via_bot||message.business_connection_id||!Number.isInteger(message.date)||message.date<=since||typeof message.text!=='string'||!message.text.trim()||message.text.length>2000)return null;
  const id=String(message.from.id);
- return id===config.ownerId?'owner':config.guestId&&id===config.guestId?'guest':null;
+ return id===config.ownerId?'owner':guestIds(config).includes(id)?'guest':null;
 }
 export function commandReply(text,role,lang,custom=[],clocksEnabled=false,memoryEnabled=false){
  if(!['owner','guest'].includes(role))return null;
@@ -155,7 +168,7 @@ export function callbackRole(query, config, botId) {
       !Number.isInteger(message.date) || message.date <= 0 ||
       message.forward_origin || message.via_bot || message.business_connection_id) return null;
   const id = String(query.from.id);
-  return id === config.ownerId ? 'owner' : id === config.guestId ? 'guest' : null;
+  return id === config.ownerId ? 'owner' : guestIds(config).includes(id) ? 'guest' : null;
 }
 
 const clockCommands = [

@@ -212,7 +212,7 @@ try {
   await page.waitForFunction(async () => {
     const saved = await window.capri.telegramConnectionDetails();
     return !!saved?.ownerId && document.getElementById('telegram-owner')?.value === saved.ownerId &&
-      document.getElementById('telegram-guest')?.value === saved.guestId &&
+      document.getElementById('telegram-guest')?.value === (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).join('\n') &&
       document.getElementById('telegram-proxy-mode')?.value === saved.proxy.mode &&
       document.getElementById('telegram-proxy-uri')?.value === saved.proxy.uri;
   }, undefined, { timeout: 10000 });

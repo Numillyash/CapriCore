@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { existsSync, lstatSync, readFileSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, guestIds, MAX_TELEGRAM_GUESTS, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -42,12 +42,13 @@ async function boundedJson(response) {
 }
 
 
-/** One shared inference slot, one waiting request per authorized role.
+/** One shared inference slot, one waiting request per authorized account.
  * No disk replay, no cross-role status, no execution before admission receipt.
  * The injected adapter must honour the run AbortSignal and native permissions.
  */
 export function createDialogueQueue(run, onError = () => {}) {
   const waiting = [];
+  const accountOf = (job) => job?.account ?? job?.role;
   let active = null, task = null, closed = false;
   function kick() {
     if (closed || active || !waiting[0]?.ready) return;
@@ -62,10 +63,11 @@ export function createDialogueQueue(run, onError = () => {}) {
       if (closed) return 'closed';
       if (!['owner', 'guest'].includes(job.role) || typeof job.id !== 'string' ||
           !/^telegram:\d{1,16}:\d{1,16}$/u.test(job.id) ||
+          (job.account !== undefined && !positiveId(job.account)) ||
           typeof job.text !== 'string' || !job.text.trim() || job.text.length > 2000)
         throw Error('Invalid dialogue request.');
       if (active?.id === job.id || waiting.some((row) => row.id === job.id)) return 'duplicate';
-      if (waiting.length >= 2 || waiting.some((row) => row.role === job.role)) return 'full';
+      if (waiting.length >= MAX_TELEGRAM_GUESTS + 1 || waiting.some((row) => accountOf(row) === accountOf(job))) return 'full';
       const state = active || waiting.length ? 'queued' : 'accepted';
       waiting.push({ ...job, ready: false });
       return state;
@@ -80,9 +82,9 @@ export function createDialogueQueue(run, onError = () => {}) {
       if (index >= 0) waiting.splice(index, 1);
       kick();
     },
-    status(role) { return { active: active?.role === role, queued: waiting.some((row) => row.role === role) }; },
-    cancel(role, onCancel = () => {}) {
-      const index = waiting.findIndex((row) => row.role === role);
+    status(account) { return { active: accountOf(active) === account, queued: waiting.some((row) => accountOf(row) === account) }; },
+    cancel(account, onCancel = () => {}) {
+      const index = waiting.findIndex((row) => accountOf(row) === account);
       if (index < 0) return false;
       const [job] = waiting.splice(index, 1);
       onCancel(job);
@@ -109,6 +111,16 @@ function dialogueChunks(text) {
     rest = rest.slice(cut).trimStart();
   }
   return chunks;
+}
+
+// Each guest is projected onto its own immutable recipient binding. Only the
+// validated host configuration is used to create these projections.
+function accountConfigs(config) {
+  const { guestIds: _ids, guestId: _legacy, ...shared } = config;
+  return new Map([[config.ownerId, config], ...guestIds(config).map(id => [id, { ...shared, guestId: id }])]);
+}
+function accountId(config, role) {
+  return role === 'owner' ? config.ownerId : config.guestId;
 }
 
 /** Main-process transport; only explicitly registered owner command adapters can execute native actions. */
@@ -190,15 +202,19 @@ export class TelegramService {
     const commands = this.listCommands();
     const clocksEnabled = this.clocksEnabled();
     const memoryEnabled = this.memoryEnabled();
-    if (!config.guestId) this.menuRoles.guest = 'off';
-    const results = await Promise.all(['owner','guest'].filter(role => role === 'owner' || config.guestId).map(async role => {
-      const id = role === 'owner' ? config.ownerId : config.guestId;
-      const desired = menuCommands(commands, role, clocksEnabled, memoryEnabled, this.language(config, role));
+    const states = new Map();
+    const results = await Promise.all([...accountConfigs(config)].map(async ([id, scoped]) => {
+      const role = id === config.ownerId ? 'owner' : 'guest';
+      const setStatus = (state) => {
+        states.set(id, state);
+        if (role === 'owner') this.menuRoles.owner = state;
+      };
+      const desired = menuCommands(commands, role, clocksEnabled, memoryEnabled, this.language(scoped, role));
       const key = JSON.stringify(desired);
       const previous = cache.get(id);
-      if (previous?.key === key && previous.ok) { this.menuRoles[role] = 'synced'; return true; }
-      if (previous?.key === key && previous.retryAt > this.now()) return false;
-      this.menuRoles[role] = 'pending';
+      if (previous?.key === key && previous.ok) { setStatus('synced'); return true; }
+      if (previous?.key === key && previous.retryAt > this.now()) { setStatus(previous.status ?? 'retry'); return false; }
+      setStatus('pending');
       try {
         signal.throwIfAborted();
         const result = await this.request(config.token, 'setMyCommands', {
@@ -206,24 +222,28 @@ export class TelegramService {
         }, signal);
         if (result !== true) throw new Error('Telegram menu not confirmed.');
         cache.set(id, {key,ok:true});
-        this.menuRoles[role] = 'synced';
+        setStatus('synced');
         return true;
       } catch (error) {
         const retryAfter = error instanceof TelegramError && error.code === 429 && Number.isFinite(error.retryAfter)
           ? Math.max(60, error.retryAfter) : 60;
-        cache.set(id, {key,ok:false,retryAt:this.now()+retryAfter*1000});
-        this.menuRoles[role] = error instanceof TelegramError && error.code === 400 ? 'chat-unavailable' : 'retry';
+        const status = error instanceof TelegramError && error.code === 400 ? 'chat-unavailable' : 'retry';
+        cache.set(id, {key,ok:false,retryAt:this.now()+retryAfter*1000,status});
+        setStatus(status);
         return false;
       }
     }));
+    const guests = guestIds(config).map(id => states.get(id));
+    this.menuRoles.guest = !guests.length ? 'off' : guests.every(state => state === 'synced') ? 'synced' :
+      guests.includes('chat-unavailable') ? 'chat-unavailable' : 'retry';
     if (!signal.aborted && revision === this.menuRevision && clocksEnabled === this.clocksEnabled() && memoryEnabled === this.memoryEnabled())
       this.menuPhase = results.every(Boolean) ? 'synced' : 'partial';
   }
   async clearMenus(previous, next, signal) {
     if (!previous) return;
     const sameBot = next && previous.token === next.token;
-    const ids = [previous.ownerId, previous.guestId].filter(Boolean).filter(id =>
-      !sameBot || (id === previous.ownerId ? id !== next.ownerId : id !== next.guestId));
+    const ids = [previous.ownerId, ...guestIds(previous)].filter(id =>
+      !sameBot || (id === previous.ownerId ? id !== next.ownerId : !guestIds(next).includes(id)));
     if (!ids.length) return;
     try {
       await this.applyProxy(proxyOptions(previous.proxy ?? {mode:'system',uri:''}));
@@ -259,7 +279,7 @@ export class TelegramService {
   // Settings-only host callers use this redacted view, not the SDK snapshot.
   async connectionDetails() {
     const config = await this.readConfig();
-    return config ? { ownerId: config.ownerId, guestId: config.guestId,
+    return config ? { ownerId: config.ownerId, ...(Object.hasOwn(config, 'guestIds') ? { guestIds: config.guestIds } : { guestId: config.guestId }),
       proxy: config.proxy ?? { mode: 'system', uri: '' } } : null;
   }
   languageBinding(config, role) {
@@ -269,7 +289,7 @@ export class TelegramService {
   languagePreference(config, role) {
     const record = readRecord(this.languageFile);
     const binding = this.languageBinding(config, role);
-    const entry = record?.schemaVersion === 1 ? record[role] : null;
+    const entry = record?.schemaVersion === 2 ? record.entries?.[binding] : record?.schemaVersion === 1 ? record[role] : null;
     return entry?.binding === binding && ['auto','ru','en'].includes(entry.mode) &&
       ['ru','en'].includes(entry.detected) ? entry : { binding, mode: 'auto', detected: 'en' };
   }
@@ -283,9 +303,13 @@ export class TelegramService {
     const entry = this.languagePreference(config, role);
     const detected = typeof incoming === 'string' && incoming ? (/^ru(?:-|$)/i.test(incoming) ? 'ru' : 'en') : entry.detected;
     if (entry.mode === mode && entry.detected === detected) return;
-    const record = { schemaVersion: 1, owner: this.languagePreference(config,'owner'),
-      guest: this.languagePreference(config,'guest') };
-    record[role] = { binding: entry.binding, mode, detected };
+    const entries = {};
+    for (const [id, scoped] of accountConfigs(this.activeConfig ?? config)) {
+      const pref = this.languagePreference(scoped, id === scoped.ownerId ? 'owner' : 'guest');
+      entries[pref.binding] = pref;
+    }
+    entries[entry.binding] = { binding: entry.binding, mode, detected };
+    const record = { schemaVersion: 2, entries };
     noLinks(this.languageFile);
     writeJsonAtomic(this.languageFile, record);
     // Per-role menu content is recalculated from its own language; do not
@@ -368,6 +392,7 @@ export class TelegramService {
       this.openMenus.clear();
       this.pendingInputs.clear();
       this.activeConfig = null;
+      this.accounts = null;
       if (this.controller === controller) this.controller = null;
       this.task = null;
     });
@@ -662,14 +687,14 @@ export class TelegramService {
     } catch { /* History cleanup must not replay a completed action. */ }
   }
   async openMenu(config, role, lang, page, signal) {
-    const pending = this.pendingInputs.get(role);
-    this.pendingInputs.delete(role);
-    const previous = this.openMenus.get(role);
+    const pending = this.pendingInputs.get(accountId(config, role));
+    this.pendingInputs.delete(accountId(config, role));
+    const previous = this.openMenus.get(accountId(config, role));
     const revision = this.menuRevision;
     const target = this.menuView(page, role, lang, config) ? page : 'home';
     const view = this.menuView(target, role, lang, config);
     const receipt = await this.send(config, role, view.text, signal, view.markup);
-    this.openMenus.set(role, { id: receipt.message_id, page: target, lang, revision });
+    this.openMenus.set(accountId(config, role), { id: receipt.message_id, page: target, lang, revision });
     // Old messages are history, not active control panels. Best effort only:
     // Telegram can reject editing an old/deleted message; its callbacks remain invalid.
     if (previous && previous.id !== receipt.message_id)
@@ -686,7 +711,7 @@ export class TelegramService {
     }, signal);
     if (receipt?.message_id !== entry.id || String(receipt?.chat?.id) !== id)
       throw Error('Menu update not confirmed.');
-    this.openMenus.set(role, { ...entry, page });
+    this.openMenus.set(accountId(config, role), { ...entry, page });
   }
   promptAllowed(command, role, config) {
     if (role !== 'owner' || !this.enabled() || this.closed) return false;
@@ -698,32 +723,32 @@ export class TelegramService {
     if (!this.promptAllowed(command, role, config)) return false;
     const text = commandPrompt(command, lang);
     if (!text) return false;
-    const previous = this.pendingInputs.get(role);
-    const menu = this.openMenus.get(role);
+    const previous = this.pendingInputs.get(accountId(config, role));
+    const menu = this.openMenus.get(accountId(config, role));
     const revision = this.menuRevision;
     const page = ['remember', 'recall'].includes(command) ? 'memory' : 'clock';
     const ru = lang === 'ru' || (typeof lang === 'string' && lang.startsWith('ru-'));
     const receipt = await this.send(config, role, text, signal, {
       inline_keyboard: [[{ text: ru ? '❌ Отмена' : '❌ Cancel', callback_data: 'capri:a:cancel_input' }]],
     });
-    this.pendingInputs.set(role, { id: receipt.message_id, command, revision, page, lang, expires: this.now() + 120000 });
-    this.openMenus.delete(role);
+    this.pendingInputs.set(accountId(config, role), { id: receipt.message_id, command, revision, page, lang, expires: this.now() + 120000 });
+    this.openMenus.delete(accountId(config, role));
     if (menu) await this.retireKeyboard(config, role, menu.id, signal);
     if (previous) await this.retireKeyboard(config, role, previous.id, signal);
     return true;
   }
   resolveInput(message, role, config, botId) {
-    const pending = this.pendingInputs.get(role);
+    const pending = this.pendingInputs.get(accountId(config, role));
     if (!pending) return null;
     const reply = message.reply_to_message;
     // Never consume unrelated prose or a reply to an arbitrary message.
     if (message.text.trim().startsWith('/')) {
-      this.pendingInputs.delete(role);
+      this.pendingInputs.delete(accountId(config, role));
       return null;
     }
     if (reply?.message_id !== pending.id || reply.from?.is_bot !== true || String(reply.from.id) !== botId ||
         String(reply.chat?.id) !== (role === 'owner' ? config.ownerId : config.guestId)) return null;
-    this.pendingInputs.delete(role);
+    this.pendingInputs.delete(accountId(config, role));
     if (pending.revision !== this.menuRevision || this.now() >= pending.expires ||
         !this.promptAllowed(pending.command, role, config)) return { expired: true };
     return { text: '/' + pending.command + ' ' + message.text.trim() };
@@ -747,18 +772,18 @@ export class TelegramService {
     const role = callbackRole(query, config, botId);
     if (!role) return;
     if (query.data === 'capri:a:cancel_input') {
-      const pending = this.pendingInputs.get(role);
+      const pending = this.pendingInputs.get(accountId(config, role));
       const valid = role === 'owner' && pending?.id === query.message.message_id;
       await this.request(config.token, 'answerCallbackQuery', {
         callback_query_id: query.id,
         ...(!valid ? { text: 'Input already closed.' } : {}),
       }, signal);
       if (valid && !signal.aborted && this.enabled() && !this.closed &&
-          this.pendingInputs.get(role) === pending)
+          this.pendingInputs.get(accountId(config, role)) === pending)
         await this.openMenu(config, role, pending.lang, pending.page, signal);
       return;
     }
-    const entry = this.openMenus.get(role);
+    const entry = this.openMenus.get(accountId(config, role));
     const active = entry && entry.id === query.message.message_id && entry.revision === this.menuRevision;
     const view = active ? this.menuView(entry.page, role, entry.lang, config) : null;
     const action = view && Object.hasOwn(view.actions, query.data) ? view.actions[query.data] : null;
@@ -767,9 +792,9 @@ export class TelegramService {
       ...(!action ? { text: 'Menu changed or expired. Open /menu again.' } : {}),
     }, signal);
     if (!action || signal.aborted || this.closed || !this.enabled()) return;
-    if (this.openMenus.get(role) !== entry || entry.revision !== this.menuRevision ||
+    if (this.openMenus.get(accountId(config, role)) !== entry || entry.revision !== this.menuRevision ||
         !Object.hasOwn(this.menuView(entry.page, role, entry.lang, config)?.actions ?? {}, query.data)) return;
-    this.pendingInputs.delete(role);
+    this.pendingInputs.delete(accountId(config, role));
     if (action.language) {
       await this.changeLanguage(config, role, action.language, query.from.language_code, signal);
     } else if (action.page) {
@@ -783,12 +808,12 @@ export class TelegramService {
   }
 
   dialoguePermitted(role, config, signal) {
-    return !signal.aborted && !this.closed && this.enabled() && this.activeConfig === config &&
+    return !!config && !signal.aborted && !this.closed && this.enabled() && this.accounts?.get(accountId(config, role)) === config &&
       typeof this.executeDialogue === 'function' && this.dialogueAllowed(role) === true;
   }
   async retireDialogueReceipt(config, role, receipt, signal) {
     if (!Number.isSafeInteger(receipt) || receipt <= 0 || signal.aborted ||
-        this.activeConfig !== config || !this.enabled() || this.closed) return;
+        !config || this.accounts?.get(accountId(config, role)) !== config || !this.enabled() || this.closed) return;
     try {
       await this.request(config.token, 'deleteMessage', {
         chat_id: role === 'owner' ? config.ownerId : config.guestId,
@@ -805,7 +830,7 @@ export class TelegramService {
       const result = await this.executeDialogue({
         role: job.role, requestId: job.id, text: job.text,
         scope: job.role === 'owner' ? 'owner' :
-          createHash('sha256').update(JSON.stringify([config.token, config.guestId])).digest('hex'),
+          createHash('sha256').update(JSON.stringify([config.token, config.guestId, this.dialogueEpoch])).digest('hex'),
         signal,
       });
       if (result?.status !== 'complete') throw Error('Unconfirmed dialogue result.');
@@ -831,14 +856,14 @@ export class TelegramService {
       if (!this.dialoguePermitted(role, config, signal)) return false;
       const queue = this.dialogueQueue;
       if (command === '/status') {
-        const state = queue.status(role);
+        const state = queue.status(accountId(config, role));
         await this.send(config, role, commandReply('/status', role, lang) + '\n' +
           say('Your dialogue: ', 'Ваш диалог: ') + (state.active
             ? state.queued ? say('running + queued', 'выполняется + в очереди') : say('running', 'выполняется')
             : state.queued ? say('queued', 'в очереди') : say('idle', 'свободен')), signal);
       } else {
         let cancelledJob;
-        const cancelled = queue.cancel(role, (job) => { cancelledJob = job; });
+        const cancelled = queue.cancel(accountId(config, role), (job) => { cancelledJob = job; });
         await this.send(config, role, cancelled
           ? say('Your queued request was cancelled.', 'Ваш ожидающий запрос отменён.')
           : say('No queued request. Active generation is not cancelled.', 'Нет ожидающего запроса. Активная генерация не прерывается.'), signal);
@@ -848,7 +873,7 @@ export class TelegramService {
     }
     if (command.startsWith('/') || !this.dialoguePermitted(role, config, signal)) return false;
     const queue = this.dialogueQueue;
-    const state = queue.submit({ id: requestId, role, text: command });
+    const state = queue.submit({ id: requestId, role, account: accountId(config, role), text: command });
     const admitted = ['accepted', 'queued'].includes(state);
     const reply = state === 'accepted' ? say('Request accepted.', 'Запрос принят.') :
       state === 'queued' ? say('Request queued. /cancel cancels your waiting request.', 'Запрос в очереди. /cancel отменяет ожидающий запрос.') :
@@ -864,26 +889,28 @@ export class TelegramService {
     return true;
   }
   async run(signal) {
-    const config = await this.readConfig();
-    if (!config) { this.phase = 'setup-required'; return; }
+    const baseConfig = await this.readConfig();
+    if (!baseConfig) { this.phase = 'setup-required'; return; }
     signal.throwIfAborted();
-    const botId = await this.identity(config, signal);
+    const botId = await this.identity(baseConfig, signal);
     signal.throwIfAborted();
     this.connectionStage = 'cursor';
     const cursor = this.cursor(botId);
     // Drop messages dated at or before this startup second, even on first pairing.
     const since = Math.floor(this.now() / 1000);
-    this.activeConfig = config;
-    this.dialogueQueue = createDialogueQueue((job) => this.runDialogue(job, config, signal), () => { this.sendFailures++; });
+    this.activeConfig = baseConfig;
+    this.accounts = accountConfigs(baseConfig);
+    this.dialogueEpoch = randomUUID();
+    this.dialogueQueue = createDialogueQueue((job) => this.runDialogue(job, this.accounts.get(job.account), signal), () => { this.sendFailures++; });
     this.phase = 'connected';
     this.connectionStage = 'polling';
     const menuCache = new Map();
     while (!signal.aborted && this.enabled() && !this.closed) {
-      await this.syncMenus(config, signal, menuCache);
+      await this.syncMenus(baseConfig, signal, menuCache);
       if (signal.aborted || !this.enabled() || this.closed) return;
       let updates;
       try {
-        updates = await this.request(config.token, 'getUpdates', {
+        updates = await this.request(baseConfig.token, 'getUpdates', {
           offset: cursor.offset, limit: 10, timeout: 20, allowed_updates: ['message', 'callback_query'],
         }, signal);
       } catch (error) {
@@ -914,11 +941,14 @@ export class TelegramService {
         try {
           const requestId = 'telegram:' + botId + ':' + update.update_id;
           if (update.callback_query) {
-            await this.handleMenuCallback(update.callback_query, config, botId, requestId, signal);
+            const scoped = this.accounts.get(String(update.callback_query.from?.id));
+            if (scoped) await this.handleMenuCallback(update.callback_query, scoped, botId, requestId, signal);
             continue;
           }
-          const role = roleFor(update.message, config, since);
+          const role = roleFor(update.message, baseConfig, since);
           if (!role) continue;
+          const config = this.accounts.get(String(update.message.from.id));
+          if (!config) continue;
           const incoming = update.message.from.language_code;
           this.setLanguage(config, role, this.languagePreference(config, role).mode, incoming);
           const lang = this.language(config, role);
@@ -928,9 +958,9 @@ export class TelegramService {
             await this.changeLanguage(config, role, languageCommand[1], incoming, signal);
             continue;
           }
-          const pending = this.pendingInputs.get(role);
+          const pending = this.pendingInputs.get(accountId(config, role));
           const input = this.resolveInput(update.message, role, config, botId);
-          if (pending && !this.pendingInputs.has(role))
+          if (pending && !this.pendingInputs.has(accountId(config, role)))
             await this.retireKeyboard(config, role, pending.id, signal);
           if (input?.expired) {
             await this.sendMenuResult(config, role, lang, 'Input expired. Choose the action again.', pending.page, signal);
@@ -943,9 +973,9 @@ export class TelegramService {
           if (/^\/(timer|remind|cancel_clock|remember|recall)$/u.test(command) &&
               await this.startInput(config, role, lang, command.slice(1), signal)) continue;
           if (!input && await this.handleDialogueText(update.message.text, role, lang, config, requestId, signal)) continue;
-          const entry = this.openMenus.get(role);
+          const entry = this.openMenus.get(accountId(config, role));
           const text = await this.dispatchText(input?.text ?? update.message.text, role, lang, config, requestId, signal);
-          const target = input?.text || (pending && !this.pendingInputs.has(role))
+          const target = input?.text || (pending && !this.pendingInputs.has(accountId(config, role)))
             ? pending.page : entry ? this.resultPage(entry, command) : null;
           await this.sendMenuResult(config, role, lang, text, target, signal);
         } catch (error) {

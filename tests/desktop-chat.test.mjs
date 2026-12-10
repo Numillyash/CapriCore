@@ -3249,6 +3249,9 @@ test('scoped text dialogue shares owner journal and isolates guest history witho
   assert(service.store.snapshot().some((row) => row.source === 'telegram'));
   await turn('guest', 'telegram', 'Changed pairing', 'b'.repeat(64));
   assert(!JSON.stringify(calls.at(-1)).includes('GUEST_MARKER'));
+  await turn('guest', 'telegram', 'First guest returns', guestScope);
+  assert.match(JSON.stringify(calls.at(-1)), /GUEST_MARKER/);
+  assert(!JSON.stringify(calls.at(-1)).includes('Changed pairing'));
   await assert.rejects(turn('guest', 'desktop', 'Invalid origin'), /unavailable/);
   service.clearScopedGuest();
   await turn('guest', 'telegram', 'New guest history', 'b'.repeat(64));

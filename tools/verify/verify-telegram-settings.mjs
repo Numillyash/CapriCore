@@ -70,6 +70,10 @@ try {
   assert.match(await page.locator('#telegram-connection-error').textContent(), /owner Telegram user ID/);
   assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
   await page.locator('#telegram-owner').fill('111');
+  await page.locator('#telegram-guest').fill('222, 222');
+  await page.locator('#telegram-save').click();
+  assert.match(await page.locator('#telegram-connection-error').textContent(), /unique guest IDs/);
+  await page.locator('#telegram-guest').fill('222, 333\n444');
   await page.locator('#telegram-save').click();
   assert.match(await page.locator('#telegram-connection-error').textContent(), /no connection was saved/);
   assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
