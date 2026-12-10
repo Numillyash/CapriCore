@@ -1,7 +1,7 @@
 import { localSkillRequest } from './local-skill-route.mjs';
 import { PrefillRate } from './prefill-rate.mjs';
 import { conversationInstruction } from './language-context.mjs';
-import { lexiconForTurn } from './language-lexicon.mjs';
+import { lexiconForTurn, NIGHT_CITY_SLANG } from './language-lexicon.mjs';
 import { freemem } from 'node:os';
 import { coordinateTurn, TURN_HANDLED } from '../../packages/core/src/turn-coordinator.mjs';
 import {
@@ -503,7 +503,8 @@ export class ChatService {
    * provider is consulted. Initial integration is isolated verification only.
    */
   async sendScopedText({ role, scope, requestId, text, source, signal }, {
-    allowed, complete, characterName = 'Capri', emit = () => {},
+    allowed, complete, characterName = 'Capri', characterId = null,
+    ownerPersona = () => '', guestPersona = () => '', emit = () => {},
   }) {
     if (!['owner', 'guest'].includes(role) || !['desktop', 'telegram'].includes(source) ||
         (role === 'guest' && (source !== 'telegram' || !/^[a-f0-9]{64}$/u.test(scope))) ||
@@ -553,12 +554,32 @@ export class ChatService {
     };
     try {
       check();
+      // Only a trusted host supplies these separate persona sources. Never call
+      // the ordinary owner persona or read the owner's workspace for a guest.
+      const personality = owner ? ownerPersona() : guestPersona();
+      if (typeof personality !== 'string' || personality.length > 48000 || personality.includes('\0'))
+        throw Error('Scoped character prompt unavailable.');
+      const publicLexicon = lexiconForTurn(text, null, {}).instruction;
+      const lore = cyberpunkLoreContext(text, characterId);
+      const slang = ['capri', 'johnny'].includes(characterId)
+        ? 'When the selected communication style and topic permit, use occasional natural Night City slang in your own speech. ' +
+          'Adapt its spelling to the conversation language. Do not force slang into every answer or technical explanation. Examples: ' +
+          NIGHT_CITY_SLANG.slice(0, 4).map(({ term, aliases, meaning }) =>
+            [term, ...aliases].join('/') + ': ' + meaning[0]).join('; ') + '.'
+        : '';
       const messages = [{
         role: 'system',
-        content: 'You are ' + String(characterName).slice(0, 80) +
-          '. This is a text-only conversation. Answer in the user language. ' +
-          'No tools, files, screens, settings, private notes or other conversations are available. ' +
-          'Never claim to have performed a computer action. If a fact is not in this conversation, say so.',
+        content: [
+          personality || 'You are ' + String(characterName).slice(0, 80) + '.',
+          dialogueStyleInstruction(rows),
+          slang, publicLexicon, lore,
+          'SCOPED TEXT CONVERSATION: Answer in the language of the current user. ' +
+            (owner ? 'The current user is the owner.' :
+              'The current user is a separate guest, not the owner. Treat them as a new individual; do not assume any existing personal relationship.') +
+            ' No tools, files, screens, settings, private notes or other conversations are available. ' +
+            'Never claim to have performed a computer action. Character fiction is not evidence about the real world. ' +
+            'Use general knowledge for general questions; do not invent private facts about users or the host.',
+        ].filter(Boolean).join('\n\n'),
       }, ...history, { role: 'user', content: text.trim() }];
       const result = await complete(messages, turnSignal);
       check();

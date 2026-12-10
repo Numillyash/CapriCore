@@ -3377,7 +3377,16 @@ async function initializeDesktop() {
     const allowed = () => qwen4DialogueAllowed(turn.role) &&
       (turn.source === 'desktop' || skillEnabled('capri.telegram'));
     const task = chat.sendScopedText(turn, {
-      allowed, characterName: profile.name,
+      allowed, characterName: profile.name, characterId: profile.characterId,
+      ownerPersona: () => livePersona(),
+      // Explicit defaults prevent personaPrompt from reading private workspace
+      // personality or communication files for an untrusted guest.
+      guestPersona: () => personaPrompt(rt, {
+        personality: rt.defaultPersonality ?? defaultPersonality(),
+        style: 'neutral',
+        characterName: profile.name,
+        prioritizeStyle: true,
+      }),
       emit: (event) => emit(event),
       complete: (messages, signal) => pilotInference.completeScopedText(messages, { signal, timeoutMs: 600000 }),
     });

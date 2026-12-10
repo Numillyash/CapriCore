@@ -3272,3 +3272,49 @@ test('scoped text locks concurrent turns and rechecks permission before committi
   assert.equal(service.store.snapshot().length, 0);
   assert.equal(service.active, null);
 });
+
+
+test('scoped character dialogue uses separate host persona sources and public Night City vocabulary', async () => {
+  const calls = [];
+  let ownerReads = 0, guestReads = 0;
+  const service = client({
+    persona: () => assert.fail('Ordinary owner persona must not be used by scoped dialogue'),
+    localTools: () => assert.fail('No tool discovery permitted'),
+  });
+  const adapter = {
+    allowed: () => true,
+    characterId: 'capri',
+    characterName: 'Capri',
+    ownerPersona: () => { ownerReads++; return 'OWNER_PERSONA_SECRET'; },
+    guestPersona: () => { guestReads++; return 'PUBLIC_CAPRI_PERSONA'; },
+    complete: async (messages) => { calls.push(messages); return 'Synthetic answer'; },
+  };
+  const turn = (role, text, overrides = {}) => service.sendScopedText({
+    role, scope: role === 'owner' ? 'owner' : 'c'.repeat(64),
+    requestId: randomUUID(), text, source: 'telegram',
+  }, { ...adapter, ...overrides });
+  await turn('guest', 'Привет!');
+  assert.equal(ownerReads, 0);
+  assert.equal(guestReads, 1);
+  assert.match(calls[0][0].content, /PUBLIC_CAPRI_PERSONA/);
+  assert.match(calls[0][0].content, /Night City slang/);
+  assert.match(calls[0][0].content, /чумба/);
+  assert.match(calls[0][0].content, /nova/);
+  assert.match(calls[0][0].content, /separate guest/);
+  assert.match(calls[0][0].content, /No tools, files, screens/);
+  assert(!JSON.stringify(calls[0]).includes('OWNER_PERSONA_SECRET'));
+  await turn('owner', 'Hello');
+  assert.equal(ownerReads, 1);
+  assert.match(calls[1][0].content, /OWNER_PERSONA_SECRET/);
+  assert(!JSON.stringify(calls[1]).includes('PUBLIC_CAPRI_PERSONA'));
+  await turn('guest', 'Что значит чумба?');
+  assert.equal(ownerReads, 1);
+  assert.match(calls[2][0].content, /Fictional Night City slang for context/);
+  assert(!JSON.stringify(calls[2]).includes('OWNER_PERSONA_SECRET'));
+  await turn('guest', 'Hello', {
+    characterId: 'other-character', characterName: 'Other',
+    guestPersona: () => 'PUBLIC_OTHER_PERSONA',
+  });
+  assert.match(calls[3][0].content, /PUBLIC_OTHER_PERSONA/);
+  assert(!calls[3][0].content.includes('use occasional natural Night City slang'));
+});
