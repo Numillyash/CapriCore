@@ -116,7 +116,7 @@ try {
     if (!response.ok) throw Error('Qwen4 server is not ready.');
     const data = await response.json();
     model = data?.data?.[0]?.id;
-    if (typeof model !== 'string' || !model.trim() || model.length > 1024)
+    if (typeof model !== 'string' || !model.trim() || model.length > 128 || /[\s\x00-\x1f]/u.test(model))
       throw Error('Qwen4 model ID unavailable.');
     console.log('Existing loopback inference server ready at 127.0.0.1:8081. No model will be started.');
     console.log('Only synthetic test prompts are allowed in this dedicated bot during this pilot.');
