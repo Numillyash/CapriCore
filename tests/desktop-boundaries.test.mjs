@@ -495,3 +495,32 @@ test('3D press uses the rendered surface instead of the static portrait silhouet
   pointer.endAvatar({ x: 40, y: 62 }, (part) => reactions.push(part));
   assert.deepEqual(reactions, ['right-hand']);
 });
+
+
+test('redacted Telegram connection details cross the actual Settings preload and IPC allowlist', () => {
+  const handlers = new Map();
+  const frame = { url: 'capri://desktop/settings.html' };
+  const settingsWindow = { isDestroyed: () => false, webContents: { mainFrame: frame } };
+  const event = { sender: settingsWindow.webContents, senderFrame: frame };
+  const handle = createIpcHandler(
+    { handle: (name, callback) => handlers.set(name, callback) },
+    { getWindow: () => null, getSettingsWindow: () => settingsWindow,
+      settingsUrl: frame.url, settingsChannels: SETTINGS_CHANNELS },
+  );
+  const details = { ownerId: '111', guestId: '222', proxy: { mode: 'system', uri: '' } };
+  handle('capri:telegram-connection-details', (_value, { role }) => {
+    assert.equal(role, 'settings');
+    return details;
+  });
+  let preloadApi;
+  runInNewContext(readFileSync(new URL('../apps/desktop/preload.cjs', import.meta.url), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: (_name, api) => (preloadApi = api) },
+      ipcRenderer: { invoke: (channel, ...args) => handlers.get(channel)(event, ...args) },
+    }),
+  });
+  assert.deepEqual(preloadApi.telegramConnectionDetails(), details);
+  assert.throws(() => handlers.get('capri:telegram-connection-details')({
+    ...event, senderFrame: { url: frame.url },
+  }), /Untrusted/);
+});
