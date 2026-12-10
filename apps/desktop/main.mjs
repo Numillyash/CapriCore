@@ -3364,16 +3364,17 @@ async function initializeDesktop() {
       emit: (event) => emit(event),
       complete: async (messages, signal) => {
         const data = await request('http://127.0.0.1:8081/v1/chat/completions', {
-          method: 'POST', signal, timeout: 240000, maxBytes: 262144,
+          method: 'POST', signal, timeout: 600000, maxBytes: 262144,
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ model: process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL,
-            messages, stream: false, max_tokens: 256, temperature: 0.2 }),
+            messages, stream: false, max_tokens: 2048, temperature: 0.2 }),
         });
         const choice = data?.choices?.[0], message = choice?.message;
-        if (choice?.finish_reason !== 'stop' || message?.tool_calls?.length || message?.function_call ||
+        if (!['stop','length'].includes(choice?.finish_reason) || message?.tool_calls?.length || message?.function_call ||
             typeof message?.content !== 'string' || !message.content.trim())
           throw Error('Qwen4 did not return a completed text response.');
-        return message.content;
+        return message.content + (choice.finish_reason === 'length'
+          ? '\n\n[Output limit reached / Достигнут лимит ответа.]' : '');
       },
     });
     currentChatTask = task;
@@ -9852,9 +9853,23 @@ async function initializeDesktop() {
       networkDisabled: verification && !telegramLiveVerification,
       ...(telegramLiveVerification ? { diagnostics: telegram.diagnostics() } : {}),
     }));
-    handle('capri:telegram-configure', (value, { role }) =>
-      telegramSettings('configure', value, role),
-    );
+    handle('capri:telegram-connection-details', (_value, { role }) => {
+      if (role !== 'settings' || sessionLocked || shuttingDown)
+        throw Error('Open Telegram Settings to view the connection.');
+      if (verification && !telegramLiveVerification) return null;
+      return telegram.connectionDetails();
+    });
+    handle('capri:telegram-configure', async (value, { role }) => {
+      if (role !== 'settings' || sessionLocked || shuttingDown)
+        throw Error('Open Telegram Settings to change the connection.');
+      if (verification && !telegramLiveVerification) throw Error('Offline verification.');
+      if (value?.token === '') {
+        const previous = await telegram.readConfig();
+        if (!previous) throw Error('No saved bot token.');
+        value = { ...value, token: previous.token };
+      }
+      return telegramSettings('configure', value, role);
+    });
     handle('capri:telegram-disconnect', (_value, { role }) =>
       telegramSettings('disconnect', undefined, role),
     );
