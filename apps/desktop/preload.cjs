@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld(
     telegramCommands: () => ipcRenderer.invoke('capri:telegram-commands'),
     saveTelegramCommands: (value) => ipcRenderer.invoke('capri:telegram-save-commands', value),
     telegramStatus: () => ipcRenderer.invoke('capri:telegram-status'),
+    telegramConnectionDetails: () => ipcRenderer.invoke('capri:telegram-connection-details'),
     configureTelegram: (value) => ipcRenderer.invoke('capri:telegram-configure', value),
     disconnectTelegram: () => ipcRenderer.invoke('capri:telegram-disconnect'),
     testTelegram: () => ipcRenderer.invoke('capri:telegram-test'),
