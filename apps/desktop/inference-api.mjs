@@ -1203,6 +1203,66 @@ export class InferenceApi {
     signal?.throwIfAborted();
     return true;
   }
+  /**
+   * Host-only, buffered text completion using the selected API profile.
+   * Authorization and history selection are the caller's responsibility.
+   * Do not pass an arbitrary provider, model, tools or credential from a chat.
+   */
+  async completeScopedText(messages, { signal, timeoutMs = 180000 } = {}) {
+    const config = this.config;
+    if (!config.enabled || config.setupRequired || config.authMode === 'chatgpt')
+      throw new Error('Scoped API text profile unavailable.');
+    if (!Array.isArray(messages) || messages.length < 2 || messages.length > 14 ||
+        messages[0]?.role !== 'system' || messages.at(-1)?.role !== 'user' ||
+        messages.some((row, i) => !row || Object.keys(row).sort().join(',') !== 'content,role' ||
+          row.role !== (i === 0 ? 'system' : i % 2 ? 'user' : 'assistant') ||
+          typeof row.content !== 'string' || !row.content.trim() || row.content.length > 2000 ||
+          row.content.includes('\0')) ||
+        messages.reduce((total, row) => total + row.content.length, 0) > 16000 ||
+        !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000)
+      throw new Error('Invalid scoped API text conversation.');
+    const payload = conversationReasoning({
+      messages: messages.map(({ role, content }) => ({ role, content })),
+      stream: false, temperature: 0.2,
+    }, config).request;
+    const controller = new AbortController();
+    const effective = AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]);
+    const profileSnapshot = JSON.stringify(config);
+    this.controllers.add(controller);
+    const check = () => {
+      effective.throwIfAborted();
+      if (this.config !== config || JSON.stringify(this.config) !== profileSnapshot)
+        throw new Error('Scoped API profile changed.');
+    };
+    try {
+      check();
+      const key = await this.key();
+      check();
+      const { response } = await this.upstream(payload, effective, config, key);
+      const packet = JSON.parse(await bounded(response.body, 2 * 1024 * 1024, effective));
+      check();
+      const choice = packet?.choices?.[0], message = choice?.message;
+      if (packet?.error || packet?.choices?.length !== 1 ||
+          !['stop', 'length'].includes(choice?.finish_reason) ||
+          (message?.role !== undefined && message.role !== 'assistant') ||
+          (message?.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length)) ||
+          message?.function_call != null ||
+          typeof message?.content !== 'string' || !message.content.trim())
+        throw new Error('Invalid scoped API text response.');
+      const visible = key ? message.content.replaceAll(key, '[REDACTED]') : message.content;
+      const capped = visible.length > 31000;
+      const text = capped ? visible.slice(0, 31000).replace(/[\uD800-\uDBFF]$/u, '') : visible;
+      return text + (choice.finish_reason === 'length' || capped
+        ? '\n\n[Output limit reached / Достигнут лимит ответа.]' : '');
+    } catch {
+      // Never forward provider response bodies, credentials or parse exceptions.
+      throw new Error('Scoped API completion did not finish.');
+    } finally {
+      controller.abort();
+      this.controllers.delete(controller);
+    }
+  }
+
   async upstream(payload, signal, config = this.config, key = undefined) {
     const startedAt = performance.now();
     if (hasImageInput(payload)) await this.assertImageSupport(signal, config);
