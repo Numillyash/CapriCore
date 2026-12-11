@@ -560,6 +560,9 @@ if (telegramLiveVerification && (
   !path.resolve(verificationFolder).startsWith(path.join(root, '.runtime', 'telegram-desktop-live') + path.sep)
 )) throw new Error('Telegram live verification requires an isolated desktop test profile.');
 const telegramQwen4Verification = process.argv.includes('--telegram-qwen4-verification');
+const telegramSelectedApiVerification = process.argv.includes('--telegram-selected-api-verification');
+if (telegramSelectedApiVerification && (!telegramLiveVerification || !verification || telegramQwen4Verification))
+  throw Error('Selected API verification requires the isolated Telegram live test profile.');
 if (telegramQwen4Verification && (!telegramLiveVerification || !verification ||
     typeof process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL !== 'string' ||
     !process.env.CAPRI_TELEGRAM_QWEN4_TEST_MODEL.trim() ||
@@ -896,12 +899,22 @@ async function initializeDesktop() {
         bypassCustomProtocolHandlers: true,
       }),
   });
+  if (telegramSelectedApiVerification) {
+    // Use the ordinary persisted profile selection, but never start an
+    // unselected local model or send the isolated test to an external API.
+    const selected = readApiSettings(verificationFolder);
+    if (!selected.enabled || selected.setupRequired || !selected.profileId ||
+        selected.authMode === 'chatgpt' ||
+        !isLocalApiEndpoint(URL.parse(selected.baseUrl)) ||
+        isLemonadeNpuEndpoint(URL.parse(selected.baseUrl), selected.model))
+      throw Error('Select a supported isolated loopback API profile before verification.');
+  }
   const inferenceApi = new InferenceApi({
     root: verification ? verificationFolder : root,
     storage: credentialStorage(safeStorage),
     proxySession: () => session.fromPartition('capri-inference-proxy', { cache: false }),
     chatgpt,
-    ...(verification
+    ...(verification && !telegramSelectedApiVerification
       ? {
           config: apiSettings({ setupRequired: readApiSettings(verificationFolder).setupRequired }),
         }
@@ -3376,7 +3389,7 @@ async function initializeDesktop() {
   // provider. Keep owner production dialogue closed until the ordinary
   // Desktop context/reset integration is complete (P2).
   function productionGuestDialogueAllowed(role, permitted) {
-    if (verification || role !== 'guest' || permitted !== true ||
+    if ((verification && !telegramSelectedApiVerification) || role !== 'guest' || permitted !== true ||
         sessionLocked || shuttingDown || quitting || maintenance || characterChanging ||
         musicSuspended || backendState.phase !== 'ready' || sleepService.phase !== 'awake' ||
         chatgpt.signingIn || !skillEnabled('capri.telegram') || npuDialogue ||
@@ -3456,10 +3469,10 @@ async function initializeDesktop() {
     storage: credentialStorage(safeStorage),
     enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
     dialogueAllowed: telegramDialogueAllowed,
-    executeDialogue: (!verification || telegramQwen4Verification)
+    executeDialogue: (!verification || telegramQwen4Verification || telegramSelectedApiVerification)
       ? (turn) => runScopedDialogue({ ...turn, source: 'telegram' }, telegramQwen4Verification)
       : null,
-    resetDialogue: (!verification || telegramQwen4Verification) ? ({ role, scope, signal }) => {
+    resetDialogue: (!verification || telegramQwen4Verification || telegramSelectedApiVerification) ? ({ role, scope, signal }) => {
       signal.throwIfAborted();
       if (!telegramDialogueAllowed(role, telegram.activeConfig?.guestDialogueEnabled === true) ||
           !skillEnabled('capri.telegram') || (role === 'owner' && currentChatTask)) return false;

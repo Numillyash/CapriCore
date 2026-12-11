@@ -15,6 +15,7 @@ import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from '../../packages/runtime/src/atomic-json.mjs';
 import { DEFAULT_API_OUTPUT_TOKEN_LIMIT } from '../../packages/runtime/src/config/api-output-tokens.mjs';
 import { responsePreferences } from '../../packages/skills/src/telegram/commands.mjs';
+import { InferenceApi, apiSettings } from '../../apps/desktop/inference-api.mjs';
 
 if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY ||
     !process.argv.includes('--dedicated-test-bot'))
@@ -93,14 +94,30 @@ const clockMode = process.argv.includes('--clock-notifications');
 const menuMode = process.argv.includes('--menu-memory');
 const uxMode = process.argv.includes('--menu-ux');
 const dialogueMode = process.argv.includes('--dialogue-qwen4');
+const selectedApiMode = process.argv.includes('--dialogue-selected-api');
+const apiOptions = process.argv.filter(arg => arg.startsWith('--api-url='));
+const modelOptions = process.argv.filter(arg => arg.startsWith('--model='));
+const contextOptions = process.argv.filter(arg => arg.startsWith('--context-tokens='));
+const contextTokens = contextOptions.length ? Number(contextOptions[0].slice('--context-tokens='.length)) : 32768;
+if (apiOptions.length > 1 || modelOptions.length > 1 || contextOptions.length > 1 ||
+    (!selectedApiMode && (apiOptions.length || modelOptions.length || contextOptions.length)) ||
+    (selectedApiMode && (apiOptions.length !== 1 || !Number.isInteger(contextTokens) ||
+      contextTokens < 8192 || contextTokens > 262144)))
+  throw Error('Selected API mode requires --api-url=http://127.0.0.1:PORT/v1 and optional --model=ID --context-tokens=8192..262144.');
+const selectedUrl = selectedApiMode ? URL.parse(apiOptions[0].slice('--api-url='.length)) : null;
+if (selectedApiMode && (!selectedUrl || selectedUrl.protocol !== 'http:' ||
+    selectedUrl.hostname !== '127.0.0.1' || !selectedUrl.port ||
+    selectedUrl.username || selectedUrl.password || selectedUrl.search || selectedUrl.hash ||
+    !['/v1','/v1/'].includes(selectedUrl.pathname)))
+  throw Error('Selected API verification requires an explicit IPv4 loopback OpenAI-compatible endpoint.');
 const guestDialogue = process.argv.includes('--dialogue-guest');
 const outputOptions = process.argv.filter((arg) => arg.startsWith('--output-tokens='));
 const outputTokens = outputOptions.length ? Number(outputOptions[0].slice('--output-tokens='.length)) : DEFAULT_API_OUTPUT_TOKEN_LIMIT;
-if (outputOptions.length > 1 || (outputOptions.length && !dialogueMode) ||
+if (outputOptions.length > 1 || (outputOptions.length && !dialogueMode && !selectedApiMode) ||
     !Number.isInteger(outputTokens) || outputTokens < 1 || outputTokens > 8192)
-  throw Error('--output-tokens= requires --dialogue-qwen4 and an integer from 1 to 8192.');
+  throw Error('--output-tokens= requires a dialogue mode and an integer from 1 to 8192.');
 if (guestDialogue && !dialogueMode) throw Error('--dialogue-guest requires --dialogue-qwen4.');
-if ([clockMode, menuMode, uxMode, pairingMode, dialogueMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
+if ([clockMode, menuMode, uxMode, pairingMode, dialogueMode, selectedApiMode].filter(Boolean).length > 1) throw Error('Choose a single focused live acceptance mode.');
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
 const stopController = new AbortController();
 const question = (prompt) => terminal.question(prompt, { signal: stopController.signal });
@@ -160,6 +177,34 @@ try {
     console.log('Existing loopback inference server ready at 127.0.0.1:8081. No model will be started.');
     console.log('Only synthetic test prompts are allowed in this dedicated bot during this pilot.');
   }
+  let selectedProfileId, selectedApi;
+  if (selectedApiMode) {
+    stage = 'selected-api-preflight';
+    const baseUrl = selectedUrl.origin + '/v1';
+    const response = await fetch(baseUrl + '/models', {
+      signal: AbortSignal.timeout(10000), redirect: 'error',
+    });
+    if (!response.ok) throw Error('Selected loopback API unavailable.');
+    const data = await response.json();
+    const advertised = Array.isArray(data?.data) ? data.data.map(row => row?.id).filter(id =>
+      typeof id === 'string' && id.trim() && id.length <= 128 && !/[\s\x00-\x1f]/u.test(id)) : [];
+    model = modelOptions.length ? modelOptions[0].slice('--model='.length) : advertised.length === 1 ? advertised[0] : null;
+    if (!advertised.includes(model))
+      throw Error('Select an advertised model with --model=ID.');
+    selectedApi = apiSettings({enabled:true, baseUrl, model, tools:false, vision:false,
+      contextTokens, outputTokenLimit:outputTokens});
+    // Seed only the disposable profile using the normal profile persistence.
+    // Keyless loopback requires no credential storage.
+    const api = new InferenceApi({root:folder, storage:{
+      available:async()=>false,
+      encrypt:async()=>assert.fail('No key may be saved by this test'),
+      decrypt:async()=>assert.fail('No key may be read by this test'),
+    }});
+    selectedProfileId = await api.saveProfile({name:'Selected API verification',settings:selectedApi});
+    await api.selectProfile(selectedProfileId);
+    console.log('Selected API profile saved in disposable state. No model will be started or stopped.');
+    console.log('Use synthetic guest messages only. This test exercises the ordinary provider adapter, not the Qwen pilot.');
+  }
   stage = 'launch';
   server = createServer((_request, response) => {
     response.setHeader('content-type', 'application/json');
@@ -195,7 +240,8 @@ try {
     application = await _electron.launch({
       executablePath: createRequire(import.meta.url)('electron'),
       args: [path.join(root, 'apps/desktop/main.mjs'), '--verification', '--telegram-live-verification',
-        ...(dialogueMode ? ['--telegram-qwen4-verification'] : [])],
+        ...(dialogueMode ? ['--telegram-qwen4-verification'] : []),
+        ...(selectedApiMode ? ['--telegram-selected-api-verification'] : [])],
       env,
       timeout: 60000,
     });
@@ -252,8 +298,8 @@ try {
     console.log('Save connection, enable Telegram in Skills, then return to Telegram Settings.');
   }
   console.log('Wait for automatic connected status; do not press Refresh status.');
-  if (!clockMode && !menuMode && !uxMode && !pairingMode && !dialogueMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
-  await question(clockMode || menuMode || uxMode || pairingMode || dialogueMode
+  if (!clockMode && !menuMode && !uxMode && !pairingMode && !dialogueMode && !selectedApiMode) console.log('Create and SAVE a custom command (example: acceptance, Text reply, ACCEPTANCE).');
+  await question(clockMode || menuMode || uxMode || pairingMode || dialogueMode || selectedApiMode
     ? 'Press Enter after connected status and /ping.\n'
     : 'Press Enter after connected status and /ping, custom command, test notification checks.\n');
   const status = await page.evaluate(() => window.capri.telegramStatus());
@@ -274,6 +320,7 @@ try {
     const saved = await window.capri.telegramConnectionDetails();
     return !!saved?.ownerId && document.getElementById('telegram-owner')?.value === saved.ownerId &&
       document.getElementById('telegram-guest')?.value === (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).join('\n') &&
+      document.getElementById('telegram-guest-dialogue')?.checked === (saved.guestDialogueEnabled === true) &&
       document.getElementById('telegram-proxy-mode')?.value === saved.proxy.mode &&
       document.getElementById('telegram-proxy-uri')?.value === saved.proxy.uri;
   }, undefined, { timeout: 10000 });
@@ -288,7 +335,64 @@ try {
     return (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).length;
   });
   console.log('Verified dedicated test pairing; saved guest accounts: ' + savedGuestCount);
-  if (dialogueMode) {
+  if (selectedApiMode) {
+    stage = 'selected-api-profile';
+    assert(savedGuestCount > 0, 'At least one dedicated guest account is required.');
+    const selected = await page.evaluate(() => window.capri.inferenceApiStatus());
+    assert.equal(selected.activeId, selectedProfileId);
+    const profile = selected.profiles.find(row => row.id === selected.activeId);
+    for (const key of ['model','baseUrl','contextTokens','outputTokenLimit'])
+      assert.equal(profile?.[key], selectedApi[key]);
+    assert.equal(profile.hasKey, false);
+    console.log('Active persisted API profile verified through Settings IPC.');
+    const journal = () => companionPage.evaluate(async () => (await window.capri.bootstrap()).messages);
+    const before = await journal();
+    const confirmStep = async prompt => {
+      const answer = await question(prompt + ' Type PASS to confirm actual Telegram replies: ');
+      assert.equal(answer.trim(), 'PASS');
+    };
+    const savePermission = async enabled => {
+      const checkbox=page.locator('#telegram-guest-dialogue');
+      await checkbox.setChecked(enabled);
+      const saved=await page.evaluate(()=>window.capri.telegramConnectionDetails());
+      if ((saved.guestDialogueEnabled===true)!==enabled) {
+        await page.locator('#telegram-save').click();
+        await page.waitForFunction(async wanted => {
+          const details=await window.capri.telegramConnectionDetails();
+          return details?.guestDialogueEnabled===wanted &&
+            document.getElementById('telegram-save')?.disabled===false;
+        },enabled,{timeout:60000});
+      }
+      await waitForMenu(page);
+      checkpointPairing();
+      assert.equal((await page.evaluate(()=>window.capri.telegramConnectionDetails())).guestDialogueEnabled,enabled);
+    };
+    stage = 'selected-api-denied';
+    await savePermission(false);
+    console.log('Guest permission OFF. Guest sends /ping then Hello. PONG must work; text dialogue must be denied.');
+    await confirmStep('Confirm deterministic command and text refusal.');
+    stage = 'selected-api-guest';
+    await savePermission(true);
+    const marker='GUEST_'+randomUUID().slice(0,8).toUpperCase();
+    console.log('Guest permission ON. Guest sends /new, then: My test marker is '+marker+'. Reply ACK only.');
+    console.log('Wait for ACK, then send: What is my test marker? Reply with the exact marker only.');
+    await confirmStep('Confirm actual reply '+marker+' after recall.');
+    const completed=await page.evaluate(()=>window.capri.telegramStatus());
+    assert.equal(completed.diagnostics?.dialogue?.last?.outcome,'complete');
+    assert.equal(completed.sendFailures,0);
+    assert.deepEqual(await journal(),before,'Guest dialogue must not enter the owner journal.');
+    console.log('Selected-provider guest completion and owner journal isolation PASS.');
+    stage = 'selected-api-reset';
+    console.log('Same guest sends /new, then: What is my test marker? Do not guess if you do not know.');
+    await confirmStep('Confirm reset and no recall of '+marker+'.');
+    assert.deepEqual(await journal(),before);
+    stage = 'selected-api-revoke';
+    await savePermission(false);
+    console.log('Guest sends Hello again; text must be denied. /ping must still work. Owner ordinary text dialogue is also unavailable at this stage.');
+    await confirmStep('Confirm revocation and /ping.');
+    assert.equal((await page.evaluate(()=>window.capri.telegramStatus())).sendFailures,0);
+    console.log('Isolated selected API guest acceptance PASS. Production provider adapter and permission UI tested; ordinary non-verification startup, managed native local model, and owner shared context remain unaccepted.');
+  } else if (dialogueMode) {
     stage = 'qwen4-owner';
     const ownerMarker = 'OWNER_' + randomUUID().slice(0, 8).toUpperCase();
     const telegramMarker = 'TG_' + randomUUID().slice(0, 8).toUpperCase();
@@ -507,6 +611,8 @@ try {
   if (stage === 'launch') console.error(error?.stack ?? String(error));
   else if (stage === 'pairing-cache' || stage === 'pairing-save')
     console.error('Encrypted test pairing cache unavailable. No plaintext fallback. Use --forget-test-bot to pair again after confirming the prior run is closed.');
+  else if (stage === 'selected-api-preflight')
+    console.error('Selected loopback API/profile unavailable. Check the URL and advertised model ID. No model was started or stopped.');
   else if (stage === 'qwen4-preflight')
     console.error('Existing Qwen4 server not ready at 127.0.0.1:8081. No model was started or stopped.');
   else if (stage === 'connection-details-ipc' || stage === 'connection-details-render')
