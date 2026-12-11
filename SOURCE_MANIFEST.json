@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 49399,
-      "sha256": "c276a24483fbdf92d859321157c08b453421902ae082c9351776cc4f62d7ff98"
+      "bytes": 54965,
+      "sha256": "44562c73bf923e18f6f56f63965da358d58ac76ecb3f6aaa34fd17461db91e32"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -9566,6 +9566,11 @@
       "path": "tools/verify/native/PerchRestoreProbe.cs",
       "bytes": 18665,
       "sha256": "e3979dfb7987b1564a5c110dd7818676b6e385f0e16a5faa2bb625eb656ff1a9"
+    },
+    {
+      "path": "tools/verify/prepare-telegram-owner-live.mjs",
+      "bytes": 10426,
+      "sha256": "802ed71d767322518af965bd1639663e69d5cf71a3153b0a46a371784289bb1d"
     },
     {
       "path": "tools/verify/reasoning-cases.mjs",
