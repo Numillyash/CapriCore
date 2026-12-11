@@ -552,9 +552,7 @@ export class ChatService {
       this.scopedGuests.set(scope, { scope, rows: [] });
     }
     const guest = owner ? null : this.scopedGuests.get(scope);
-    const rows = owner
-      ? this.turnHistory().filter((row) => !this.scopedOwnerContext?.get(journal)?.has(row.id))
-      : guest.rows;
+    const rows = owner ? this.turnHistory() : guest.rows;
     const history = [];
     let budget = 12000;
     // Keep only completed text pairs; omit attachments, system state and tools.
@@ -665,10 +663,13 @@ export class ChatService {
    * touching saved notes, or resetting any other guest. Trusted host only. */
   resetScopedContext({ role, scope }) {
     if (role === 'owner' && scope === 'owner') {
-      if (this.active || this.store.restoreFailed || this.store.clearing) return false;
-      this.scopedOwnerContext ??= new WeakMap();
-      this.scopedOwnerContext.set(this.store, new Set(this.store.snapshot().map((row) => row.id)));
-      return true;
+      if (this.active || this.store.restoreFailed || this.store.clearing ||
+          this.store.contextResetting || typeof this.store.excludeContext !== 'function') return false;
+      const store = this.store;
+      const active = { id: randomUUID(), controller: new AbortController(), contextReset: true };
+      this.active = active;
+      return store.excludeContext().then((saved) => saved === true && this.store === store)
+        .finally(() => { if (this.active === active) this.active = null; });
     }
     if (role !== 'guest' || typeof scope !== 'string' || !/^[a-f0-9]{64}$/u.test(scope)) return false;
     if (this.active?.scopedText && this.active.scope === scope) return false;
@@ -691,7 +692,7 @@ export class ChatService {
   }
 
   turnHistory(fresh = this.freshContext() === true) {
-    return fresh ? [] : this.store.snapshot();
+    return fresh ? [] : (this.store.contextSnapshot?.() ?? this.store.snapshot());
   }
 
   cancel(id) {
@@ -991,7 +992,7 @@ export class ChatService {
         : undefined;
     const recentOwner =
       !fresh && state.fullComputerAccess
-        ? this.store.snapshot().findLast((item) => item.role === 'user')
+        ? history.findLast((item) => item.role === 'user')
         : undefined;
     const previous =
       recentOwner && Date.now() - Date.parse(recentOwner.createdAt) <= 10 * 60_000
@@ -2589,7 +2590,7 @@ export class ChatService {
   }
 
   previousComputerTask() {
-    const history = this.store.snapshot();
+    const history = this.turnHistory();
     const owner = history.findLast((entry) => entry.role === 'user');
     const result =
       owner &&

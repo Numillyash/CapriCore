@@ -82,6 +82,7 @@ function validMessage(message) {
     message.text.length <= MAX_TEXT &&
     typeof message.createdAt === 'string' &&
     ['complete', 'streaming', 'interrupted', 'error'].includes(message.status) &&
+    (message.contextExcluded === undefined || message.contextExcluded === true) &&
     (message.avatar === undefined || (message.role === 'assistant' && validAvatar(message.avatar)))
   );
 }
@@ -133,7 +134,42 @@ export class TranscriptStore {
   }
 
   snapshot() {
-    return structuredClone(this.messages);
+    return structuredClone(this.messages.map(({ contextExcluded, ...message }) => message));
+  }
+
+  // The visible journal survives a logical new conversation. Only the host
+  // may persist the exclusion marker; it is not exposed in renderer snapshots.
+  contextSnapshot() {
+    return structuredClone(this.messages.filter((message) => !message.contextExcluded));
+  }
+
+  excludeContext() {
+    if (this.restoreFailed || this.clearing || this.contextResetting) return Promise.resolve(false);
+    return (this.contextResetting = this.excludeContextPending());
+  }
+
+  async excludeContextPending() {
+    try {
+      await this.pending;
+      const messages = this.messages.map((message) => ({ ...message, contextExcluded: true }));
+      // Do not prune archived messages merely to fit the new markers.
+      const text = HISTORY_HEAD + messages.map((message) => record(message).text).join(',') + HISTORY_TAIL;
+      if (Buffer.byteLength(text) > MAX_FILE_BYTES) return false;
+      await this.write(this.file, text);
+      this.messages = this.committedMessages = messages;
+      this.committedRevision = ++this.revision;
+      this.warning = null;
+      if (this.attachmentRevision > this.prunedAttachmentRevision) {
+        this.prunedAttachmentRevision = this.revision;
+        this.attachmentsChanged();
+      }
+      return true;
+    } catch {
+      this.warning = SAVE_WARNING;
+      return false;
+    } finally {
+      this.contextResetting = null;
+    }
   }
 
   get count() {
@@ -147,6 +183,7 @@ export class TranscriptStore {
   }
 
   flush() {
+    if (this.contextResetting) return this.contextResetting;
     if (this.clearing)
       return this.clearing.then(
         () => true,
@@ -190,6 +227,7 @@ export class TranscriptStore {
   }
 
   clear() {
+    if (this.contextResetting) throw new Error('The conversation context is being reset.');
     return (this.clearing ??= this.clearPending());
   }
 
@@ -221,7 +259,7 @@ export class TranscriptStore {
   }
 
   putMany(entries) {
-    if (this.clearing) throw new Error('The conversation is being cleared.');
+    if (this.clearing || this.contextResetting) throw new Error('The conversation is being cleared or reset.');
     if (!entries.every(validMessage)) throw new Error('Invalid transcript entry');
     const messages = this.messages.slice();
     for (let message of entries) {
@@ -232,8 +270,14 @@ export class TranscriptStore {
           characterName: this.character.name,
         };
       const index = messages.findIndex((item) => item.id === message.id);
-      if (index >= 0) messages[index] = canonicalMessage(message);
-      else messages.push(canonicalMessage(message));
+      // Only excludeContext may mark a message; updates cannot resurrect an
+      // archived row or mark a new row excluded through a caller-supplied flag.
+      const { contextExcluded: _excluded, ...visible } = message;
+      const next = canonicalMessage(visible);
+      if (index >= 0) {
+        if (messages[index].contextExcluded) next.contextExcluded = true;
+        messages[index] = next;
+      } else messages.push(next);
     }
     // Bound total history as well as each message; this is a display journal,
     // never an additional prompt/history replay into OpenClaw.

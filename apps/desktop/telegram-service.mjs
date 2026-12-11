@@ -867,7 +867,7 @@ export class TelegramService {
     return role === 'owner' ? 'owner' :
       createHash('sha256').update(JSON.stringify([config.token, config.guestId, this.dialogueEpoch])).digest('hex');
   }
-  resetDialogueContext(config, role, lang, signal) {
+  async resetDialogueContext(config, role, lang, signal) {
     const ru = lang === 'ru' || (typeof lang === 'string' && lang.startsWith('ru-'));
     const say = (en, russian) => ru ? russian : en;
     if (!this.dialogueQueue || !this.dialoguePermitted(role, config, signal) || !this.newConversationEnabled(role))
@@ -877,9 +877,9 @@ export class TelegramService {
       return say('Finish your active and waiting requests first. /cancel removes the oldest waiting request. Then use /new.',
         'Сначала завершите свои активные и ожидающие запросы. /cancel отменяет первый ожидающий запрос. Затем используйте /new.');
     try {
-      // Synchronous host operation: no inference or opportunity for an older
-      // request to commit after a successful reset. Never trust a supplied scope.
-      if (this.resetDialogue({ role, scope: this.dialogueScope(config, role), signal }) !== true)
+      // The host serializes reset with active dialogue and confirms durable
+      // owner history exclusion before success. Never trust a supplied scope.
+      if (await this.resetDialogue({ role, scope: this.dialogueScope(config, role), signal }) !== true)
         return say('Conversation is busy or unavailable. Try /new again when idle.', 'Диалог занят или недоступен. Повторите /new, когда он освободится.');
       return say('New conversation started. Previous dialogue is no longer used as context. Your settings and saved memory are unchanged.',
         'Новый диалог начат. Предыдущий диалог больше не используется как контекст. Настройки и сохранённая память не изменены.');

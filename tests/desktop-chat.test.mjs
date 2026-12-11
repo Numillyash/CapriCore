@@ -3360,7 +3360,7 @@ test('new scoped context is account local, non-destructive and shared by owner D
   await turn('guest', b, 'Guest B continuation');
   assert.match(JSON.stringify(calls.at(-1)), /GUEST_B_OLD/);
   assert(!JSON.stringify(calls.at(-1)).includes('GUEST_A_OLD'));
-  assert.equal(service.resetScopedContext({ role: 'owner', scope: 'owner' }), true);
+  assert.equal(await service.resetScopedContext({ role: 'owner', scope: 'owner' }), true);
   assert.deepEqual(service.store.snapshot(), before);
   await turn('owner', 'owner', 'OWNER_NEW');
   assert.equal(calls.at(-1).length, 2);
@@ -3368,6 +3368,13 @@ test('new scoped context is account local, non-destructive and shared by owner D
   assert.match(JSON.stringify(calls.at(-1)), /OWNER_NEW/);
   assert(!JSON.stringify(calls.at(-1)).includes('OWNER_OLD'));
   assert(service.store.snapshot().some(row => row.text === 'OWNER_OLD'));
+  const restored = client({store: new TranscriptStore(service.store.file)});
+  assert(restored.store.snapshot().some(row => row.text === 'OWNER_OLD'));
+  assert(!restored.turnHistory().some(row => row.text === 'OWNER_OLD'));
+  await restored.sendScopedText({ role:'owner', scope:'owner', source:'telegram',
+    text:'After restart', requestId:randomUUID() }, adapter);
+  assert.match(JSON.stringify(calls.at(-1)), /OWNER_NEW/);
+  assert(!JSON.stringify(calls.at(-1)).includes('OWNER_OLD'));
   await turn('guest', b, 'Guest B still intact');
   assert.match(JSON.stringify(calls.at(-1)), /GUEST_B_OLD/);
   let finish;
@@ -3425,4 +3432,38 @@ test('scoped prompt resolves delivery conflicts, localizes public slang and dist
   await turn('owner','Hello!','neutral');
   assert.match(calls.at(-1)[0].content,/Follow the owner's lead/);
   assert.match(calls.at(-1)[0].content,/cannot save, edit or verify durable memory/);
+});
+
+
+test('logical transcript reset is durable, preserves archive and fails without claiming success', async () => {
+  const file = path.join(fixtureDirectory('context-reset'), 'transcript.json');
+  let fail = false;
+  const journal = new TranscriptStore(file, {write: async (target, text) => {
+    if (fail) throw Error('Synthetic write failure');
+    writeFileSync(target, text);
+  }});
+  const entry = { id:randomUUID(), turnId:randomUUID(), role:'user', text:'OLD_MARKER',
+    status:'complete', createdAt:new Date().toISOString() };
+  assert.equal(await journal.put(entry), true);
+  fail = true;
+  assert.equal(await journal.excludeContext(), false);
+  assert.deepEqual(journal.contextSnapshot(), [entry]);
+  assert.deepEqual(new TranscriptStore(file).contextSnapshot(), [entry]);
+  fail = false;
+  const reset = journal.excludeContext();
+  assert.throws(() => journal.put({...entry,id:randomUUID()}));
+  assert.throws(() => journal.clear());
+  assert.equal(await reset, true);
+  assert.deepEqual(journal.snapshot(), [entry]);
+  assert.deepEqual(journal.contextSnapshot(), []);
+  const restored = new TranscriptStore(file);
+  assert.deepEqual(restored.snapshot(), [entry]);
+  assert.deepEqual(restored.contextSnapshot(), []);
+  await restored.put({...entry, text:'Updated archived row'});
+  assert.deepEqual(restored.contextSnapshot(), []);
+  const next = {...entry, id:randomUUID(), turnId:randomUUID(), text:'NEW_MARKER'};
+  await restored.put({...next, contextExcluded:true});
+  assert.deepEqual(restored.contextSnapshot(), [next]);
+  await restored.clear();
+  assert.deepEqual(new TranscriptStore(file).snapshot(), []);
 });
