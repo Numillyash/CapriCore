@@ -3405,6 +3405,12 @@ async function initializeDesktop() {
     executeDialogue: telegramQwen4Verification
       ? (turn) => runQwen4VerificationDialogue({ ...turn, source: 'telegram' })
       : null,
+    resetDialogue: telegramQwen4Verification ? ({ role, scope, signal }) => {
+      signal.throwIfAborted();
+      if (!qwen4DialogueAllowed(role) || !skillEnabled('capri.telegram') ||
+          (role === 'owner' && currentChatTask)) return false;
+      return chat.resetScopedContext({ role, scope });
+    } : null,
     clocksEnabled: () => skillEnabled('capri.timers'),
     memoryEnabled: () => skillEnabled('capri.owner-memory'),
     executeMemory: (requestId, command, input, signal) => {

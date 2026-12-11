@@ -527,7 +527,9 @@ export class ChatService {
       this.scopedGuests.set(scope, { scope, rows: [] });
     }
     const guest = owner ? null : this.scopedGuests.get(scope);
-    const rows = owner ? this.turnHistory() : guest.rows;
+    const rows = owner
+      ? this.turnHistory().filter((row) => !this.scopedOwnerContext?.get(journal)?.has(row.id))
+      : guest.rows;
     const history = [];
     let budget = 12000;
     // Keep only completed text pairs; omit attachments, system state and tools.
@@ -546,7 +548,7 @@ export class ChatService {
     }
     const controller = new AbortController();
     const turnSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-    this.active = { id: requestId, controller, scopedText: true };
+    this.active = { id: requestId, controller, scopedText: true, scope };
     const check = () => {
       turnSignal.throwIfAborted();
       if (allowed() !== true || this.store !== journal || (owner && journal.clearing) ||
@@ -626,6 +628,21 @@ export class ChatService {
     } finally {
       if (this.active?.id === requestId) this.active = null;
     }
+  }
+
+  /** Start a new scoped context without deleting the visible owner journal,
+   * touching saved notes, or resetting any other guest. Trusted host only. */
+  resetScopedContext({ role, scope }) {
+    if (role === 'owner' && scope === 'owner') {
+      if (this.active || this.store.restoreFailed || this.store.clearing) return false;
+      this.scopedOwnerContext ??= new WeakMap();
+      this.scopedOwnerContext.set(this.store, new Set(this.store.snapshot().map((row) => row.id)));
+      return true;
+    }
+    if (role !== 'guest' || typeof scope !== 'string' || !/^[a-f0-9]{64}$/u.test(scope)) return false;
+    if (this.active?.scopedText && this.active.scope === scope) return false;
+    this.scopedGuests?.delete(scope);
+    return true;
   }
 
   clearScopedGuest() {

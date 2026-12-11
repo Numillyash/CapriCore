@@ -3338,3 +3338,45 @@ test('scoped response preferences affect only the requested reply and preserve c
   assert.match(calls[0][0].content,/screen, temperature, processes/);
   assert.match(calls[0][0].content,/Do not invent observations/);
 });
+
+
+test('new scoped context is account local, non-destructive and shared by owner Desktop and Telegram', async () => {
+  const service = client(), calls = [];
+  const adapter = { allowed: () => true, complete: async (messages) => {
+    calls.push(messages); return 'Synthetic answer';
+  } };
+  const turn = (role, scope, text, source = 'telegram') =>
+    service.sendScopedText({ role, scope, source, text, requestId: randomUUID() }, adapter);
+  const a = 'a'.repeat(64), b = 'b'.repeat(64);
+  await turn('owner', 'owner', 'OWNER_OLD', 'desktop');
+  await turn('guest', a, 'GUEST_A_OLD');
+  await turn('guest', b, 'GUEST_B_OLD');
+  const before = service.store.snapshot();
+  assert.equal(service.resetScopedContext({ role: 'guest', scope: 'owner' }), false);
+  assert.equal(service.resetScopedContext({ role: 'guest', scope: a }), true);
+  await turn('guest', a, 'Guest A fresh');
+  assert.equal(calls.at(-1).length, 2);
+  await turn('guest', b, 'Guest B continuation');
+  assert.match(JSON.stringify(calls.at(-1)), /GUEST_B_OLD/);
+  assert(!JSON.stringify(calls.at(-1)).includes('GUEST_A_OLD'));
+  assert.equal(service.resetScopedContext({ role: 'owner', scope: 'owner' }), true);
+  assert.deepEqual(service.store.snapshot(), before);
+  await turn('owner', 'owner', 'OWNER_NEW');
+  assert.equal(calls.at(-1).length, 2);
+  await turn('owner', 'owner', 'Desktop follow-up', 'desktop');
+  assert.match(JSON.stringify(calls.at(-1)), /OWNER_NEW/);
+  assert(!JSON.stringify(calls.at(-1)).includes('OWNER_OLD'));
+  assert(service.store.snapshot().some(row => row.text === 'OWNER_OLD'));
+  await turn('guest', b, 'Guest B still intact');
+  assert.match(JSON.stringify(calls.at(-1)), /GUEST_B_OLD/);
+  let finish;
+  const running = service.sendScopedText({ role:'guest', scope:a, source:'telegram',
+    text:'Active A', requestId:randomUUID() }, {allowed:()=>true, complete:()=>new Promise(resolve=>{finish=resolve;})});
+  assert.equal(service.resetScopedContext({role:'guest',scope:a}),false);
+  assert.equal(service.resetScopedContext({role:'owner',scope:'owner'}),false);
+  assert.equal(service.resetScopedContext({role:'guest',scope:b}),true);
+  finish('Active answer');
+  await running;
+  await turn('guest', b, 'Guest B fresh');
+  assert.equal(calls.at(-1).length,2);
+});

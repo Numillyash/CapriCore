@@ -142,8 +142,8 @@ function accountId(config, role) {
 
 /** Main-process transport; only explicitly registered owner command adapters can execute native actions. */
 export class TelegramService {
-  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep, clocksEnabled = () => false, executeClock = async () => { throw Error('Clock unavailable.'); }, memoryEnabled = () => false, executeMemory = async () => { throw Error('Memory unavailable.'); }, dialogueAllowed = () => false, executeDialogue = null }) {
-    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait, clocksEnabled, executeClock, memoryEnabled, executeMemory, dialogueAllowed, executeDialogue });
+  constructor({ root, storage, enabled, fetchImpl, applyProxy = async (options) => { if (options.mode !== 'system') throw Error('Proxy transport unavailable.'); }, now = Date.now, wait = sleep, clocksEnabled = () => false, executeClock = async () => { throw Error('Clock unavailable.'); }, memoryEnabled = () => false, executeMemory = async () => { throw Error('Memory unavailable.'); }, dialogueAllowed = () => false, executeDialogue = null, resetDialogue = null }) {
+    Object.assign(this, { storage, enabled, fetchImpl, applyProxy, now, wait, clocksEnabled, executeClock, memoryEnabled, executeMemory, dialogueAllowed, executeDialogue, resetDialogue });
     this.file = path.join(root, 'data/secrets/telegram.json');
     this.cursorRoot = path.join(root, 'data/desktop/telegram');
     this.commandsFile = path.join(this.cursorRoot, 'commands.json');
@@ -233,7 +233,8 @@ export class TelegramService {
         states.set(id, state);
         if (role === 'owner') this.menuRoles.owner = state;
       };
-      const desired = menuCommands(commands, role, clocksEnabled, memoryEnabled, this.language(scoped, role));
+      const desired = menuCommands(commands, role, clocksEnabled, memoryEnabled,
+        this.language(scoped, role), this.newConversationEnabled(role));
       const key = JSON.stringify(desired);
       const previous = cache.get(id);
       if (previous?.key === key && previous.ok) { setStatus('synced'); return true; }
@@ -718,7 +719,8 @@ export class TelegramService {
       memoryAccess: role === 'owner' && !!config && this.memoryAccess(config),
       notificationsEnabled: role === 'owner' && !!config && this.notificationState(config).enabled,
       languageMode: config ? this.languagePreference(config, role).mode : 'auto',
-      response: config ? this.responsePreference(config, role) : undefined });
+      response: config ? this.responsePreference(config, role) : undefined,
+      newConversationEnabled: this.newConversationEnabled(role) });
   }
   async retireKeyboard(config, role, id, signal) {
     if (!id) return;
@@ -797,6 +799,7 @@ export class TelegramService {
     return { text: '/' + pending.command + ' ' + message.text.trim() };
   }
   async dispatchText(text, role, lang, config, requestId, signal) {
+    if (text.trim() === '/new') return this.resetDialogueContext(config, role, lang, signal);
     return await this.memoryReply(text, role, lang, config, requestId, signal)
       ?? this.notificationReply(text, role, lang, config) ?? await nativeClockReply(text, {
         role, lang, enabled: this.clocksEnabled(), execute: this.executeClock, requestId, signal,
@@ -854,6 +857,34 @@ export class TelegramService {
     }
   }
 
+  newConversationEnabled(role) {
+    return typeof this.resetDialogue === 'function' && typeof this.executeDialogue === 'function' &&
+      this.dialogueAllowed(role) === true;
+  }
+  dialogueScope(config, role) {
+    return role === 'owner' ? 'owner' :
+      createHash('sha256').update(JSON.stringify([config.token, config.guestId, this.dialogueEpoch])).digest('hex');
+  }
+  resetDialogueContext(config, role, lang, signal) {
+    const ru = lang === 'ru' || (typeof lang === 'string' && lang.startsWith('ru-'));
+    const say = (en, russian) => ru ? russian : en;
+    if (!this.dialogueQueue || !this.dialoguePermitted(role, config, signal) || !this.newConversationEnabled(role))
+      return say('New conversation is unavailable.', 'Новый диалог недоступен.');
+    const state = this.dialogueQueue.status(accountId(config, role));
+    if (state.active || state.queued)
+      return say('Finish your active and waiting requests first. /cancel removes the oldest waiting request. Then use /new.',
+        'Сначала завершите свои активные и ожидающие запросы. /cancel отменяет первый ожидающий запрос. Затем используйте /new.');
+    try {
+      // Synchronous host operation: no inference or opportunity for an older
+      // request to commit after a successful reset. Never trust a supplied scope.
+      if (this.resetDialogue({ role, scope: this.dialogueScope(config, role), signal }) !== true)
+        return say('Conversation is busy or unavailable. Try /new again when idle.', 'Диалог занят или недоступен. Повторите /new, когда он освободится.');
+      return say('New conversation started. Previous dialogue is no longer used as context. Your settings and saved memory are unchanged.',
+        'Новый диалог начат. Предыдущий диалог больше не используется как контекст. Настройки и сохранённая память не изменены.');
+    } catch {
+      return say('New conversation could not be started.', 'Не удалось начать новый диалог.');
+    }
+  }
   dialoguePermitted(role, config, signal) {
     return !!config && !signal.aborted && !this.closed && this.enabled() && this.accounts?.get(accountId(config, role)) === config &&
       typeof this.executeDialogue === 'function' && this.dialogueAllowed(role) === true;
@@ -879,8 +910,7 @@ export class TelegramService {
       const result = await this.executeDialogue({
         role: job.role, requestId: job.id, text: job.text,
         response: this.responsePreference(config, job.role),
-        scope: job.role === 'owner' ? 'owner' :
-          createHash('sha256').update(JSON.stringify([config.token, config.guestId, this.dialogueEpoch])).digest('hex'),
+        scope: this.dialogueScope(config, job.role),
         signal,
       });
       if (result?.status !== 'complete') throw Error('Unconfirmed dialogue result.');

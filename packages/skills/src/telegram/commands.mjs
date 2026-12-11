@@ -75,7 +75,7 @@ export function responsePreferences(value) {
     [key, choices.includes(value?.[key]) ? value[key] : choices[0]]));
 }
 
-export function menuCommands(custom, role, clocksEnabled = false, memoryEnabled = false, lang = 'en') {
+export function menuCommands(custom, role, clocksEnabled = false, memoryEnabled = false, lang = 'en', newConversationEnabled = false) {
   if (!['owner', 'guest'].includes(role)) return [];
   const say = (en, ru) => isRussian(lang) ? ru : en;
   return [
@@ -86,6 +86,7 @@ export function menuCommands(custom, role, clocksEnabled = false, memoryEnabled 
     { command: 'status', description: say('Show connection status', 'Статус подключения') },
     { command: 'language', description: say('Bot interface language', 'Язык интерфейса бота') },
     { command: 'response', description: say('Personal response settings', 'Личные настройки ответов') },
+    ...(newConversationEnabled ? [{ command: 'new', description: say('Start a new conversation', 'Начать новый диалог') }] : []),
     ...(role === 'owner' && clocksEnabled ? [{ command: 'clock', description: say('Timers and reminders', 'Таймеры и напоминания') }] : []),
     ...(role === 'owner' && memoryEnabled ? [{ command: 'memory', description: say('Ordinary owner memory', 'Обычная память владельца') }] : []),
     ...(visibleCustom(custom, role).length ? [{ command: 'custom', description: say('Custom commands', 'Свои команды') }] : []),
@@ -97,7 +98,7 @@ const visibleCustom = (custom, role) => custom.filter((row) =>
 export const MENU_ROUTES = Object.freeze({ '/start': 'home', '/help': 'home', '/menu': 'home', '/clock': 'clock', '/memory': 'memory', '/custom': 'custom', '/language': 'language', '/response': 'response' });
 
 /** Menu rendering and callback allowlist are derived from the same current capability snapshot. */
-export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false, memoryAccess = false, notificationsEnabled = false, languageMode = 'auto', response = {} }) {
+export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = false, memoryEnabled = false, memoryAccess = false, notificationsEnabled = false, languageMode = 'auto', response = {}, newConversationEnabled = false }) {
   if (!['owner', 'guest'].includes(role)) return null;
   const ru = isRussian(lang), say = (en, russian) => ru ? russian : en;
   const rows = [], actions = {};
@@ -127,6 +128,7 @@ export function inlineMenu(page, { role, lang, custom = [], clocksEnabled = fals
     if (customRows.length) rows.push([nav(say('⚙ Custom commands', '⚙ Свои команды'), 'custom')]);
     rows.push([nav(say('🌐 Language', '🌐 Язык'), 'language')]);
     rows.push([nav(say('💬 Response settings', '💬 Настройки ответов'), 'response')]);
+    if (newConversationEnabled) rows.push([act(say('New conversation', 'Новый диалог'), 'new')]);
     rows.push([act(say('Connection check', 'Проверка связи'), 'ping'), act(say('Status', 'Статус'), 'status')]);
   } else if (page === 'language') {
     text = say('Bot interface language: ', 'Язык интерфейса бота: ') + languageMode +
@@ -228,7 +230,7 @@ const memoryCommands = [
   { command: 'memories', description: 'List recent ordinary saved facts' },
 ];
 export const MEMORY_COMMAND_NAMES = Object.freeze(memoryCommands.map(({ command }) => command));
-export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES, 'menu', 'clock', 'memory', 'custom', 'language', 'lang_auto', 'lang_ru', 'lang_en', 'response', 'cancel']);
+export const NATIVE_COMMAND_NAMES = Object.freeze([...CLOCK_COMMAND_NAMES, ...NOTIFICATION_COMMAND_NAMES, ...MEMORY_COMMAND_NAMES, 'menu', 'clock', 'memory', 'custom', 'language', 'lang_auto', 'lang_ru', 'lang_en', 'response', 'cancel', 'new']);
 const isRussian = (language) => typeof language === 'string' && (language === 'ru' || language.startsWith('ru-'));
 const clockId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const active = (object) => ['running', 'paused', 'due'].includes(object.state);

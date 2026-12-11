@@ -268,3 +268,17 @@ test('response menu is localized, exposes only fixed personal preferences and ne
   }
   assert.deepEqual(responsePreferences({style:'shell',length:12,followups:'always'}),{style:'default',length:'auto',followups:'necessary'});
 });
+
+
+test('new conversation is localized and visible only with trusted reset capability', async () => {
+  const { inlineMenu, NATIVE_COMMAND_NAMES } = await import('../packages/skills/src/telegram/commands.mjs');
+  for (const role of ['owner','guest']) {
+    assert(!menuCommands([],role).some(row=>row.command==='new'));
+    assert.equal(menuCommands([],role,false,false,'ru',true).find(row=>row.command==='new').description,'Начать новый диалог');
+    assert.equal(inlineMenu('home',{role,lang:'en',newConversationEnabled:true}).actions['capri:a:new'].command,'/new');
+    assert(!inlineMenu('home',{role,lang:'en'}).actions['capri:a:new']);
+  }
+  assert(NATIVE_COMMAND_NAMES.includes('new'));
+  const custom=[{name:'new',action:'reply',access:'all',text:'Not a reset'}];
+  assert(!menuCommands(custom,'guest').some(row=>row.command==='custom'));
+});

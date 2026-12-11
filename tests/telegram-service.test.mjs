@@ -730,3 +730,43 @@ test('five-message burst runs in FIFO order without parallel inference, with acc
   assert.deepEqual(queue.status('111'),{active:false,queued:false,queuedCount:0});
   queue.close();
 });
+
+
+test('new conversation command checks account-local queue and host permission without inference', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-new-'));
+  const resets = [];
+  let allowed = true, confirmed = true;
+  const service = new TelegramService({root, enabled:()=>true, dialogueAllowed:()=>allowed,
+    executeDialogue:()=>assert.fail('Reset must not call inference'),
+    resetDialogue: input => {resets.push(input); return confirmed;}});
+  const owner = {token:'123:'+'a'.repeat(30),ownerId:'111',guestId:''};
+  const a = {...owner,guestId:'222'}, b = {...owner,guestId:'333'};
+  service.accounts = new Map([['111',owner],['222',a],['333',b]]);
+  service.dialogueEpoch = 'synthetic-epoch';
+  service.dialogueQueue = createDialogueQueue(()=>assert.fail('No inference expected'));
+  const signal = new AbortController().signal;
+  const invoke = (config,role,lang='en') => service.dispatchText('/new',role,lang,config,'telegram:123:9',signal);
+  try {
+    assert.match(await invoke(a,'guest'),/New conversation started/);
+    assert.equal(resets[0].scope, service.dialogueScope(a,'guest'));
+    assert.match(resets[0].scope,/^[a-f0-9]{64}$/u);
+    assert.match(await invoke(b,'guest','ru'),/Новый диалог начат/);
+    assert.notEqual(resets[0].scope,resets[1].scope);
+    assert.equal(service.dialogueQueue.submit({id:'telegram:123:1',role:'guest',account:'222',text:'Pending'}),'accepted');
+    assert.match(await invoke(a,'guest'),/Finish your active and waiting requests/);
+    assert.equal(resets.length,2);
+    assert.match(await invoke(b,'guest'),/New conversation started/);
+    assert.match(await invoke(owner,'owner'),/New conversation started/);
+    assert.equal(resets.at(-1).scope,'owner');
+    confirmed=false;
+    assert.match(await invoke(owner,'owner'),/busy or unavailable/);
+    allowed=false;
+    assert.match(await invoke(b,'guest'),/unavailable/);
+    assert.match(await invoke({...a},'guest'),/unavailable/);
+    assert.equal(resets.length,5);
+    assert.equal(service.dialogueQueue.status('222').queuedCount,1);
+  } finally {
+    service.dialogueQueue.close();
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
