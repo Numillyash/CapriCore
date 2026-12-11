@@ -53,7 +53,7 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
     assert.throws(()=>service.saveCommands([{...custom[0],action:'shell'}]));
     const saved=await service.configure(cfg);
     assert(saved.configured&&!saved.enabled);
-    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222'], proxy:{mode:'system',uri:''} });
+    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222'], guestDialogueEnabled:false, proxy:{mode:'system',uri:''} });
     assert(!JSON.stringify(await service.connectionDetails()).includes(cfg.token));
     assert(!JSON.stringify(saved).includes(cfg.token));
     assert(!fs.readFileSync(service.file,'utf8').includes(cfg.token));
@@ -538,7 +538,7 @@ test('native dialogue transport passes trusted scoped requests without blocking 
     assert(sends.some((row) => row.chat_id === '333' && row.text === 'Second guest answer'));
     assert(!sends.some((row) => row.chat_id === '222' && row.text === 'Second guest answer'));
     assert(!sends.some((row) => row.chat_id === '333' && row.text === 'Guest answer'));
-    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222','333'], proxy:{mode:'system',uri:''} });
+    assert.deepEqual(await service.connectionDetails(), { ownerId:'111', guestIds:['222','333'], guestDialogueEnabled:false, proxy:{mode:'system',uri:''} });
     assert.deepEqual(turns[0].response, {style:'default',length:'auto',followups:'necessary'});
     assert.deepEqual(turns[1].response, {style:'default',length:'auto',followups:'necessary'});
     assert.equal(turns[0].scope, 'owner');
@@ -649,12 +649,12 @@ test('encrypted multi-guest pairing survives fresh service instances, legacy mig
     fs.mkdirSync(path.dirname(service.file), { recursive:true });
     fs.writeFileSync(service.file, JSON.stringify({schemaVersion:1,
       ciphertext:(await storage.encrypt(JSON.stringify({token,ownerId:'111',guestId:'222'}))).toString('base64')}));
-    assert.deepEqual(await service.connectionDetails(), {ownerId:'111',guestIds:['222'],proxy});
+    assert.deepEqual(await service.connectionDetails(), {ownerId:'111',guestIds:['222'],guestDialogueEnabled:false,proxy});
     const guestIds = ['222','333','444'];
-    await service.configure({token,ownerId:'111',guestIds,proxy});
+    await service.configure({token,ownerId:'111',guestIds,proxy,guestDialogueEnabled:true});
     await service.close();
     service = make();
-    assert.deepEqual(await service.connectionDetails(), {ownerId:'111',guestIds,proxy});
+    assert.deepEqual(await service.connectionDetails(), {ownerId:'111',guestIds,guestDialogueEnabled:true,proxy});
     assert.deepEqual((await service.readConfig()).guestIds, guestIds);
     assert(!Object.hasOwn(await service.readConfig(), 'guestId'));
     const record = JSON.parse(fs.readFileSync(service.file,'utf8'));
@@ -666,6 +666,7 @@ test('encrypted multi-guest pairing survives fresh service instances, legacy mig
     await service.close();
     service = make();
     assert.deepEqual((await service.connectionDetails()).guestIds, ['222','444']);
+    assert.equal((await service.connectionDetails()).guestDialogueEnabled, false);
   } finally { await service.close(); fs.rmSync(root,{recursive:true,force:true}); }
 });
 
@@ -769,4 +770,52 @@ test('new conversation command checks account-local queue and host permission wi
     service.dialogueQueue.close();
     fs.rmSync(root,{recursive:true,force:true});
   }
+});
+
+
+test('guest dialogue permission is explicit, and obsolete generated content never reaches a still-paired recipient', async () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'capri-telegram-dialogue-policy-'));
+  const config={token:'123:'+'a'.repeat(30),ownerId:'111',guestId:'222',guestDialogueEnabled:false};
+  const sent=[], signal=new AbortController().signal;
+  let calls=0, delivery=true, available=true;
+  const service=new TelegramService({root,enabled:()=>true,
+    dialogueAllowed:(role,permitted)=>role==='guest'&&permitted&&available,
+    executeDialogue:async()=>{calls++;return {status:'complete',text:'Sensitive stale answer',deliveryAllowed:()=>delivery};},
+    resetDialogue:()=>true,
+  });
+  service.send=async(_config,_role,text)=>{sent.push(text);return {message_id:1};};
+  service.retireDialogueReceipt=async()=>{};
+  service.activeConfig=config;
+  service.accounts=new Map([['222',config]]);
+  service.dialogueEpoch='test';
+  service.dialogueQueue=createDialogueQueue(()=>assert.fail('Only explicit runDialogue in this test'));
+  const job={role:'guest',account:'222',id:'telegram:123:1',text:'Hello'};
+  try{
+    assert.equal(service.newConversationEnabled('guest'),false);
+    assert.equal(await service.handleDialogueText('Hello','guest','en',config,job.id,signal),true);
+    assert.match(sent.at(-1),/disabled or unavailable/);
+    await service.runDialogue(job,config,signal);
+    assert.equal(calls,0);
+    assert.match(sent.at(-1),/did not complete/);
+    config.guestDialogueEnabled=true;
+    assert.equal(service.newConversationEnabled('guest'),true);
+    assert.equal(service.newConversationEnabled('owner'),false);
+    delivery=false;
+    await service.runDialogue(job,config,signal);
+    assert.equal(calls,1);
+    assert.match(sent.at(-1),/did not complete/);
+    assert(!sent.includes('Sensitive stale answer'));
+    delivery=true;
+    await service.runDialogue(job,config,signal);
+    assert.equal(calls,2);
+    assert.equal(sent.at(-1),'Sensitive stale answer');
+    available=false;
+    await service.runDialogue(job,config,signal);
+    assert.equal(calls,2);
+    assert.match(sent.at(-1),/did not complete/);
+    const count=sent.length;
+    service.accounts.clear();
+    await service.runDialogue(job,config,signal);
+    assert.equal(sent.length,count);
+  } finally {service.dialogueQueue.close();await service.close();fs.rmSync(root,{recursive:true,force:true});}
 });

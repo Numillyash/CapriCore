@@ -7,7 +7,8 @@ export function guestIds(config) {
 }
 export function validConfiguration(v) {
   if (!v || typeof v !== 'object' ||
-      !['guestId,ownerId,token','guestId,ownerId,proxy,token','guestIds,ownerId,token','guestIds,ownerId,proxy,token'].includes(Object.keys(v).sort().join(',')) ||
+      !['guestId,ownerId,token','guestId,ownerId,proxy,token','guestIds,ownerId,token','guestIds,ownerId,proxy,token'].includes(Object.keys(v).filter(key => key !== 'guestDialogueEnabled').sort().join(',')) ||
+      (Object.hasOwn(v, 'guestDialogueEnabled') && typeof v.guestDialogueEnabled !== 'boolean') ||
       !validProxy(v.proxy) || typeof v.token !== 'string' ||
       !/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(v.token) || !positiveId(v.ownerId)) return false;
   if (Object.hasOwn(v, 'guestIds') ? !Array.isArray(v.guestIds) : typeof v.guestId !== 'string') return false;

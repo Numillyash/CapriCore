@@ -3372,13 +3372,60 @@ async function initializeDesktop() {
       tools: false, vision: false, contextTokens: 131072, outputTokenLimit: pilotOutputTokens,
     }),
   }) : null;
+  // Stage P1b: the isolated guest route can use the normal selected
+  // provider. Keep owner production dialogue closed until the ordinary
+  // Desktop context/reset integration is complete (P2).
+  function productionGuestDialogueAllowed(role, permitted) {
+    if (verification || role !== 'guest' || permitted !== true ||
+        sessionLocked || shuttingDown || quitting || maintenance || characterChanging ||
+        musicSuspended || backendState.phase !== 'ready' || sleepService.phase !== 'awake' ||
+        chatgpt.signingIn || !skillEnabled('capri.telegram') || npuDialogue ||
+        inferenceApi.config.setupRequired || inferenceApi.config.authMode === 'chatgpt' ||
+        rt.remote !== inferenceApi.config) return false;
+    return rt.remote.enabled || !settings.modelSetupRequired;
+  }
+  function telegramDialogueAllowed(role, permitted) {
+    return telegramQwen4Verification ? qwen4DialogueAllowed(role) :
+      productionGuestDialogueAllowed(role, permitted);
+  }
   async function runQwen4VerificationDialogue(turn) {
-    if (!qwen4DialogueAllowed(turn.role) || currentChatTask || chat.active)
-      throw new SubmissionError('busy', 'The isolated dialogue is unavailable or busy.');
-    const allowed = () => qwen4DialogueAllowed(turn.role) &&
-      (turn.source === 'desktop' || skillEnabled('capri.telegram'));
+    return runScopedDialogue(turn, true);
+  }
+  async function runScopedDialogue(turn, pilot = false) {
+    const selectedProfile = profile;
+    const selectedConfig = inferenceApi.config;
+    const selectedTransport = telegram.controller;
+    const allowed = () =>
+      (pilot
+        ? qwen4DialogueAllowed(turn.role)
+        : productionGuestDialogueAllowed(turn.role, telegram.activeConfig?.guestDialogueEnabled === true) &&
+          profile === selectedProfile && inferenceApi.config === selectedConfig &&
+          telegram.controller === selectedTransport) &&
+      (turn.source === 'desktop' || skillEnabled('capri.telegram')) &&
+      !turn.signal?.aborted;
+    if (!allowed() || currentChatTask || chat.active ||
+        (!pilot && (localInferenceTasks || visualTurn || modelWarmup ||
+          voice.generating || initiative.active || avatarClickReactions?.active ||
+          voiceTraining.busy() || speechInstaller.busy('recognition'))))
+      throw new SubmissionError('busy', 'The scoped dialogue is unavailable or busy.');
+    if (!pilot) {
+      initiative.activity();
+      screenObservation?.activity();
+    }
     const complete = scopedDialogueProvider({
-      api: pilotInference, allowed, temperature: settings.generation.temperature, timeoutMs: 600000,
+      api: pilot ? pilotInference : inferenceApi,
+      ...(!pilot && !rt.remote.enabled ? {
+        local: { url: rt.inferenceUrl, model: settings.model, contextTokens: settings.contextTokens },
+        prepareLocal: (signal) => prepareLocalModel(
+          () => ensureLanguageModelReady({
+            url: rt.inferenceUrl, model: settings.model,
+            modelCapabilities: settings.modelCapabilities, contextTokens: settings.contextTokens,
+            acceleration: settings.acceleration, cpuThreads: settings.cpuThreads,
+          }, { signal }),
+          signal,
+        ),
+      } : {}),
+      allowed, temperature: settings.generation.temperature, timeoutMs: 600000,
     });
     const task = chat.sendScopedText(turn, {
       allowed, characterName: profile.name, characterId: profile.characterId,
@@ -3392,26 +3439,33 @@ async function initializeDesktop() {
         prioritizeStyle: true,
       }),
       emit: (event) => emit(event),
-      complete,
+      complete: pilot ? complete : async (messages, signal) => {
+        await mutedVoiceResidency.release();
+        signal.throwIfAborted();
+        return complete(messages, signal);
+      },
     });
     currentChatTask = task;
-    try { return await task; }
-    finally { if (currentChatTask === task) currentChatTask = null; }
+    try {
+      const result = await task;
+      return { ...result, deliveryAllowed: allowed };
+    } finally { if (currentChatTask === task) currentChatTask = null; }
   }
   const telegram = new TelegramService({
     root: verification ? verificationFolder : root,
     storage: credentialStorage(safeStorage),
     enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
-    dialogueAllowed: (role) => qwen4DialogueAllowed(role),
-    executeDialogue: telegramQwen4Verification
-      ? (turn) => runQwen4VerificationDialogue({ ...turn, source: 'telegram' })
+    dialogueAllowed: telegramDialogueAllowed,
+    executeDialogue: (!verification || telegramQwen4Verification)
+      ? (turn) => runScopedDialogue({ ...turn, source: 'telegram' }, telegramQwen4Verification)
       : null,
-    resetDialogue: telegramQwen4Verification ? ({ role, scope, signal }) => {
+    resetDialogue: (!verification || telegramQwen4Verification) ? ({ role, scope, signal }) => {
       signal.throwIfAborted();
-      if (!qwen4DialogueAllowed(role) || !skillEnabled('capri.telegram') ||
-          (role === 'owner' && currentChatTask)) return false;
+      if (!telegramDialogueAllowed(role, telegram.activeConfig?.guestDialogueEnabled === true) ||
+          !skillEnabled('capri.telegram') || (role === 'owner' && currentChatTask)) return false;
       return chat.resetScopedContext({ role, scope });
     } : null,
+    onDialogueClosed: () => chat.clearScopedGuest(),
     clocksEnabled: () => skillEnabled('capri.timers'),
     memoryEnabled: () => skillEnabled('capri.owner-memory'),
     executeMemory: (requestId, command, input, signal) => {
@@ -3443,10 +3497,7 @@ async function initializeDesktop() {
   });
   skills.register(telegramSkill, {
     start: () => telegram.start(),
-    stop: async () => {
-      await telegram.stop();
-      if (telegramQwen4Verification) chat.clearScopedGuest();
-    },
+    stop: () => telegram.stop(),
     snapshot: () => telegram.snapshot(),
     configure: (input, operation) => telegram.configure(input, operation),
     disconnect: () => telegram.disconnect(),
@@ -12632,6 +12683,8 @@ async function initializeDesktop() {
           privateMemory.lock();
           minimizedChip?.hide();
           sessionLocked = true;
+          if (chat.active?.scopedText) chat.cancel();
+          chat.clearScopedGuest();
           if (cameraPreview) syncCameraPreview();
           void callCamera.stop();
           chess?.stop();
@@ -12647,6 +12700,8 @@ async function initializeDesktop() {
         powerMonitor.on('suspend', () => {
           wildPranks.pause();
           musicSuspended = true;
+          if (chat.active?.scopedText) chat.cancel();
+          chat.clearScopedGuest();
           void callCamera.stop();
           chess?.stop();
           stopMicrophoneMonitor();

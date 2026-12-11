@@ -9,6 +9,9 @@ const status = { configured: true, enabled: true, phase: 'connected', sendFailur
 const message = (id) => ({ chat: { id, type: 'private' }, from: { id, is_bot: false }, date: 101, text: '/ping' });
 test('strict config and sender authorization', () => {
   assert(validConfiguration(config));
+  assert(validConfiguration({...config,guestDialogueEnabled:true}));
+  assert(validConfiguration({...config,guestDialogueEnabled:false}));
+  assert(!validConfiguration({...config,guestDialogueEnabled:'true'}));
   for (const invalid of [{...config, guestId:'111'}, {...config, token:'bad'}, {...config, extra:true}, {...config, ownerId:'111x'}]) assert(!validConfiguration(invalid));
   assert.equal(roleFor(message(111),config,100),'owner');
   assert.equal(roleFor(message(222),config,100),'guest');
@@ -32,6 +35,7 @@ test('SDK denies model/companion/telegram configuration and releases ports', asy
   const call=(command,input,source)=>core.call({skillId:'capri.telegram',command,input},{source});
   for(const source of ['tool','chat','companion','telegram','guest']) {
     assert.throws(()=>call('configure',config,source),/cannot invoke/);
+    assert.throws(()=>call('configure',{...config,guestDialogueEnabled:true},source),/cannot invoke/);
     assert.throws(()=>call('test',undefined,source),/cannot invoke/);
     assert.throws(()=>call('saveCommands',[],source),/cannot invoke/);
     assert.throws(()=>call('listCommands',undefined,source),/cannot invoke/);
@@ -243,10 +247,11 @@ test('Settings restores the entire redacted guest list and displays its saved co
   panel.value = {configured:true};
   panel.statusEpoch = 0;
   panel.api = {telegramConnectionDetails: async () => ({
-    ownerId:'111',guestIds:['222','333','444'],proxy:{mode:'system',uri:''},
+    ownerId:'111',guestIds:['222','333','444'],guestDialogueEnabled:true,proxy:{mode:'system',uri:''},
   })};
   await panel.loadConnectionDetails();
   assert.equal(panel.get('guest').value,'222\n333\n444');
+  assert.equal(panel.get('guest-dialogue').checked,true);
   assert.equal(panel.get('guest-status').textContent,'Saved guest accounts: 3');
   assert.deepEqual(parseGuestIds('222,333\n444'),['222','333','444']);
   assert.deepEqual(savedGuestIds({guestId:'222'}),['222']);

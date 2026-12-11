@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export function commandSavePlan(rows, originals) {
-  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock','notify_on','notify_off','notifications','memory_on','memory_off','remember','recall','memories','menu','clock','memory','custom','language','lang_auto','lang_ru','lang_en','response','cancel']);
+  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock','notify_on','notify_off','notifications','memory_on','memory_off','remember','recall','memories','menu','clock','memory','custom','language','lang_auto','lang_ru','lang_en','response','cancel','new']);
   const entries = rows.map((row,index) => {
     const original = originals.get(row);
     const candidate = {...row, name:row.name.trim().replace(/^\//,'')};
@@ -86,6 +86,8 @@ export class TelegramPanel {
         <textarea id="telegram-guest" rows="3" maxlength="320" spellcheck="false" autocomplete="off" data-untranslated aria-describedby="telegram-guest-hint"></textarea>
         <p id="telegram-guest-hint">Enter up to 16 numeric guest IDs separated by commas or new lines. Leave empty for owner-only access. Each guest has a separate chat.</p>
         <p id="telegram-guest-status" class="telegram-feedback" role="status"></p>
+        <label><input id="telegram-guest-dialogue" type="checkbox">Allow guest text conversations (preview)</label>
+        <p>Guests use the selected language model, including an external API if selected. Their chats are separate and have no access to owner memory or tools. Save the connection to apply this permission. Owner text conversations in ordinary mode are not available yet.</p>
         <label for="telegram-proxy-mode">Proxy mode</label>
         <select id="telegram-proxy-mode"><option value="system">System proxy</option><option value="direct">Direct connection</option><option value="explicit">Manual proxy</option></select>
         <label for="telegram-proxy-uri">Proxy URL (HTTP, HTTPS or SOCKS5)</label>
@@ -111,7 +113,7 @@ export class TelegramPanel {
         <div id="telegram-command-list"></div>
         <p id="telegram-commands-result" class="telegram-feedback" role="status"></p>
         <div class="settings-actions"><button id="telegram-add-command" type="button">Add command</button><button id="telegram-save-commands" type="button">Save commands</button></div>
-        <p>Preview: connection and commands only. Guest accounts cannot access owner conversation, memory, files or computer controls.</p>
+        <p>Guest accounts cannot access owner conversation, memory, files or computer controls.</p>
         <p>Stop other polling applications using this bot before enabling Telegram.</p>
       </div></div>`;
     document.getElementById('companion').append(this.panel);
@@ -134,6 +136,7 @@ export class TelegramPanel {
       this.get(id).removeAttribute('aria-invalid');
       this.get('connection-error').textContent = '';
     });
+    this.get('guest-dialogue').onchange = () => { this.connectionDirty = true; };
     this.get('proxy-mode').onchange = () => { this.connectionDirty = true; this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit'; };
     this.get('save').onclick = () => {
       if (this.busy) return;
@@ -141,6 +144,7 @@ export class TelegramPanel {
         token: this.get('token').value.trim(),
         ownerId: this.get('owner').value.trim(),
         guestIds: parseGuestIds(this.get('guest').value),
+        guestDialogueEnabled: this.get('guest-dialogue').checked === true,
         proxy: { mode: this.get('proxy-mode').value, uri: this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '' },
       };
       for (const id of ['token','owner','guest','proxy-uri']) this.get(id).removeAttribute('aria-invalid');
@@ -165,6 +169,7 @@ export class TelegramPanel {
         try { saved = await api.telegramConnectionDetails(); } catch { /* report below */ }
         if (!saved || saved.ownerId !== input.ownerId ||
             JSON.stringify(savedGuestIds(saved)) !== JSON.stringify(input.guestIds) ||
+            (saved.guestDialogueEnabled === true) !== input.guestDialogueEnabled ||
             saved.proxy?.mode !== input.proxy.mode || saved.proxy?.uri !== input.proxy.uri) {
           this.connectionDirty = true;
           this.get('guest-status').dataset.tone = 'warning';
@@ -182,6 +187,7 @@ export class TelegramPanel {
       const status = await api.disconnectTelegram();
       this.get('token').value = this.get('owner').value = this.get('guest').value = '';
       this.get('guest-status').textContent = '';
+      this.get('guest-dialogue').checked = false;
       this.connectionDirty = false;
       this.get('proxy-mode').value = 'system';
       this.get('proxy-uri').value = '';
@@ -457,6 +463,7 @@ export class TelegramPanel {
         this.get('owner').value = saved.ownerId;
         this.get('guest').value = savedGuestIds(saved).join('\n');
         this.showSavedGuests(saved);
+        this.get('guest-dialogue').checked = saved.guestDialogueEnabled === true;
         this.get('proxy-mode').value = saved.proxy.mode;
         this.get('proxy-uri').value = saved.proxy.uri;
         this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';
