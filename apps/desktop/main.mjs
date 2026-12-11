@@ -12,6 +12,7 @@ import { avatarSkill } from '../../packages/skills/src/avatar/index.mjs';
 import { discordPresenceSkill } from '../../packages/skills/src/discord-presence.mjs';
 import { telegramSkill } from '../../packages/skills/src/telegram.mjs';
 import { TelegramService } from './telegram-service.mjs';
+import { dialoguePermission } from '../../packages/skills/src/telegram/commands.mjs';
 import { reasoningSkill } from '../../packages/skills/src/reasoning/index.mjs';
 import { webSearchSkill } from '../../packages/skills/src/web-search/index.mjs';
 import { installCodingBridge } from './main/coding-bridge.mjs';
@@ -3388,10 +3389,13 @@ async function initializeDesktop() {
     }),
   }) : null;
   // Stage P1b: the isolated guest route can use the normal selected
-  // provider. Keep owner production dialogue closed until the ordinary
-  // Desktop context/reset integration is complete (P2).
-  function productionGuestDialogueAllowed(role, permitted) {
-    if ((verification && !telegramSelectedApiVerification) || role !== 'guest' || permitted !== true ||
+  // provider. Owner preview is explicitly enabled only in ordinary mode.
+  // The isolated selected-API guest acceptance never opens owner dialogue.
+  function productionDialogueAllowed(role, permitted) {
+    if ((verification && (!telegramSelectedApiVerification || role !== 'guest')) ||
+        !['owner', 'guest'].includes(role) || permitted !== true ||
+        (role === 'owner' && (store.restoreFailed || store.clearing || store.gatewayResetPending ||
+          store.contextResetting || companionPreferences.value.freshContext === true)) ||
         sessionLocked || shuttingDown || quitting || maintenance || characterChanging ||
         musicSuspended || backendState.phase !== 'ready' || sleepService.phase !== 'awake' ||
         chatgpt.signingIn || !skillEnabled('capri.telegram') || npuDialogue ||
@@ -3401,7 +3405,7 @@ async function initializeDesktop() {
   }
   function telegramDialogueAllowed(role, permitted) {
     return telegramQwen4Verification ? qwen4DialogueAllowed(role) :
-      productionGuestDialogueAllowed(role, permitted);
+      productionDialogueAllowed(role, permitted);
   }
   async function runQwen4VerificationDialogue(turn) {
     return runScopedDialogue(turn, true);
@@ -3413,7 +3417,7 @@ async function initializeDesktop() {
     const allowed = () =>
       (pilot
         ? qwen4DialogueAllowed(turn.role)
-        : productionGuestDialogueAllowed(turn.role, telegram.activeConfig?.guestDialogueEnabled === true) &&
+        : productionDialogueAllowed(turn.role, dialoguePermission(telegram.activeConfig, turn.role)) &&
           profile === selectedProfile && inferenceApi.config === selectedConfig &&
           telegram.controller === selectedTransport) &&
       (turn.source === 'desktop' || skillEnabled('capri.telegram')) &&
@@ -3469,16 +3473,17 @@ async function initializeDesktop() {
   // A logical owner reset is a host lifecycle operation, not a model turn.
   // Use the existing native RPC; never pretend the remote text is webchat.
   async function resetOwnerGateway(journal, sessionKey) {
-    if (store !== journal || chatSessionKey !== sessionKey) return false;
+    if (store !== journal || chatSessionKey !== sessionKey || metadataRpc.mutationsPending) return false;
     const result = await metadataRpc.call('sessions.reset', { key: sessionKey, reason: 'new' });
-    if (result?.ok === false || store !== journal || chatSessionKey !== sessionKey) return false;
+    if (result?.ok !== true || store !== journal || chatSessionKey !== sessionKey) return false;
     contextSampler.invalidate();
     return true;
   }
   async function resetProductionOwnerContext(scope, signal) {
     if (signal.aborted || currentChatTask || chat.active || localInferenceTasks || visualTurn ||
         modelWarmup || voice.generating || initiative.active || avatarClickReactions?.active ||
-        voiceTraining.busy() || speechInstaller.busy('recognition') || backendPromise || maintenance)
+        voiceTraining.busy() || speechInstaller.busy('recognition') || backendPromise || maintenance ||
+        metadataRpc.mutationsPending)
       return false;
     const journal = store, sessionKey = chatSessionKey;
     maintenance = true;
@@ -3505,7 +3510,7 @@ async function initializeDesktop() {
       : null,
     resetDialogue: (!verification || telegramQwen4Verification || telegramSelectedApiVerification) ? ({ role, scope, signal }) => {
       signal.throwIfAborted();
-      if (!telegramDialogueAllowed(role, telegram.activeConfig?.guestDialogueEnabled === true) ||
+      if (!telegramDialogueAllowed(role, dialoguePermission(telegram.activeConfig, role)) ||
           !skillEnabled('capri.telegram') || (role === 'owner' && currentChatTask)) return false;
       return role === 'owner' && !verification
         ? resetProductionOwnerContext(scope, signal)
@@ -4209,6 +4214,7 @@ async function initializeDesktop() {
   }
   function avatarReactionAvailable(awakened = false) {
     return (
+      !maintenance && !store.gatewayResetPending && !store.contextResetting &&
       skillEnabled('capri.avatar-interaction') &&
       !shuttingDown &&
       !quitting &&
@@ -4285,7 +4291,7 @@ async function initializeDesktop() {
       params: { ...auxiliaryRunnerParams, ...settings.generation },
       languages: liveLanguages,
       style: () => settingsPreview.style ?? readCommunicationStyle(rt.workspace),
-      history: () => (liveCompanionSettings().freshContext ? [] : store.messages),
+      history: () => chat.turnHistory().filter((row) => row.source !== 'telegram'),
       pose: () => currentAvatarContext().pose,
     }),
     onPress: ({ part, tone, count }) => {

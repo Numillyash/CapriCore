@@ -5,6 +5,7 @@ export class CompanionRpc {
     if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1')
       throw new Error('Gateway must use local loopback');
     Object.assign(this, { url: url.replace(/^http:/, 'ws:'), token });
+    this.mutations = new Set();
   }
   async connect() {
     if (this.connected) return;
@@ -46,6 +47,7 @@ export class CompanionRpc {
     });
     return this.pending;
   }
+  get mutationsPending() { return this.mutations.size > 0; }
   async call(method, params, { signal } = {}) {
     if (
       ![
@@ -59,13 +61,27 @@ export class CompanionRpc {
     )
       throw new Error('Unsupported companion metadata method');
     signal?.throwIfAborted();
-    await this.connect();
-    signal?.throwIfAborted();
-    // Reset is a lifecycle mutation. It can drain work and archive the previous
-    // transcript before replying, unlike a metadata read.
-    const request = this.client.request(method, params, {
-      timeoutMs: method === 'sessions.reset' ? 30000 : 5000,
-    });
+    const mutation = ['chat.inject', 'capri.visual.commit', 'sessions.reset'].includes(method);
+    const work = {};
+    if (mutation) this.mutations.add(work);
+    let request;
+    try {
+      await this.connect();
+      signal?.throwIfAborted();
+      // Reset is a lifecycle mutation. It can drain work and archive the previous
+      // transcript before replying, unlike a metadata read.
+      request = Promise.resolve(this.client.request(method, params, {
+        timeoutMs: method === 'sessions.reset' ? 30000 : 5000,
+      }));
+    } catch (error) {
+      this.mutations.delete(work);
+      throw error;
+    }
+    if (mutation) {
+      // A caller cancelling its wait is not evidence that the underlying RPC stopped.
+      const finished = () => this.mutations.delete(work);
+      request.then(finished, finished);
+    }
     if (!signal) return request;
     return new Promise((resolve, reject) => {
       const abort = () => reject(signal.reason ?? new Error('Metadata request cancelled'));

@@ -321,6 +321,7 @@ try {
     return !!saved?.ownerId && document.getElementById('telegram-owner')?.value === saved.ownerId &&
       document.getElementById('telegram-guest')?.value === (saved.guestIds ?? (saved.guestId ? [saved.guestId] : [])).join('\n') &&
       document.getElementById('telegram-guest-dialogue')?.checked === (saved.guestDialogueEnabled === true) &&
+      document.getElementById('telegram-owner-dialogue')?.checked === (saved.ownerDialogueEnabled === true) &&
       document.getElementById('telegram-proxy-mode')?.value === saved.proxy.mode &&
       document.getElementById('telegram-proxy-uri')?.value === saved.proxy.uri;
   }, undefined, { timeout: 10000 });

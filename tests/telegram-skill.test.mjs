@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CapriCore } from '../packages/core/src/index.mjs';
 import { telegramSkill } from '../packages/skills/src/telegram.mjs';
-import { validConfiguration, validStatus, roleFor, commandReply } from '../packages/skills/src/telegram/commands.mjs';
+import { validConfiguration, dialoguePermission, validStatus, roleFor, commandReply } from '../packages/skills/src/telegram/commands.mjs';
 const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
 const status = { configured: true, enabled: true, phase: 'connected', sendFailures: 0 };
 const message = (id) => ({ chat: { id, type: 'private' }, from: { id, is_bot: false }, date: 101, text: '/ping' });
@@ -12,6 +12,8 @@ test('strict config and sender authorization', () => {
   assert(validConfiguration({...config,guestDialogueEnabled:true}));
   assert(validConfiguration({...config,guestDialogueEnabled:false}));
   assert(!validConfiguration({...config,guestDialogueEnabled:'true'}));
+  assert(validConfiguration({...config,ownerDialogueEnabled:true,guestDialogueEnabled:false}));
+  assert(!validConfiguration({...config,ownerDialogueEnabled:'true'}));
   for (const invalid of [{...config, guestId:'111'}, {...config, token:'bad'}, {...config, extra:true}, {...config, ownerId:'111x'}]) assert(!validConfiguration(invalid));
   assert.equal(roleFor(message(111),config,100),'owner');
   assert.equal(roleFor(message(222),config,100),'guest');
@@ -35,7 +37,7 @@ test('SDK denies model/companion/telegram configuration and releases ports', asy
   const call=(command,input,source)=>core.call({skillId:'capri.telegram',command,input},{source});
   for(const source of ['tool','chat','companion','telegram','guest']) {
     assert.throws(()=>call('configure',config,source),/cannot invoke/);
-    assert.throws(()=>call('configure',{...config,guestDialogueEnabled:true},source),/cannot invoke/);
+    assert.throws(()=>call('configure',{...config,guestDialogueEnabled:true,ownerDialogueEnabled:true},source),/cannot invoke/);
     assert.throws(()=>call('test',undefined,source),/cannot invoke/);
     assert.throws(()=>call('saveCommands',[],source),/cannot invoke/);
     assert.throws(()=>call('listCommands',undefined,source),/cannot invoke/);
@@ -247,11 +249,12 @@ test('Settings restores the entire redacted guest list and displays its saved co
   panel.value = {configured:true};
   panel.statusEpoch = 0;
   panel.api = {telegramConnectionDetails: async () => ({
-    ownerId:'111',guestIds:['222','333','444'],guestDialogueEnabled:true,proxy:{mode:'system',uri:''},
+    ownerId:'111',guestIds:['222','333','444'],guestDialogueEnabled:true,ownerDialogueEnabled:false,proxy:{mode:'system',uri:''},
   })};
   await panel.loadConnectionDetails();
   assert.equal(panel.get('guest').value,'222\n333\n444');
   assert.equal(panel.get('guest-dialogue').checked,true);
+  assert.equal(panel.get('owner-dialogue').checked,false);
   assert.equal(panel.get('guest-status').textContent,'Saved guest accounts: 3');
   assert.deepEqual(parseGuestIds('222,333\n444'),['222','333','444']);
   assert.deepEqual(savedGuestIds({guestId:'222'}),['222']);
@@ -286,4 +289,17 @@ test('new conversation is localized and visible only with trusted reset capabili
   assert(NATIVE_COMMAND_NAMES.includes('new'));
   const custom=[{name:'new',action:'reply',access:'all',text:'Not a reset'}];
   assert(!menuCommands(custom,'guest').some(row=>row.command==='custom'));
+});
+
+
+test('owner and guest dialogue permission are independent and legacy flags default off', () => {
+  for (const ownerDialogueEnabled of [undefined,false,true]) {
+    for (const guestDialogueEnabled of [undefined,false,true]) {
+      const config = {ownerDialogueEnabled,guestDialogueEnabled};
+      assert.equal(dialoguePermission(config,'owner'),ownerDialogueEnabled===true);
+      assert.equal(dialoguePermission(config,'guest'),guestDialogueEnabled===true);
+      assert.equal(dialoguePermission(config,'unknown'),false);
+    }
+  }
+  assert.equal(dialoguePermission(null,'owner'),false);
 });

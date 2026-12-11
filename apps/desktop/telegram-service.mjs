@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { noLinks } from '../../packages/installer/src/policy.mjs';
 import { writeJsonAtomic } from './storage.mjs';
-import { positiveId, guestIds, MAX_TELEGRAM_GUESTS, RESPONSE_CHOICES, responsePreferences, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
+import { positiveId, guestIds, dialoguePermission, MAX_TELEGRAM_GUESTS, RESPONSE_CHOICES, responsePreferences, validConfiguration, roleFor, commandReply, validCustomCommands, proxyOptions, menuCommands, nativeClockReply, NOTIFICATION_COMMAND_NAMES, MEMORY_COMMAND_NAMES, MENU_ROUTES, inlineMenu, callbackRole, commandPrompt } from '../../packages/skills/src/telegram/commands.mjs';
 
 class TelegramError extends Error {
   constructor(code, retryAfter) {
@@ -300,13 +300,14 @@ export class TelegramService {
     const config = JSON.parse(typeof decoded === 'string' ? decoded : decoded?.result);
     if (!validConfiguration(config)) throw new Error('Invalid Telegram configuration.');
     const { guestId: _legacy, ...canonical } = config;
-    return { ...canonical, guestIds: [...guestIds(config)], guestDialogueEnabled: config.guestDialogueEnabled === true };
+    return { ...canonical, guestIds: [...guestIds(config)], guestDialogueEnabled: config.guestDialogueEnabled === true, ownerDialogueEnabled: config.ownerDialogueEnabled === true };
   }
   // Settings-only host callers use this redacted view, not the SDK snapshot.
   async connectionDetails() {
     const config = await this.readConfig();
     return config ? { ownerId: config.ownerId, guestIds: [...config.guestIds],
       guestDialogueEnabled: config.guestDialogueEnabled === true,
+      ownerDialogueEnabled: config.ownerDialogueEnabled === true,
       proxy: config.proxy ?? { mode: 'system', uri: '' } } : null;
   }
   languageBinding(config, role) {
@@ -365,7 +366,7 @@ export class TelegramService {
     if (this.closed || this.edit || !validConfiguration(config)) throw new Error('Invalid or busy Telegram configuration.');
     // Accept old callers but persist one canonical guest list.
     const { guestId: _legacy, ...canonical } = config;
-    config = { ...canonical, guestIds: [...guestIds(config)], guestDialogueEnabled: config.guestDialogueEnabled === true };
+    config = { ...canonical, guestIds: [...guestIds(config)], guestDialogueEnabled: config.guestDialogueEnabled === true, ownerDialogueEnabled: config.ownerDialogueEnabled === true };
     const edit = this.edit = new AbortController();
     const effective = signal ? AbortSignal.any([signal, edit.signal]) : edit.signal;
     let committed = false;
@@ -861,7 +862,7 @@ export class TelegramService {
 
   newConversationEnabled(role) {
     return typeof this.resetDialogue === 'function' && typeof this.executeDialogue === 'function' &&
-      this.dialogueAllowed(role, this.activeConfig?.guestDialogueEnabled === true) === true;
+      this.dialogueAllowed(role, dialoguePermission(this.activeConfig, role)) === true;
   }
   dialogueScope(config, role) {
     return role === 'owner' ? 'owner' :
@@ -894,7 +895,7 @@ export class TelegramService {
   dialoguePermitted(role, config, signal) {
     return this.transportPermitted(role, config, signal) &&
       typeof this.executeDialogue === 'function' &&
-      this.dialogueAllowed(role, config.guestDialogueEnabled === true) === true;
+      this.dialogueAllowed(role, dialoguePermission(config, role)) === true;
   }
   async retireDialogueReceipt(config, role, receipt, signal) {
     if (!Number.isSafeInteger(receipt) || receipt <= 0 || signal.aborted ||

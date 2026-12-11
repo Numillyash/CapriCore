@@ -56,6 +56,8 @@ try {
   assert.equal(await page.locator('#telegram-panel').isVisible(), true);
   assert.equal(await page.locator('#telegram-token').getAttribute('type'), 'password');
   assert.equal(await page.locator('#telegram-token').inputValue(), '');
+  assert.equal(await page.locator('#telegram-owner-dialogue').isChecked(), false);
+  assert.equal(await page.locator('#telegram-guest-dialogue').isChecked(), false);
   assert.equal(await page.locator('#telegram-test').isDisabled(), true);
   assert.equal(await page.locator('#telegram-remove').isDisabled(), true);
   report.checks.push('Actual Settings panel, default-off status, masked empty token, disabled test/remove');

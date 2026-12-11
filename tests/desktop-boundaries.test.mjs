@@ -524,3 +524,23 @@ test('redacted Telegram connection details cross the actual Settings preload and
     ...event, senderFrame: { url: frame.url },
   }), /Untrusted/);
 });
+
+
+test('gateway metadata mutation remains busy until underlying RPC settles after caller cancellation', async () => {
+  const { CompanionRpc } = await import('../apps/desktop/gateway-rpc.mjs');
+  const rpc = new CompanionRpc({url:'http://127.0.0.1:18789',token:()=> 'synthetic'});
+  let finish, started;
+  const began = new Promise(resolve=>{started=resolve;});
+  rpc.connected=true;
+  rpc.client={request:()=>new Promise(resolve=>{finish=resolve;started();})};
+  const controller=new AbortController();
+  const request=rpc.call('chat.inject',{}, {signal:controller.signal});
+  assert.equal(rpc.mutationsPending,true);
+  await began;
+  controller.abort();
+  await assert.rejects(request);
+  assert.equal(rpc.mutationsPending,true);
+  finish({ok:true});
+  await Promise.resolve();
+  assert.equal(rpc.mutationsPending,false);
+});
