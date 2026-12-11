@@ -1,5 +1,5 @@
 import {
-  InferenceApi,
+  InferenceApi, scopedDialogueProvider,
   apiSettings,
   openRouterFreeReplyTimeoutMs,
   readApiSettings,
@@ -3377,6 +3377,9 @@ async function initializeDesktop() {
       throw new SubmissionError('busy', 'The isolated dialogue is unavailable or busy.');
     const allowed = () => qwen4DialogueAllowed(turn.role) &&
       (turn.source === 'desktop' || skillEnabled('capri.telegram'));
+    const complete = scopedDialogueProvider({
+      api: pilotInference, allowed, temperature: settings.generation.temperature, timeoutMs: 600000,
+    });
     const task = chat.sendScopedText(turn, {
       allowed, characterName: profile.name, characterId: profile.characterId,
       ownerPersona: (style) => livePersona({ style: style === 'default' ? undefined : style }),
@@ -3389,9 +3392,7 @@ async function initializeDesktop() {
         prioritizeStyle: true,
       }),
       emit: (event) => emit(event),
-      complete: (messages, signal) => pilotInference.completeScopedText(messages, {
-        signal, timeoutMs: 600000, temperature: settings.generation.temperature,
-      }),
+      complete,
     });
     currentChatTask = task;
     try { return await task; }

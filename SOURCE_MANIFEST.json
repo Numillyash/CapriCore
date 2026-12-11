@@ -954,8 +954,8 @@
     },
     {
       "path": "apps/desktop/inference-api.mjs",
-      "bytes": 65973,
-      "sha256": "c9e3786e99387f40786c7a8e8a71d499a157185808091ca2fb0b4ead5f065d03"
+      "bytes": 70030,
+      "sha256": "9fc6d8452366924840862b81f80faa3349194aaf3184fdd4adf8772ca934f53d"
     },
     {
       "path": "apps/desktop/inference-startup.mjs",
@@ -1309,8 +1309,8 @@
     },
     {
       "path": "apps/desktop/main.mjs",
-      "bytes": 504975,
-      "sha256": "dc18a74c37b5a81f2e68edaccf2bfccd91a8f0d9507435b9592588a7dbd73974"
+      "bytes": 504995,
+      "sha256": "d45829cff8cbdf3d5d4c6479ca165fffcc80975276ba1c1e28d01ca4e25956ab"
     },
     {
       "path": "apps/desktop/main/access-ipc.mjs",
@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 39913,
-      "sha256": "3ef430957579ad9928cba1f1826887cbe159d2bba0db2d82211fd4df2ca4a8b6"
+      "bytes": 41255,
+      "sha256": "10e8c29cb09a63d37641a5568a927441f48c96a9ed2c8d847a9dd9ebd156cbc4"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -7759,8 +7759,8 @@
     },
     {
       "path": "tests/inference-api.test.mjs",
-      "bytes": 99514,
-      "sha256": "e90082c84196f69870951711c226513c925bf53f7e9d3040d01b062af5bd3524"
+      "bytes": 104782,
+      "sha256": "c4e34fd225033cbd43bc3385f0fded7660d0a927bce3ac92e818cd27398c8464"
     },
     {
       "path": "tests/inference-key-format.test.mjs",

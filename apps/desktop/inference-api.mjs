@@ -570,6 +570,119 @@ async function bounded(body, limit, signal) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+
+function validateScopedText(messages, temperature, timeoutMs) {
+  if (!Array.isArray(messages) || messages.length < 2 || messages.length > 14 ||
+      messages[0]?.role !== 'system' || messages.at(-1)?.role !== 'user' ||
+      messages.some((row, i) => !row || Object.keys(row).sort().join(',') !== 'content,role' ||
+        row.role !== (i === 0 ? 'system' : i % 2 ? 'user' : 'assistant') ||
+        typeof row.content !== 'string' || !row.content.trim() || row.content.length > (i === 0 ? 64000 : 2000) ||
+        row.content.includes('\0')) ||
+      messages.reduce((total, row) => total + row.content.length, 0) > 80000 ||
+      !Number.isFinite(temperature) || temperature < 0 || temperature > 2 ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000)
+    throw new Error('Invalid scoped API text conversation.');
+}
+
+function scopedVisibleText(packet, key = '') {
+  const choice = packet?.choices?.[0], message = choice?.message;
+  if (packet?.error || packet?.choices?.length !== 1 ||
+      !['stop', 'length'].includes(choice?.finish_reason) ||
+      (message?.role !== undefined && message.role !== 'assistant') ||
+      (message?.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length)) ||
+      message?.function_call != null ||
+      typeof message?.content !== 'string' || !message.content.trim())
+    throw new Error('Invalid scoped API text response.');
+  const visible = key ? message.content.replaceAll(key, '[REDACTED]') : message.content;
+  const capped = visible.length > 31000;
+  const text = capped ? visible.slice(0, 31000).replace(/[\uD800-\uDBFF]$/u, '') : visible;
+  return text + (choice.finish_reason === 'length' || capped
+    ? '\n\n[Output limit reached / Достигнут лимит ответа.]' : '');
+}
+
+/**
+ * Capture the host-selected inference route for one scoped text turn. This
+ * does not authorize Telegram, choose an account, or select a model from
+ * chat input. The host must supply lifecycle/permission checks and prepare
+ * the native local model before inference. No fallback or automatic replay.
+ *
+ * The existing active API instance retains its credential and output-limit
+ * handling. Native local dialogue uses the same validated, bounded buffered
+ * completion contract, directly on the selected managed loopback endpoint.
+ */
+export function scopedDialogueProvider({
+  api, local, allowed, prepareLocal, temperature = 0.85, timeoutMs = 180000,
+}) {
+  if (typeof allowed !== 'function' || allowed() !== true || !api?.config)
+    throw new Error('Scoped dialogue provider unavailable.');
+  const config = api.config;
+  const snapshot = JSON.stringify(config);
+  const check = (signal) => {
+    signal?.throwIfAborted();
+    if (allowed() !== true || api.config !== config || JSON.stringify(api.config) !== snapshot)
+      throw new Error('Scoped dialogue provider changed or unavailable.');
+  };
+  if (config.setupRequired || config.authMode === 'chatgpt')
+    throw new Error('Scoped dialogue provider unavailable.');
+  if (config.enabled) {
+    if (typeof api.completeScopedText !== 'function' ||
+        isLemonadeNpuEndpoint(URL.parse(config.baseUrl), config.model))
+      throw new Error('Scoped dialogue provider unavailable.');
+    return async (messages, signal) => {
+      check(signal);
+      validateScopedText(messages, temperature, timeoutMs);
+      const text = await api.completeScopedText(messages, { signal, timeoutMs, temperature });
+      check(signal);
+      return text;
+    };
+  }
+  // An unsupported or unprepared local selection is not a request to choose
+  // a different model. Only trusted, managed IPv4 loopback native inference.
+  const endpoint = URL.parse(local?.url ?? '');
+  if (!local || !endpoint || endpoint.protocol !== 'http:' ||
+      endpoint.hostname !== '127.0.0.1' || !endpoint.port ||
+      endpoint.username || endpoint.password || endpoint.pathname !== '/' ||
+      endpoint.search || endpoint.hash || typeof prepareLocal !== 'function')
+    throw new Error('Scoped dialogue provider unavailable.');
+  const selected = apiSettings({
+    enabled: true, baseUrl: endpoint.origin + '/v1',
+    model: local.model, contextTokens: local.contextTokens,
+    outputTokenLimit: DEFAULT_API_OUTPUT_TOKEN_LIMIT, tools: false, vision: false,
+  });
+  return async (messages, signal) => {
+    check(signal);
+    validateScopedText(messages, temperature, timeoutMs);
+    // Preparation has its own existing native readiness budget; the bounded
+    // completion timeout starts only after successful model preparation.
+    await prepareLocal(signal);
+    check(signal);
+    const effective = AbortSignal.any([
+      AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : []),
+    ]);
+    const controller = new AbortController();
+    const completionSignal = AbortSignal.any([effective, controller.signal]);
+    try {
+      const response = await postLoopback(selected.baseUrl + '/chat/completions', {
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          messages: messages.map(({ role, content }) => ({ role, content })),
+          model: selected.model, stream: false, temperature,
+          max_tokens: apiOutputTokenBudget(selected), reasoning_effort: 'none',
+        }),
+        signal: completionSignal,
+      });
+      if (!response.ok || !response.body) throw new Error('Invalid scoped local response.');
+      const packet = JSON.parse(await bounded(response.body, 2 * 1024 * 1024, completionSignal));
+      check(completionSignal);
+      return scopedVisibleText(packet);
+    } catch {
+      throw new Error('Scoped local completion did not finish.');
+    } finally {
+      controller.abort();
+    }
+  };
+}
+
 function eventData(frame) {
   return frame
     .split(/\r?\n/u)
@@ -1212,16 +1325,7 @@ export class InferenceApi {
     const config = this.config;
     if (!config.enabled || config.setupRequired || config.authMode === 'chatgpt')
       throw new Error('Scoped API text profile unavailable.');
-    if (!Array.isArray(messages) || messages.length < 2 || messages.length > 14 ||
-        messages[0]?.role !== 'system' || messages.at(-1)?.role !== 'user' ||
-        messages.some((row, i) => !row || Object.keys(row).sort().join(',') !== 'content,role' ||
-          row.role !== (i === 0 ? 'system' : i % 2 ? 'user' : 'assistant') ||
-          typeof row.content !== 'string' || !row.content.trim() || row.content.length > (i === 0 ? 64000 : 2000) ||
-          row.content.includes('\0')) ||
-        messages.reduce((total, row) => total + row.content.length, 0) > 80000 ||
-        !Number.isFinite(temperature) || temperature < 0 || temperature > 2 ||
-        !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000)
-      throw new Error('Invalid scoped API text conversation.');
+    validateScopedText(messages, temperature, timeoutMs);
     const payload = conversationReasoning({
       messages: messages.map(({ role, content }) => ({ role, content })),
       stream: false, temperature,
@@ -1242,19 +1346,7 @@ export class InferenceApi {
       const { response } = await this.upstream(payload, effective, config, key);
       const packet = JSON.parse(await bounded(response.body, 2 * 1024 * 1024, effective));
       check();
-      const choice = packet?.choices?.[0], message = choice?.message;
-      if (packet?.error || packet?.choices?.length !== 1 ||
-          !['stop', 'length'].includes(choice?.finish_reason) ||
-          (message?.role !== undefined && message.role !== 'assistant') ||
-          (message?.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length)) ||
-          message?.function_call != null ||
-          typeof message?.content !== 'string' || !message.content.trim())
-        throw new Error('Invalid scoped API text response.');
-      const visible = key ? message.content.replaceAll(key, '[REDACTED]') : message.content;
-      const capped = visible.length > 31000;
-      const text = capped ? visible.slice(0, 31000).replace(/[\uD800-\uDBFF]$/u, '') : visible;
-      return text + (choice.finish_reason === 'length' || capped
-        ? '\n\n[Output limit reached / Достигнут лимит ответа.]' : '');
+      return scopedVisibleText(packet, key);
     } catch {
       // Never forward provider response bodies, credentials or parse exceptions.
       throw new Error('Scoped API completion did not finish.');

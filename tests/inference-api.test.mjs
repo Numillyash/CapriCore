@@ -24,6 +24,7 @@ import {
   apiSettings,
   openRouterFreeReplyTimeoutMs,
   readApiSettings,
+  scopedDialogueProvider,
 } from '../apps/desktop/inference-api.mjs';
 import { spotifyPlanner } from '../apps/desktop/spotify-planner.mjs';
 import { modelForLocalTurn } from '../packages/runtime/src/config/context-policy.mjs';
@@ -2539,4 +2540,98 @@ test('scoped API accepts character system prompts without widening user or histo
       {role:'user',content:'x'.repeat(2000)},{role:'assistant',content:'x'.repeat(2000)}]).flat(),messages[1]],
   ]) await assert.rejects(api.completeScopedText(invalid), /Invalid scoped API/);
   assert.equal(requests.length,1);
+});
+
+
+test('scoped provider uses the selected active API and rejects a changed profile without fallback', async (t) => {
+  const calls = [];
+  const { api } = await fixture(t, async (url, { body }) => {
+    calls.push({url, body:JSON.parse(body)});
+    return Response.json({choices:[{message:{content:'Visible '+key,reasoning_content:'HIDDEN'},finish_reason:'stop'}]});
+  }, {...config,outputTokenLimit:4096,tools:true});
+  const messages = [{role:'system',content:'Synthetic persona'},{role:'user',content:'Synthetic request'}];
+  let allowed = true;
+  const complete = scopedDialogueProvider({api,allowed:()=>allowed,temperature:0.65,
+    prepareLocal:()=>assert.fail('Remote selection must not prepare local model')});
+  assert.equal(await complete(messages),'Visible [REDACTED]');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,config.baseUrl+'/chat/completions');
+  assert.equal(calls[0].body.model,config.model);
+  assert.equal(calls[0].body.temperature,0.65);
+  assert.equal(calls[0].body.max_tokens,4096);
+  assert(!Object.hasOwn(calls[0].body,'tools'));
+  allowed=false;
+  await assert.rejects(complete(messages),/changed or unavailable/);
+  allowed=true;
+  const original=api.config;
+  api.config={...original,model:'other/model'};
+  await assert.rejects(complete(messages),/changed or unavailable/);
+  api.config=original;
+  assert.equal(calls.length,1);
+});
+
+test('scoped provider uses managed local model with native preparation, no credentials or tools', async (t) => {
+  const calls=[], steps=[];
+  let mode='ok', allowed=true;
+  const server=createServer(async (req,res)=>{
+    const chunks=[];
+    for await(const chunk of req)chunks.push(chunk);
+    calls.push({url:req.url,headers:req.headers,body:JSON.parse(Buffer.concat(chunks).toString('utf8'))});
+    steps.push('completion');
+    res.setHeader('content-type','application/json');
+    res.end(JSON.stringify({choices:[{
+      message:mode==='tools'?{content:'False receipt',tool_calls:[{type:'function'}]}:
+        {role:'assistant',content:'Local answer',reasoning_content:'HIDDEN'},
+      finish_reason:mode==='length'?'length':'stop',
+    }]}));
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const api={config:apiSettings(),completeScopedText:()=>assert.fail('No active API profile')};
+  const local={url:'http://127.0.0.1:'+server.address().port,model:'native/selected-model',contextTokens:32768};
+  const messages=[{role:'system',content:'Synthetic persona'},{role:'user',content:'Synthetic request'}];
+  const complete=scopedDialogueProvider({api,local,allowed:()=>allowed,temperature:0.6,
+    prepareLocal:async()=>steps.push('prepare')});
+  assert.equal(await complete(messages),'Local answer');
+  assert.deepEqual(steps,['prepare','completion']);
+  assert.equal(calls[0].url,'/v1/chat/completions');
+  assert.deepEqual(calls[0].body.messages,messages);
+  assert.equal(calls[0].body.model,local.model);
+  assert.equal(calls[0].body.temperature,0.6);
+  assert.equal(calls[0].body.max_tokens,2048);
+  assert.equal(calls[0].body.stream,false);
+  assert(!Object.hasOwn(calls[0].headers,'authorization'));
+  assert(!Object.hasOwn(calls[0].body,'tools'));
+  mode='length';
+  assert.match(await complete(messages),/Output limit reached/);
+  mode='tools';
+  await assert.rejects(complete(messages),/did not finish/);
+  assert.equal(calls.length,3);
+  const controller=new AbortController();controller.abort();
+  await assert.rejects(complete(messages,controller.signal));
+  await assert.rejects(complete([...messages.slice(0,1),{...messages[1],tools:[]}]),/Invalid scoped API/);
+  const revoking=scopedDialogueProvider({api,local,allowed:()=>allowed,prepareLocal:async()=>{allowed=false;}});
+  await assert.rejects(revoking(messages),/changed or unavailable/);
+  allowed=true;
+  assert.equal(calls.length,3);
+  const changed=scopedDialogueProvider({api,local,allowed:()=>true,prepareLocal:async()=>{
+    api.config=apiSettings({...config});
+  }});
+  await assert.rejects(changed(messages),/changed or unavailable/);
+  assert.equal(calls.length,3);
+});
+
+test('scoped provider fails closed on unsupported, disabled or unsafe native selection', () => {
+  const local={url:'http://127.0.0.1:12345',model:'native-model',contextTokens:8192};
+  const opts={local,allowed:()=>true,prepareLocal:()=>assert.fail('No preparation')};
+  for(const config of [
+    {...apiSettings(),setupRequired:true},
+    {...apiSettings(),enabled:true,authMode:'chatgpt'},
+    {...apiSettings(),enabled:true,baseUrl:'http://127.0.0.1:13305/api/v1',model:'Phi-4-mini-instruct-NPU'},
+  ])assert.throws(()=>scopedDialogueProvider({...opts,api:{config,completeScopedText:()=>assert.fail('No inference')}}),/unavailable/);
+  for(const url of ['https://127.0.0.1:12345','http://example.com:12345','http://127.0.0.1:12345/v1','http://127.0.0.1:12345/?x=1'])
+    assert.throws(()=>scopedDialogueProvider({...opts,local:{...local,url},api:{config:apiSettings()}}),/unavailable/);
+  assert.throws(()=>scopedDialogueProvider({...opts,allowed:()=>false,api:{config:apiSettings()}}),/unavailable/);
+  assert.throws(()=>scopedDialogueProvider({...opts,local:null,api:{config:apiSettings()}}),/unavailable/);
 });
