@@ -3533,6 +3533,10 @@ test('shared owner reset persists intent before gateway mutation and recovers af
   assert.equal(failed,false);
   assert.equal(journal.gatewayResetPending,true);
   assert.equal(service.active,null);
+  assert.throws(() => service.assertToolAllowed('desktop_control', { action: 'run_task' }),
+    /Tools are unavailable in scoped text dialogue or context reset/);
+  assert.throws(() => service.assertToolAllowed('settings_control', { setting: 'fullComputerAccess', value: true }),
+    /Tools are unavailable in scoped text dialogue or context reset/);
   await assert.rejects(turn(service,'Blocked'),/journal unavailable/);
   await assert.rejects(service.send({id:randomUUID(),text:'Blocked desktop'},()=>{}),/reset is incomplete/);
   assert.throws(()=>journal.put({...archive[0],id:randomUUID()}));
@@ -3543,6 +3547,7 @@ test('shared owner reset persists intent before gateway mutation and recovers af
   assert.equal(await restored.store.finishGatewayReset(async()=>{gatewayCalls++;return true;}),true);
   assert.equal(gatewayCalls,2);
   assert.equal(new TranscriptStore(journal.file).gatewayResetPending,false);
+  assert.doesNotThrow(() => restored.assertToolAllowed('desktop_control', { action: 'run_task' }));
   assert.deepEqual(restored.store.snapshot(),archive);
   assert.deepEqual(restored.turnHistory(),[]);
   await turn(restored,'NEW_OWNER_MARKER');

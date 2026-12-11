@@ -1019,6 +1019,9 @@ test('Escape cancellation rejects late music and explicit computer inputs while 
     const controller = new AbortController();
     const chat = {
       active: { controller, dedicatedMusic },
+      // Match the native ChatService contract: the owner journal carries the
+      // durable gateway-reset admission state, even in this narrow fixture.
+      store: { gatewayResetPending: false },
       interfaceState: () => ({ spotify: { enabled: true, prepared: true } }),
     };
     const calls = [];

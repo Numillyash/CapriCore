@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 54965,
-      "sha256": "44562c73bf923e18f6f56f63965da358d58ac76ecb3f6aaa34fd17461db91e32"
+      "bytes": 56065,
+      "sha256": "c9e8df06a90e6eab2a409cc7b7fdaf7d8ccf981384c8d7744c5f4b8957eee007"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -7314,8 +7314,8 @@
     },
     {
       "path": "tests/computer-chat.test.mjs",
-      "bytes": 65397,
-      "sha256": "adfddff2cb6d1f99ef9daa28e91e2555d948a6d89f52d25390b5ac74b1434725"
+      "bytes": 65597,
+      "sha256": "37130a9232ad39f43e04191eeaec28bc984654689143b568c273f13500aa4b9e"
     },
     {
       "path": "tests/computer-control-identity.test.mjs",
@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 150893,
-      "sha256": "f1eb36f67e138e08d213c9f44489ee36f79fa9976c9af2380f3e17ae19b2b1b1"
+      "bytes": 151344,
+      "sha256": "e390e138c147d6078b6d3eaeb60d468c3b021318d7aeee4fa08d0fe1ba2b163b"
     },
     {
       "path": "tests/desktop-identity.test.mjs",
