@@ -8544,8 +8544,8 @@
     },
     {
       "path": "tests/telegram-skill.test.mjs",
-      "bytes": 17085,
-      "sha256": "034a05c2b9ba02f28cdfbf6a9e9ff9328eb07254e68291ea3f6df6debae6b4a1"
+      "bytes": 17099,
+      "sha256": "1b533d4fceaff26a164d921ceba6e2f05e022a195a0e7ec6b11389215aebc772"
     },
     {
       "path": "tests/temporary-folders.mjs",

@@ -271,7 +271,7 @@ test('response menu is localized, exposes only fixed personal preferences and ne
 
 
 test('new conversation is localized and visible only with trusted reset capability', async () => {
-  const { inlineMenu, NATIVE_COMMAND_NAMES } = await import('../packages/skills/src/telegram/commands.mjs');
+  const { inlineMenu, menuCommands, NATIVE_COMMAND_NAMES } = await import('../packages/skills/src/telegram/commands.mjs');
   for (const role of ['owner','guest']) {
     assert(!menuCommands([],role).some(row=>row.command==='new'));
     assert.equal(menuCommands([],role,false,false,'ru',true).find(row=>row.command==='new').description,'Начать новый диалог');
