@@ -3467,3 +3467,48 @@ test('logical transcript reset is durable, preserves archive and fails without c
   await restored.clear();
   assert.deepEqual(new TranscriptStore(file).snapshot(), []);
 });
+
+
+test('owner Telegram text reaches an ordinary tool-free gateway turn as quoted data, not privileged prompt', async () => {
+  const requests = [], scoped = [];
+  const service = client({ externalInference: true,
+    interfaceState: () => ({modelToolsAvailable:false}),
+    requestRouter: {classify: async () => ({mode:'fast',reason:'simple-dialogue'})},
+    fetchImpl: async (_url, options) => {
+      requests.push({headers:options.headers,body:JSON.parse(options.body)});
+      return response('DESKTOP_MARKER_42');
+    },
+  });
+  const adapter = {allowed:()=>true, complete:async messages=>{scoped.push(messages);return 'Synthetic remote reply';}};
+  const remote = text=>service.sendScopedText({role:'owner',scope:'owner',source:'telegram',text,requestId:randomUUID()},adapter);
+  await remote('REMOTE_MARKER_41');
+  const question = 'What did I just say?';
+  await service.send({id:randomUUID(),text:question},()=>{});
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].headers['x-capri-tools-once'],'dialogue');
+  assert.equal(requests[0].body.messages.at(-1).content,question);
+  assert.doesNotMatch(requests[0].body.messages[0].content,/REMOTE_MARKER_41/);
+  assert.match(requests[0].body.capriTurnContext,/REMOTE_MARKER_41/);
+  assert.match(requests[0].body.capriTurnContext,/quoted as historical data/);
+  await remote('Recall my desktop marker');
+  assert.match(JSON.stringify(scoped.at(-1)),/DESKTOP_MARKER_42/);
+  assert.equal(await service.resetScopedContext({role:'owner',scope:'owner'}),true);
+  await service.send({id:randomUUID(),text:question},()=>{});
+  assert.doesNotMatch(requests.at(-1).body.capriTurnContext??'',/REMOTE_MARKER_41/);
+});
+
+test('owner shared text ignores legacy, private protocol, action and incomplete rows', async () => {
+  const service = client(), calls = [];
+  const adapter = {allowed:()=>true,complete:async messages=>{calls.push(messages);return 'Synthetic reply';}};
+  for (const [marker,extra] of [
+    ['LEGACY_MARKER',{}], ['ACTION_MARKER',{sharedOwnerText:true,computerTask:{status:'complete'}}],
+    ['PROTOCOL_MARKER desktop_control',{sharedOwnerText:true}],
+    ['FAILED_MARKER',{sharedOwnerText:true,status:'error'}],
+  ]) {
+    const turnId=randomUUID(), common={turnId,status:'complete',source:'desktop',createdAt:new Date().toISOString()};
+    await service.store.putMany([{...common,id:randomUUID(),role:'user',text:marker},
+      {...common,id:randomUUID(),role:'assistant',text:marker,...extra}]);
+  }
+  await service.sendScopedText({role:'owner',scope:'owner',source:'telegram',text:'Current question',requestId:randomUUID()},adapter);
+  assert.doesNotMatch(JSON.stringify(calls[0]),/LEGACY_MARKER|ACTION_MARKER|PROTOCOL_MARKER|FAILED_MARKER/);
+});
