@@ -108,7 +108,17 @@ export function createDialogueQueue(run, onError = () => {}, clock = () => perfo
       kick();
       return true;
     },
-    close() { closed = true; waiting.length = 0; },
+    close() {
+      if (closed) return [];
+      closed = true;
+      // Only confirmed, nonterminal receipts; never carry prompt text across
+      // transport epochs or replay an accepted job.
+      const receipts = [active, ...waiting].filter(job => job && !job.terminalDelivered &&
+        Number.isSafeInteger(job.receipt) && job.receipt > 0)
+        .map(job => ({ account: accountOf(job), role: job.role, receipt: job.receipt }));
+      waiting.length = 0;
+      return receipts;
+    },
     async drain() { while (task) await task; },
   };
 }
@@ -371,6 +381,9 @@ export class TelegramService {
     const effective = signal ? AbortSignal.any([signal, edit.signal]) : edit.signal;
     let committed = false;
     try {
+      // Freeze and capture only acknowledged work synchronously before aborting.
+      const interruptedConfig = this.activeConfig;
+      const interrupted = this.dialogueQueue?.close() ?? [];
       await this.stop();
       const previous = await this.readConfig().catch(()=>null);
       if (!(await this.storage.available())) throw new Error('Secure storage unavailable.');
@@ -388,6 +401,7 @@ export class TelegramService {
       committed = true;
       this.phase = 'stopped';
       await this.clearMenus(previous, config, effective);
+      await this.reportInterruptedDialogue(interruptedConfig, config, interrupted, effective);
     } catch {
       // Preserve previous saved config on failure, but leave polling stopped.
       this.phase = 'failed';
@@ -397,6 +411,42 @@ export class TelegramService {
     }
     if (committed && this.enabled() && !this.closed) await this.start();
     return this.snapshot();
+  }
+  // A configuration change deliberately cancels the old transport epoch.
+  // Edit existing acceptance receipts only after successful configuration
+  // commit, and only for the same bot, same recipient role and retained text
+  // permission. Do not send new messages or retry inference. Best effort,
+  // bounded feedback; a failure must never roll back saved authorization.
+  async reportInterruptedDialogue(previous, next, receipts, signal) {
+    if (!receipts.length || !previous || previous.token !== next.token ||
+        signal.aborted || this.closed || !this.enabled()) return;
+    const before = accountConfigs(previous), after = accountConfigs(next);
+    const eligible = receipts.filter(row => before.has(row.account) && after.has(row.account) &&
+      (row.account === previous.ownerId ? 'owner' : 'guest') === row.role &&
+      (row.account === next.ownerId ? 'owner' : 'guest') === row.role &&
+      dialoguePermission(before.get(row.account), row.role) &&
+      dialoguePermission(after.get(row.account), row.role));
+    if (!eligible.length) return;
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+    try {
+      // clearMenus may have temporarily applied the previous proxy.
+      await this.applyProxy(proxyOptions(next.proxy ?? {mode:'system',uri:''}));
+      for (const row of eligible) {
+        if (deadline.aborted || this.closed || !this.enabled()) break;
+        try {
+          const scoped = after.get(row.account);
+          const ru = this.language(scoped, row.role) === 'ru';
+          const result = await this.request(next.token, 'editMessageText', {
+            chat_id: row.account, message_id: row.receipt,
+            text: ru
+              ? 'Запрос прерван изменением настроек подключения. Ответ мог быть доставлен частично или полностью. Автоматического повтора не будет.'
+              : 'Request interrupted by connection settings change. A reply may have been partly or fully delivered. It will not be retried automatically.',
+          }, deadline);
+          if (!Number.isSafeInteger(result?.message_id) || result.message_id !== row.receipt ||
+              String(result?.chat?.id) !== row.account) throw Error('Receipt edit not confirmed.');
+        } catch { this.sendFailures++; }
+      }
+    } catch { this.sendFailures++; }
   }
   async disconnect() {
     if (this.edit || this.closed) throw new Error('Telegram configuration is busy.');
@@ -948,6 +998,8 @@ export class TelegramService {
         }
         await this.send(config, job.role, chunk, signal);
       }
+      // Delivery is terminal even if deleting the old acknowledgement fails.
+      job.terminalDelivered = true;
       await this.retireDialogueReceipt(config, job.role, job.receipt, signal);
     } catch (error) {
       outcome = signal.aborted ? 'revoked' : 'delivery-failed';

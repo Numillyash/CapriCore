@@ -841,3 +841,95 @@ test('native transport passes role-specific consent for owner and guest without 
     }
   } finally {await service.close();fs.rmSync(root,{recursive:true,force:true});}
 });
+
+
+test('closing a dialogue queue returns only confirmed nonterminal receipt metadata once', async () => {
+  let active, finish;
+  const queue=createDialogueQueue(job=>{active=job;return new Promise(resolve=>{finish=resolve;});});
+  const job=(id,account,role)=>({id:'telegram:123:'+id,account,role,text:'PRIVATE_PROMPT'});
+  queue.submit(job(1,'111','owner'));queue.release('telegram:123:1',41);
+  await Promise.resolve();
+  active.terminalDelivered=true;
+  queue.submit(job(2,'111','owner'));queue.release('telegram:123:2',42);
+  queue.submit(job(3,'222','guest'));
+  queue.submit(job(4,'222','guest'));queue.release('telegram:123:4',44);
+  assert.deepEqual(queue.close(),[
+    {account:'111',role:'owner',receipt:42},
+    {account:'222',role:'guest',receipt:44},
+  ]);
+  assert.deepEqual(queue.close(),[]);
+  finish();await queue.drain();
+});
+
+test('reconfiguration edits retained authorized receipts only, cancels old work without replay', async () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'capri-telegram-reconfigure-'));
+  const config={token:'123:'+'a'.repeat(30),ownerId:'111',guestIds:['222','333'],
+    ownerDialogueEnabled:true,guestDialogueEnabled:true};
+  let stored,batch=0,started=false;
+  const turns=[],sent=[],edits=[];
+  const message=(id,text)=>({chat:{id,type:'private'},from:{id,is_bot:false,language_code:'en'},date:102,text});
+  const updates=[
+    {update_id:1,message:message(111,'Active owner')},
+    {update_id:2,message:message(111,'Waiting owner')},
+    {update_id:3,message:message(222,'Waiting removed guest')},
+    {update_id:4,message:message(333,'Waiting disabled guest')},
+  ];
+  const service=new TelegramService({root,enabled:()=>true,now:()=>101000,
+    storage:{available:async()=>true,encrypt:async value=>{stored=value;return Buffer.from('mock');},decrypt:async()=>stored},
+    dialogueAllowed:(_role,permitted)=>permitted,
+    executeDialogue:async turn=>{
+      turns.push(turn);started=true;
+      await new Promise(resolve=>{
+        if(turn.signal.aborted) resolve();
+        else turn.signal.addEventListener('abort',resolve,{once:true});
+      });
+      // Simulate an adapter that returns obsolete content even after abort.
+      return {status:'complete',text:'STALE_GENERATED_CONTENT'};
+    },
+    fetchImpl:async(url,options)=>{
+      const method=url.split('/').at(-1),body=JSON.parse(options.body);
+      let result=true;
+      if(method==='getMe')result={id:123,is_bot:true};
+      else if(method==='getWebhookInfo')result={url:''};
+      else if(method==='getUpdates'){
+        if(batch++===0)result=updates;
+        else return new Promise((_,reject)=>{
+          if(options.signal.aborted)reject(Error('abort'));
+          else options.signal.addEventListener('abort',()=>reject(Error('abort')),{once:true});
+        });
+      }else if(method==='sendMessage'){
+        sent.push(body);result={message_id:sent.length,chat:{id:Number(body.chat_id)}};
+      }else if(method==='editMessageText'){
+        edits.push(body);result={message_id:body.message_id,chat:{id:Number(body.chat_id)}};
+      }
+      return Response.json({ok:true,result});
+    },
+  });
+  const waitUntil=async predicate=>{
+    for(let i=0;i<200&&!predicate();i++)await new Promise(resolve=>setTimeout(resolve,5));
+    assert(predicate());
+  };
+  try{
+    await service.configure(config);
+    await waitUntil(()=>started&&service.dialogueQueue?.diagnostics().waiting===3&&sent.length===4);
+    // Let the final acknowledgement finish before reconfiguring.
+    await waitUntil(()=>batch>=2);
+    await service.configure({...config,guestIds:['333'],guestDialogueEnabled:false});
+    await waitUntil(()=>service.phase==='connected');
+    assert.equal(turns.length,1);
+    assert.deepEqual(edits.map(row=>[row.chat_id,row.message_id]),[['111',1],['111',2]]);
+    assert(edits.every(row=>/interrupted by connection settings change/.test(row.text)));
+    assert(!JSON.stringify(sent).includes('STALE_GENERATED_CONTENT'));
+    assert.equal(service.dialogueQueue.diagnostics().waiting,0);
+    assert.equal(service.dialogueQueue.diagnostics().active,false);
+    assert.equal(service.accounts.has('222'),false);
+    assert.equal((await service.connectionDetails()).ownerDialogueEnabled,true);
+    assert.equal((await service.connectionDetails()).guestDialogueEnabled,false);
+    // Different bot and role change must never target old receipt IDs.
+    const signal=new AbortController().signal;
+    const receipt=[{account:'111',role:'owner',receipt:1}];
+    await service.reportInterruptedDialogue(config,{...config,token:'456:'+'b'.repeat(30)},receipt,signal);
+    await service.reportInterruptedDialogue(config,{...config,ownerId:'222',guestIds:['111','333']},receipt,signal);
+    assert.equal(edits.length,2);
+  }finally{await service.close();fs.rmSync(root,{recursive:true,force:true});}
+});
