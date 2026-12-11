@@ -175,8 +175,26 @@ const slang = new Map(
 );
 const literalToken = /[/\\@]|[\p{L}\p{M}\p{N}_-]\.[\p{L}\p{M}\p{N}_-]/u;
 
+// Optional localized public examples for the scoped dialogue route. The
+// ordinary owner dictionary and its default rendering remain unchanged.
+function scopedSlangLabel(entry, russian, text = '') {
+  const aliases = entry.aliases.filter((alias) => russian ? /\p{Script=Cyrillic}/u.test(alias) : /\p{Script=Latin}/u.test(alias));
+  if (russian) {
+    const preferred = entry.term === 'choom' ? 'чумба' : aliases[0] ?? (entry.term === 'nova' ? 'нова' : entry.term);
+    // When the user explicitly supplied the original word, preserve its spelling
+    // in the definition. Otherwise keep Russian examples in Cyrillic.
+    const original = text.toLowerCase().includes(entry.term) && preferred !== entry.term ? ' (' + entry.term + ')' : '';
+    return preferred + original + ': ' + entry.meaning[1];
+  }
+  return entry.term + ': ' + entry.meaning[0];
+}
+
+export function scopedSlangExamples(russian) {
+  return NIGHT_CITY_SLANG.slice(0, 4).map(entry => scopedSlangLabel(entry, russian));
+}
+
 /** Match only current-turn vocabulary and keep definitions out of the user's original text. */
-export function lexiconForTurn(text, preferences, languages) {
+export function lexiconForTurn(text, preferences, languages, options = {}) {
   const language = abbreviationLanguage(languages);
   const locale = localeOf(language);
   const custom = new Map(
@@ -207,7 +225,11 @@ export function lexiconForTurn(text, preferences, languages) {
     sections.push(
       'Fictional Night City slang for context. Prefer the ordinary meaning if the conversation is unrelated to Night City.\n' +
         [...matchedSlang]
-          .map(({ term, aliases, meaning }) => [term, ...aliases].join('/') + ': ' + meaning[0])
+          .map(entry => options.scopedRussianExamples === true
+            ? scopedSlangLabel(entry, true, text)
+            : options.scopedRussianExamples === false
+              ? scopedSlangLabel(entry, false)
+              : [entry.term, ...entry.aliases].join('/') + ': ' + entry.meaning[0])
           .join('\n'),
     );
   return { instruction: sections.join('\n\n'), output: new AbbreviationOutput(custom, locale) };

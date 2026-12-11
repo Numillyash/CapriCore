@@ -1,7 +1,7 @@
 import { localSkillRequest } from './local-skill-route.mjs';
 import { PrefillRate } from './prefill-rate.mjs';
 import { conversationInstruction } from './language-context.mjs';
-import { lexiconForTurn, NIGHT_CITY_SLANG } from './language-lexicon.mjs';
+import { lexiconForTurn, scopedSlangExamples } from './language-lexicon.mjs';
 import { freemem } from 'node:os';
 import { coordinateTurn, TURN_HANDLED } from '../../packages/core/src/turn-coordinator.mjs';
 import {
@@ -85,6 +85,31 @@ import { declinesInternetSearch, explicitInternetQuery } from './internet-search
 import { privateWebSearchInput, publicWebSearchQuery } from './web-search-tool.mjs';
 import { reasoningForTurn, VisibleAnswerStream } from './thinking-mode.mjs';
 import { API_REQUEST_TOO_LARGE } from './inference-api.mjs';
+
+// Scope-specific prompt refinements only; ordinary desktop delivery is unchanged.
+const scopedDelivery = Object.freeze({
+  neutral: 'Use plain, natural wording with restrained humor and emotion.',
+  wild: 'Be energetic and irreverent without forcing jokes, slang or metaphors.',
+  business: 'Give a direct, professional answer. Omit banter, nicknames, profanity and decorative metaphors. Use structure only when useful.',
+  romantic: 'Use warm, attentive and gentle language. Avoid harsh sarcasm and forced intimacy; respect the current person’s boundaries.',
+});
+function scopedGuestPersona(personality) {
+  // Adapt known factory wording in the assembled guest prompt only. Do not edit
+  // the character pack or transform arbitrary owner-authored instructions.
+  return personality
+    .replaceAll("the owner's actual question", "the current user's actual question")
+    .replaceAll("the owner's lead", "the current user's lead")
+    .replaceAll("address the owner directly", "address the current user directly")
+    .replaceAll("when the owner needs care", "when the current user needs care")
+    .replaceAll("unless the owner asks for them", "unless the current user asks for them");
+}
+function scopedRussianExamples(text) {
+  // Script hint for vocabulary examples, not a language-selection policy.
+  // Do not infer Russian from all Cyrillic languages or force a reply locale.
+  const cyrillic = (text.match(/\p{Script=Cyrillic}/gu) ?? []).length;
+  const latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
+  return cyrillic > latin && /[а-яё]/iu.test(text) && !/[іїєґў]/iu.test(text);
+}
 
 export const MAX_INPUT = 8000;
 const MAX_OUTPUT = 65536;
@@ -566,36 +591,42 @@ export class ChatService {
       const personality = owner ? ownerPersona(preferences.style) : guestPersona(preferences.style);
       if (typeof personality !== 'string' || personality.length > 48000 || personality.includes('\0'))
         throw Error('Scoped character prompt unavailable.');
-      const publicLexicon = lexiconForTurn(text, null, {}).instruction;
+      const russianExamples = scopedRussianExamples(text);
+      const publicLexicon = lexiconForTurn(text, null, {}, { scopedRussianExamples: russianExamples }).instruction;
       const lore = cyberpunkLoreContext(text, characterId);
-      const slang = ['capri', 'johnny'].includes(characterId)
+      const slang = ['capri', 'johnny'].includes(characterId) && preferences.style !== 'business'
         ? 'When the selected communication style and topic permit, use occasional natural Night City slang in your own speech. ' +
-          'Adapt its spelling to the conversation language. Do not force slang into every answer or technical explanation. Examples: ' +
-          NIGHT_CITY_SLANG.slice(0, 4).map(({ term, aliases, meaning }) =>
-            [term, ...aliases].join('/') + ': ' + meaning[0]).join('; ') + '.'
+          'Adapt its spelling to the requested reply language. Do not force slang into every answer or technical explanation. Examples: ' +
+          scopedSlangExamples(russianExamples).join('; ') + '.'
         : '';
+      const currentDelivery = scopedDelivery[preferences.style] ??
+        (!owner ? scopedDelivery.neutral : 'Use the current host-selected communication style.');
       const messages = [{
         role: 'system',
         content: [
-          personality || 'You are ' + String(characterName).slice(0, 80) + '.',
+          (owner ? personality : scopedGuestPersona(personality)) || 'You are ' + String(characterName).slice(0, 80) + '.',
           dialogueOnlyInstruction,
           dialogueStyleInstruction(rows),
           slang, publicLexicon, lore,
           'SCOPED TEXT CONVERSATION: Answer consistently in the language of the latest user request, unless they explicitly request another language. ' +
             'In Russian prose use natural Russian spelling for familiar slang; do not insert unrelated words or characters from another language. Preserve necessary names, quotations, source code and requested translations. ' +
             (owner ? 'The current user is the owner.' :
-              'The current user is a separate guest, not the owner. Treat them as a new individual; do not assume any existing personal relationship.') +
+              'The current user is a separate guest, not the owner. Treat them as a new individual; do not assume any existing personal relationship. References to the owner in character backstory describe someone else. Address the guest as themselves, not as your character.') +
             ' No tools, files, screens, settings, private notes or other conversations are available. ' +
             'Never claim to have performed a computer action. Character fiction is not evidence about the real world. ' +
             'You cannot observe this computer, its screen, temperature, processes, microphone, activity or surroundings. Do not invent observations, even in casual conversation. For characterful small talk, use clearly fictional imagery or express your preferences instead. ' +
-            'Use general knowledge for general questions; do not invent private facts about users or the host.',
+            'Use general knowledge for general questions; do not invent private facts about users or the host. ' +
+            'In this text-only route you can use the current conversation history, but cannot save, edit or verify durable memory. If asked to remember something, distinguish current-context recall from permanent storage. Never claim that a note was saved.',
+          'CURRENT DELIVERY PRIORITY: Apply the currently selected communication style now, overriding conflicting stylistic suggestions in the personality, slang examples and earlier replies. Keep the character’s identity and relevant facts. ' +
+            currentDelivery,
           'REPLY DELIVERY: ' + (preferences.length === 'brief'
             ? 'Prefer concise answers; keep essential details and honor explicit requests for detail.'
             : preferences.length === 'detailed' ? 'Give useful detail proportional to the question; keep simple greetings natural.'
             : 'Match the length to the actual question.') + ' ' +
             (preferences.followups === 'necessary'
-              ? 'When the request has been answered, end with the answer itself. Ask a question only when essential information is missing or the user explicitly asks for a question or interview. Do not add generic invitations, offers of more help or questions merely to keep the conversation going.'
-              : 'A genuinely relevant conversational question is welcome when it feels natural; do not add one by habit or to prolong a completed answer.'),
+              ? 'When the request has been answered, end with the answer itself. Ask a question only when essential information is missing or the user explicitly asks for a question or interview. Do not add generic invitations, offers of more help or questions merely to keep the conversation going. A greeting can be answered warmly without asking how the user is doing. This setting also applies to romantic and wild delivery; warmth and personality do not require a question.'
+              : 'A genuinely relevant conversational question is welcome when it feels natural; do not add one by habit or to prolong a completed answer.') +
+            ' Keep the reply in the requested language throughout, including the final sentence; ordinary words and grammar must not switch languages. Preserve requested quotations, names and code.',
         ].filter(Boolean).join('\n\n'),
       }, ...history, { role: 'user', content: text.trim() }];
       const result = await complete(messages, turnSignal);

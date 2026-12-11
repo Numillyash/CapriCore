@@ -359,8 +359,8 @@
     },
     {
       "path": "apps/desktop/chat-service.mjs",
-      "bytes": 123029,
-      "sha256": "977cfd7a666de4f7923bb6f57aa1be5440b2a11350ac1fb645876ab552e02294"
+      "bytes": 125951,
+      "sha256": "a81a27685c4670b9f69bb24c49bfac51402551e861e4e227a6651467a9e66157"
     },
     {
       "path": "apps/desktop/chatgpt-plan-auth.mjs",
@@ -999,8 +999,8 @@
     },
     {
       "path": "apps/desktop/language-lexicon.mjs",
-      "bytes": 9749,
-      "sha256": "fa71109e72f9db5f135f5838748f790793da7170cc73adabed005bb6fda5ca92"
+      "bytes": 10963,
+      "sha256": "96b185a6f77b08547ecb45354d8965db9abc5b30c8adf5545110ce639f6393e6"
     },
     {
       "path": "apps/desktop/language-models.mjs",
@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 38869,
-      "sha256": "1b8a525dd01944c9ededc29adccd6dfbbb8df9b010fa96a3e9aecd40521cff8a"
+      "bytes": 39913,
+      "sha256": "3ef430957579ad9928cba1f1826887cbe159d2bba0db2d82211fd4df2ca4a8b6"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 140495,
-      "sha256": "29dfe69517ba4cd96ed3c759979f84b9cba0063014cec9eddbe83d416ffa9257"
+      "bytes": 143026,
+      "sha256": "f740ae8b5d0fa87e3c432bfbccd4fe5f8983e1f79a1eec2d4811b9abef942af6"
     },
     {
       "path": "tests/desktop-identity.test.mjs",

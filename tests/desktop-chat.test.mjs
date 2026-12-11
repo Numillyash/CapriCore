@@ -3299,7 +3299,8 @@ test('scoped character dialogue uses separate host persona sources and public Ni
   assert.match(calls[0][0].content, /PUBLIC_CAPRI_PERSONA/);
   assert.match(calls[0][0].content, /Night City slang/);
   assert.match(calls[0][0].content, /чумба/);
-  assert.match(calls[0][0].content, /nova/);
+  assert.match(calls[0][0].content, /нова/);
+  assert(!calls[0][0].content.includes('choom:'));
   assert.match(calls[0][0].content, /separate guest/);
   assert.match(calls[0][0].content, /No tools, files, screens/);
   assert(!JSON.stringify(calls[0]).includes('OWNER_PERSONA_SECRET'));
@@ -3379,4 +3380,49 @@ test('new scoped context is account local, non-destructive and shared by owner D
   await running;
   await turn('guest', b, 'Guest B fresh');
   assert.equal(calls.at(-1).length,2);
+});
+
+
+test('scoped prompt resolves delivery conflicts, localizes public slang and distinguishes guest memory', async () => {
+  const service = client(), calls = [];
+  const factory = "PUBLIC_CHARACTER. Follow the owner's lead. Answer the owner's actual question.";
+  const adapter = {
+    allowed: () => true, characterId: 'capri', characterName: 'Capri',
+    ownerPersona: style => communicationInstruction(style, 'capri') + '\n' + factory,
+    guestPersona: style => communicationInstruction(style, 'capri') + '\n' + factory,
+    complete: async messages => { calls.push(messages); return 'Synthetic answer'; },
+  };
+  const turn = (role, text, style, followups = 'necessary') => service.sendScopedText({
+    role, scope: role === 'owner' ? 'owner' : 'e'.repeat(64), source:'telegram',
+    requestId:randomUUID(),text,response:{style,followups,length:'auto'},
+  },adapter);
+  await turn('guest','Привет!','wild');
+  const ru = calls.at(-1)[0].content;
+  assert.match(ru,/COMMUNICATION STYLE: wild/);
+  assert.match(ru,/чумба: Друг/);
+  assert.match(ru,/гонк:/);
+  assert(!ru.includes('choom: Friend'));
+  assert.match(ru,/Follow the current user's lead/);
+  assert.match(ru,/cannot save, edit or verify durable memory/);
+  assert.match(ru,/A greeting can be answered warmly without asking/);
+  await turn('guest','Что значит чумба?','business');
+  const business = calls.at(-1)[0].content;
+  assert.equal((business.match(/^COMMUNICATION STYLE:/gmu)??[]).length,1);
+  assert.match(business,/COMMUNICATION STYLE: business/);
+  assert.match(business,/CURRENT DELIVERY PRIORITY:/);
+  assert.match(business,/Omit banter, nicknames, profanity and decorative metaphors/);
+  assert(!business.includes('use occasional natural Night City slang'));
+  assert.match(business,/чумба: Друг/);
+  assert(calls.at(-1).length>2);
+  await turn('guest','Hello!','romantic','natural');
+  const en = calls.at(-1)[0].content;
+  assert.match(en,/choom: Friend/);
+  assert(!en.includes('чумба: Друг'));
+  assert.match(en,/address the current user directly/);
+  assert(!en.includes('address the owner directly'));
+  assert.match(en,/genuinely relevant conversational question/);
+  assert(!en.includes('A greeting can be answered warmly without asking'));
+  await turn('owner','Hello!','neutral');
+  assert.match(calls.at(-1)[0].content,/Follow the owner's lead/);
+  assert.match(calls.at(-1)[0].content,/cannot save, edit or verify durable memory/);
 });
