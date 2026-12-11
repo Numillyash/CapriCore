@@ -679,8 +679,8 @@
     },
     {
       "path": "apps/desktop/gateway-rpc.mjs",
-      "bytes": 3376,
-      "sha256": "f79bb79c474c0777bc69af6ef41120e4f80a3ed64ca47cbcd122e79c1eb661c1"
+      "bytes": 3403,
+      "sha256": "31f960476914744599fcbdec8cfb6772845933f3460f23b9d66dd5efcadb2677"
     },
     {
       "path": "apps/desktop/geometry.mjs",
@@ -954,8 +954,8 @@
     },
     {
       "path": "apps/desktop/inference-api.mjs",
-      "bytes": 70030,
-      "sha256": "9fc6d8452366924840862b81f80faa3349194aaf3184fdd4adf8772ca934f53d"
+      "bytes": 70298,
+      "sha256": "31b12b22a8327b785e55375e9f144dab0dcfc6ae3d25942552c58da011e296e6"
     },
     {
       "path": "apps/desktop/inference-startup.mjs",
@@ -999,8 +999,8 @@
     },
     {
       "path": "apps/desktop/language-lexicon.mjs",
-      "bytes": 10963,
-      "sha256": "96b185a6f77b08547ecb45354d8965db9abc5b30c8adf5545110ce639f6393e6"
+      "bytes": 11053,
+      "sha256": "00a66f52a454ef1256c8aeb74385aacfd01998726bada13c085a631071b90d41"
     },
     {
       "path": "apps/desktop/language-models.mjs",
@@ -2859,8 +2859,8 @@
     },
     {
       "path": "apps/desktop/renderer/telegram-panel.mjs",
-      "bytes": 27678,
-      "sha256": "b8aa705fd17a22fdc03198121ea1982b8703d1bd96208d110fc7107255b5e5fa"
+      "bytes": 29029,
+      "sha256": "3c25cfd2b12d19266a7e807885e1dd26420faf7fc6420d54cef3fadf40ab1536"
     },
     {
       "path": "apps/desktop/renderer/teleport-effects.mjs",
@@ -3084,8 +3084,8 @@
     },
     {
       "path": "apps/desktop/storage.mjs",
-      "bytes": 12252,
-      "sha256": "31cbf93e2ec674f54510aca378e7f0fecab28c2732e2bfc67f8732c23983c1eb"
+      "bytes": 12294,
+      "sha256": "acc222ae65b94ece98aeb52027f9d1f05d1c6345c73373fc686f47f67925db82"
     },
     {
       "path": "apps/desktop/system-audio-capture.mjs",
@@ -3109,8 +3109,8 @@
     },
     {
       "path": "apps/desktop/telegram-service.mjs",
-      "bytes": 63887,
-      "sha256": "5f8c0e92c2f49b52b714411ede8eb9720f8c84ad4d286464521cf6aa831d1baa"
+      "bytes": 69720,
+      "sha256": "4898c4c9a011994fd97aaf18eab1a6d38b08f20fbddf178ab4d569754fcc3801"
     },
     {
       "path": "apps/desktop/thinking-briefing.mjs",
@@ -4519,8 +4519,8 @@
     },
     {
       "path": "docs/telegram-development.md",
-      "bytes": 57498,
-      "sha256": "1fe984b1bf93cc5d2c46aa2fb3b8db98cadd1264d0b5e63809aaa97db72dae19"
+      "bytes": 57513,
+      "sha256": "d4368fef4cff23e191cf509ff0c5e51b1310a261891b14f3fae027b70f4e2e63"
     },
     {
       "path": "docs/testing/hastur-linux-3cc627d8.md",
@@ -6279,18 +6279,18 @@
     },
     {
       "path": "packages/skills/src/settings-catalog.mjs",
-      "bytes": 44387,
-      "sha256": "04fd19728b19b96e4a2b4497b1326a27fdf4d90e45ccbf383a4939d49d990829"
+      "bytes": 44516,
+      "sha256": "5935e0e3c8527199064fcbb0b037841017412de0dc3f02e84b69e5a045058b62"
     },
     {
       "path": "packages/skills/src/telegram.mjs",
-      "bytes": 1392,
-      "sha256": "fe62bbba493480fd93bcf559794c3a57d91107c4026a483509c0dfcb11985759"
+      "bytes": 1484,
+      "sha256": "a4220f69ef8521053260e9437169fcc4e4ed4492af4d7e58b177ad57e381b1d9"
     },
     {
       "path": "packages/skills/src/telegram/commands.mjs",
-      "bytes": 25731,
-      "sha256": "50063760825a2a2b14f1a3526b9271cc2d51d75535e7cf064a193811c4057cdd"
+      "bytes": 28131,
+      "sha256": "efc3b2dfd1939e231c71f31a402ad1748a36edb6be17de0e471bd2384e5d2176"
     },
     {
       "path": "packages/skills/src/timers/conversation.mjs",
@@ -6299,8 +6299,8 @@
     },
     {
       "path": "packages/skills/src/timers/index.mjs",
-      "bytes": 3298,
-      "sha256": "9992194685c1e1715e3ced79ef6d6adf9e98520967c0ac888af941e5308ecce5"
+      "bytes": 3326,
+      "sha256": "02d71d2b391228273611416bc8441e2cae9ff9ca70dfe87a9f2c7b688c5bb73f"
     },
     {
       "path": "packages/skills/src/timers/requests.mjs",
@@ -7759,8 +7759,8 @@
     },
     {
       "path": "tests/inference-api.test.mjs",
-      "bytes": 104782,
-      "sha256": "c4e34fd225033cbd43bc3385f0fded7660d0a927bce3ac92e818cd27398c8464"
+      "bytes": 106135,
+      "sha256": "ada0efbd3c354dfe954a967cf675d04a05c75db080ee028c64248fa6b7405609"
     },
     {
       "path": "tests/inference-key-format.test.mjs",
@@ -8539,13 +8539,13 @@
     },
     {
       "path": "tests/telegram-service.test.mjs",
-      "bytes": 50230,
-      "sha256": "e08ae944283cf06839640b0daf40fce75b74e4de9fda942083e33ba2af7ff1bc"
+      "bytes": 55138,
+      "sha256": "a17a69e7988942cda3a75a207bbd2adabf6aedc7c76fc17778d0a13b012252fa"
     },
     {
       "path": "tests/telegram-skill.test.mjs",
-      "bytes": 18392,
-      "sha256": "1859179bc2315edbf53fedec47861758ad97fb7dce16005a1c877bdd6f72cefa"
+      "bytes": 19830,
+      "sha256": "3b35325654e7bafc91bf2ecc19654df2b213bb3454f79b28776d942cfbc7743d"
     },
     {
       "path": "tests/temporary-folders.mjs",
@@ -9569,8 +9569,8 @@
     },
     {
       "path": "tools/verify/prepare-telegram-owner-live.mjs",
-      "bytes": 10426,
-      "sha256": "802ed71d767322518af965bd1639663e69d5cf71a3153b0a46a371784289bb1d"
+      "bytes": 11460,
+      "sha256": "aa0607d57d77aa05f2d762e3270890f7170c08b80f6311d8116f4e7e587a5a68"
     },
     {
       "path": "tools/verify/reasoning-cases.mjs",
@@ -10384,18 +10384,18 @@
     },
     {
       "path": "tools/verify/verify-telegram-desktop-live.mjs",
-      "bytes": 41224,
-      "sha256": "2a2b904a31c05fa1484c3f3b88158a3aaa11ac8b3fe3e0a4d7a2b03ba673bcee"
+      "bytes": 43585,
+      "sha256": "e1edcbfc58ab3f7d792ea40d41e739825340f0bab1169f9b497ae0a4662b14d9"
     },
     {
       "path": "tools/verify/verify-telegram-live.mjs",
-      "bytes": 8475,
-      "sha256": "3256b74a8e9ab1179a02667f6343ec1baf7eba2574eb6653fa39e5b47346168a"
+      "bytes": 8837,
+      "sha256": "634e22017e991d4fd67b6ed5ca571bf412a49a6d36cb74e78f3a4d9d0f62928a"
     },
     {
       "path": "tools/verify/verify-telegram-settings.mjs",
-      "bytes": 8708,
-      "sha256": "8ef28157945802a5e4c30f8a453f8037b46426496379983ea998516dc8f1178a"
+      "bytes": 8863,
+      "sha256": "cecd59606f49227540449ddbf8857a5e02e896937ba330c80ee42b7802e89fb5"
     },
     {
       "path": "tools/verify/verify-teleport-arrival.mjs",

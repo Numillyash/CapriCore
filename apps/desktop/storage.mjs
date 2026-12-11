@@ -158,8 +158,10 @@ export class TranscriptStore {
       await this.pending;
       const messages = this.messages.map((message) => ({ ...message, contextExcluded: true }));
       // Do not prune archived messages merely to fit the new markers.
-      const text = (gatewayReset ? RESET_PENDING_HEAD : HISTORY_HEAD) +
-        messages.map((message) => record(message).text).join(',') + HISTORY_TAIL;
+      const text =
+        (gatewayReset ? RESET_PENDING_HEAD : HISTORY_HEAD) +
+        messages.map((message) => record(message).text).join(',') +
+        HISTORY_TAIL;
       if (Buffer.byteLength(text) > MAX_FILE_BYTES) return false;
       await this.write(this.file, text);
       this.gatewayResetPending = gatewayReset;
@@ -193,8 +195,11 @@ export class TranscriptStore {
   async finishGatewayResetPending(reset) {
     try {
       await this.pending;
-      if (await reset() !== true) return false;
-      const text = HISTORY_HEAD + this.messages.map((message) => record(message).text).join(',') + HISTORY_TAIL;
+      if ((await reset()) !== true) return false;
+      const text =
+        HISTORY_HEAD +
+        this.messages.map((message) => record(message).text).join(',') +
+        HISTORY_TAIL;
       await this.write(this.file, text);
       this.gatewayResetPending = false;
       this.warning = null;

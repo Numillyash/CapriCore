@@ -1,16 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export function commandSavePlan(rows, originals) {
-  const reserved = new Set(['start','help','ping','status','timer','remind','timers','remaining','cancel_clock','notify_on','notify_off','notifications','memory_on','memory_off','remember','recall','memories','menu','clock','memory','custom','language','lang_auto','lang_ru','lang_en','response','cancel','new']);
-  const entries = rows.map((row,index) => {
+  const reserved = new Set([
+    'start',
+    'help',
+    'ping',
+    'status',
+    'timer',
+    'remind',
+    'timers',
+    'remaining',
+    'cancel_clock',
+    'notify_on',
+    'notify_off',
+    'notifications',
+    'memory_on',
+    'memory_off',
+    'remember',
+    'recall',
+    'memories',
+    'menu',
+    'clock',
+    'memory',
+    'custom',
+    'language',
+    'lang_auto',
+    'lang_ru',
+    'lang_en',
+    'response',
+    'cancel',
+    'new',
+  ]);
+  const entries = rows.map((row, index) => {
     const original = originals.get(row);
-    const candidate = {...row, name:row.name.trim().replace(/^\//,'')};
+    const candidate = { ...row, name: row.name.trim().replace(/^\//, '') };
     let error = '';
-    if (!/^[a-z0-9_]{1,32}$/.test(candidate.name)) error = 'Enter a command name using lowercase letters, digits or underscores.';
+    if (!/^[a-z0-9_]{1,32}$/.test(candidate.name))
+      error = 'Enter a command name using lowercase letters, digits or underscores.';
     else if (reserved.has(candidate.name)) error = 'This command name is reserved.';
-    else if (!['reply','ping','status'].includes(candidate.action) || !['owner','all'].includes(candidate.access)) error = 'Choose a valid command action and access.';
-    else if (candidate.action === 'reply' && (!candidate.text.trim() || candidate.text.length > 1000)) error = 'Enter reply text (1–1000 characters).';
-    else if (candidate.action !== 'reply' && candidate.text !== '') error = 'Clear reply text for this action.';
-    return {index, original, candidate, error, value:error ? original : candidate};
+    else if (
+      !['reply', 'ping', 'status'].includes(candidate.action) ||
+      !['owner', 'all'].includes(candidate.access)
+    )
+      error = 'Choose a valid command action and access.';
+    else if (
+      candidate.action === 'reply' &&
+      (!candidate.text.trim() || candidate.text.length > 1000)
+    )
+      error = 'Enter reply text (1–1000 characters).';
+    else if (candidate.action !== 'reply' && candidate.text !== '')
+      error = 'Clear reply text for this action.';
+    return { index, original, candidate, error, value: error ? original : candidate };
   });
   // An invalid edit must retain its last committed version. Resolve collisions
   // repeatedly, because reverting a rename can reveal another collision.
@@ -34,7 +73,7 @@ export function commandSavePlan(rows, originals) {
     }
     if (!changed) break;
   }
-  return { entries, commands: entries.flatMap(entry=>entry.value ? [entry.value] : []) };
+  return { entries, commands: entries.flatMap((entry) => (entry.value ? [entry.value] : [])) };
 }
 
 export function parseGuestIds(value) {
@@ -46,18 +85,32 @@ export function savedGuestIds(details) {
 }
 
 export function connectionInputError(input, savedToken = false) {
-  const id = value => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value));
+  const id = (value) => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value));
   if (!(savedToken && input.token === '') && !/^\d{1,16}:[A-Za-z0-9_-]{20,128}$/.test(input.token))
-    return {field:'token', message:'Enter a valid bot token from BotFather.'};
-  if (!id(input.ownerId)) return {field:'owner', message:'Enter a valid owner Telegram user ID.'};
+    return { field: 'token', message: 'Enter a valid bot token from BotFather.' };
+  if (!id(input.ownerId))
+    return { field: 'owner', message: 'Enter a valid owner Telegram user ID.' };
   const guests = input.guestIds ?? (input.guestId ? [input.guestId] : []);
-  if (!Array.isArray(guests) || guests.length > 16 || new Set(guests).size !== guests.length ||
-      guests.some(guest => typeof guest !== 'string' || !id(guest) || guest === input.ownerId))
-    return {field:'guest', message:'Enter up to 16 unique guest IDs, different from the owner.'};
+  if (
+    !Array.isArray(guests) ||
+    guests.length > 16 ||
+    new Set(guests).size !== guests.length ||
+    guests.some((guest) => typeof guest !== 'string' || !id(guest) || guest === input.ownerId)
+  )
+    return {
+      field: 'guest',
+      message: 'Enter up to 16 unique guest IDs, different from the owner.',
+    };
   if (input.proxy.mode === 'explicit') {
-    const match = /^(http|https|socks5):\/\/([a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):([0-9]{1,5})\/?$/.exec(input.proxy.uri);
+    const match =
+      /^(http|https|socks5):\/\/([a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):([0-9]{1,5})\/?$/.exec(
+        input.proxy.uri,
+      );
     if (!match || Number(match[3]) < 1 || Number(match[3]) > 65535)
-      return {field:'proxy-uri', message:'Enter a proxy URL with an explicit port and no credentials.'};
+      return {
+        field: 'proxy-uri',
+        message: 'Enter a proxy URL with an explicit port and no credentials.',
+      };
   }
   return null;
 }
@@ -127,20 +180,32 @@ export class TelegramPanel {
     const statusTimer = setInterval(() => {
       if (!this.panel.hidden && !document.hidden) void this.refreshStatus();
     }, 1000);
-    window.addEventListener('pagehide', () => {
-      clearInterval(statusTimer);
-      for (const timer of this.feedbackTimers.values()) clearTimeout(timer);
-      this.feedbackTimers.clear();
-    }, { once: true });
+    window.addEventListener(
+      'pagehide',
+      () => {
+        clearInterval(statusTimer);
+        for (const timer of this.feedbackTimers.values()) clearTimeout(timer);
+        this.feedbackTimers.clear();
+      },
+      { once: true },
+    );
     this.connectionDirty = false;
-    for (const id of ['token','owner','guest','proxy-uri']) this.get(id).addEventListener('input', () => {
+    for (const id of ['token', 'owner', 'guest', 'proxy-uri'])
+      this.get(id).addEventListener('input', () => {
+        this.connectionDirty = true;
+        this.get(id).removeAttribute('aria-invalid');
+        this.get('connection-error').textContent = '';
+      });
+    this.get('owner-dialogue').onchange = () => {
       this.connectionDirty = true;
-      this.get(id).removeAttribute('aria-invalid');
-      this.get('connection-error').textContent = '';
-    });
-    this.get('owner-dialogue').onchange = () => { this.connectionDirty = true; };
-    this.get('guest-dialogue').onchange = () => { this.connectionDirty = true; };
-    this.get('proxy-mode').onchange = () => { this.connectionDirty = true; this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit'; };
+    };
+    this.get('guest-dialogue').onchange = () => {
+      this.connectionDirty = true;
+    };
+    this.get('proxy-mode').onchange = () => {
+      this.connectionDirty = true;
+      this.get('proxy-uri').disabled = this.get('proxy-mode').value !== 'explicit';
+    };
     this.get('save').onclick = () => {
       if (this.busy) return;
       const input = {
@@ -149,57 +214,79 @@ export class TelegramPanel {
         guestIds: parseGuestIds(this.get('guest').value),
         guestDialogueEnabled: this.get('guest-dialogue').checked === true,
         ownerDialogueEnabled: this.get('owner-dialogue').checked === true,
-        proxy: { mode: this.get('proxy-mode').value, uri: this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '' },
+        proxy: {
+          mode: this.get('proxy-mode').value,
+          uri:
+            this.get('proxy-mode').value === 'explicit' ? this.get('proxy-uri').value.trim() : '',
+        },
       };
-      for (const id of ['token','owner','guest','proxy-uri']) this.get(id).removeAttribute('aria-invalid');
+      for (const id of ['token', 'owner', 'guest', 'proxy-uri'])
+        this.get(id).removeAttribute('aria-invalid');
       const error = connectionInputError(input, !!this.value?.configured && !this.networkDisabled);
       this.get('connection-error').dataset.tone = 'error';
       this.get('connection-error').textContent = error ? this.ui.text(error.message) : '';
       if (error) {
-        this.get(error.field).setAttribute('aria-invalid','true');
+        this.get(error.field).setAttribute('aria-invalid', 'true');
         this.get(error.field).focus();
         return;
       }
       if (this.networkDisabled) {
-        this.get('connection-error').textContent = this.ui.text('Offline verification: form is valid, but no connection was saved. Use the live Desktop test to connect.');
+        this.get('connection-error').textContent = this.ui.text(
+          'Offline verification: form is valid, but no connection was saved. Use the live Desktop test to connect.',
+        );
         this.get('connection-error').dataset.tone = 'warning';
         return;
       }
-      return this.action(async () => {
-        const status = await api.configureTelegram(input);
-        this.get('token').value = '';
-        this.detailsLoaded = false;
-        let saved;
-        try { saved = await api.telegramConnectionDetails(); } catch { /* report below */ }
-        if (!saved || saved.ownerId !== input.ownerId ||
+      return this.action(
+        async () => {
+          const status = await api.configureTelegram(input);
+          this.get('token').value = '';
+          this.detailsLoaded = false;
+          let saved;
+          try {
+            saved = await api.telegramConnectionDetails();
+          } catch {
+            /* report below */
+          }
+          if (
+            !saved ||
+            saved.ownerId !== input.ownerId ||
             JSON.stringify(savedGuestIds(saved)) !== JSON.stringify(input.guestIds) ||
             (saved.guestDialogueEnabled === true) !== input.guestDialogueEnabled ||
             (saved.ownerDialogueEnabled === true) !== input.ownerDialogueEnabled ||
-            saved.proxy?.mode !== input.proxy.mode || saved.proxy?.uri !== input.proxy.uri) {
-          this.connectionDirty = true;
-          this.get('guest-status').dataset.tone = 'warning';
-          this.get('guest-status').textContent = this.ui.text('Connection written, but saved account details could not be verified. Keep your draft and retry.');
+            saved.proxy?.mode !== input.proxy.mode ||
+            saved.proxy?.uri !== input.proxy.uri
+          ) {
+            this.connectionDirty = true;
+            this.get('guest-status').dataset.tone = 'warning';
+            this.get('guest-status').textContent = this.ui.text(
+              'Connection written, but saved account details could not be verified. Keep your draft and retry.',
+            );
+            return status;
+          }
+          this.get('guest').value = savedGuestIds(saved).join('\n');
+          this.showSavedGuests(saved);
+          this.connectionDirty = false;
+          this.detailsLoaded = true;
           return status;
-        }
-        this.get('guest').value = savedGuestIds(saved).join('\n');
-        this.showSavedGuests(saved);
-        this.connectionDirty = false;
-        this.detailsLoaded = true;
-        return status;
-      }, undefined, true);
+        },
+        undefined,
+        true,
+      );
     };
-    this.get('remove').onclick = () => this.action(async () => {
-      const status = await api.disconnectTelegram();
-      this.get('token').value = this.get('owner').value = this.get('guest').value = '';
-      this.get('guest-status').textContent = '';
-      this.get('guest-dialogue').checked = false;
-      this.get('owner-dialogue').checked = false;
-      this.connectionDirty = false;
-      this.get('proxy-mode').value = 'system';
-      this.get('proxy-uri').value = '';
-      this.get('proxy-uri').disabled = true;
-      return status;
-    });
+    this.get('remove').onclick = () =>
+      this.action(async () => {
+        const status = await api.disconnectTelegram();
+        this.get('token').value = this.get('owner').value = this.get('guest').value = '';
+        this.get('guest-status').textContent = '';
+        this.get('guest-dialogue').checked = false;
+        this.get('owner-dialogue').checked = false;
+        this.connectionDirty = false;
+        this.get('proxy-mode').value = 'system';
+        this.get('proxy-uri').value = '';
+        this.get('proxy-uri').disabled = true;
+        return status;
+      });
     this.commandRows = [];
     this.savedRows = new WeakMap();
     this.commandErrors = new Map();
@@ -230,24 +317,30 @@ export class TelegramPanel {
         for (const entry of plan.entries) {
           const row = this.commandRows[entry.index];
           const committed = entry.value ? saved[cursor++] : undefined;
-          if (committed) this.savedRows.set(row, {...committed});
+          if (committed) this.savedRows.set(row, { ...committed });
           else this.savedRows.delete(row);
           if (entry.error) this.commandErrors.set(row, entry.error);
           else Object.assign(row, committed);
         }
         const invalid = this.commandErrors.size;
         this.commandsDirty = invalid > 0;
-        if (invalid) this.selectedCommand = plan.entries.find(entry=>entry.error).index;
+        if (invalid) this.selectedCommand = plan.entries.find((entry) => entry.error).index;
         this.setFeedback(
           'commands-result',
           invalid
-            ? this.ui.text('Valid commands saved. Invalid drafts were not applied; previously saved versions remain active.') + ' (' + invalid + ')'
+            ? this.ui.text(
+                'Valid commands saved. Invalid drafts were not applied; previously saved versions remain active.',
+              ) +
+                ' (' +
+                invalid +
+                ')'
             : this.ui.text('Commands saved.'),
           invalid ? 'warning' : 'success',
         );
         this.renderCommands();
-      } catch (error) { this.onError(error.message); }
-      finally {
+      } catch (error) {
+        this.onError(error.message);
+      } finally {
         this.commandsSaving = false;
         this.get('command-list').inert = false;
         this.get('save-commands').disabled = false;
@@ -256,7 +349,8 @@ export class TelegramPanel {
     };
     this.get('add-command').disabled = this.get('save-commands').disabled = true;
     this.get('refresh').onclick = () => this.open();
-    this.get('test').onclick = () => this.action(() => api.testTelegram(), 'Test notification sent.');
+    this.get('test').onclick = () =>
+      this.action(() => api.testTelegram(), 'Test notification sent.');
   }
   clearFeedback(name) {
     clearTimeout(this.feedbackTimers.get(name));
@@ -276,14 +370,21 @@ export class TelegramPanel {
     }
   }
   markMenuPending() {
-    if (!this.value?.enabled || !['connecting', 'connected', 'waiting'].includes(this.value.phase)) return;
+    if (!this.value?.enabled || !['connecting', 'connected', 'waiting'].includes(this.value.phase))
+      return;
     // Invalidate the previously rendered synced snapshot immediately, even if
     // the service completes the new sync before the next status read.
     this.value = { ...this.value, menuPhase: 'pending' };
     this.renderMenuStatus('pending');
   }
   renderMenuStatus(phase) {
-    const menus = { pending:'Telegram command menu synchronization pending.', synced:'Telegram command menus synchronized.', partial:'Some command menus could not be updated. Start the bot in Telegram; synchronization will retry.', off:'' };
+    const menus = {
+      pending: 'Telegram command menu synchronization pending.',
+      synced: 'Telegram command menus synchronized.',
+      partial:
+        'Some command menus could not be updated. Start the bot in Telegram; synchronization will retry.',
+      off: '',
+    };
     this.get('menu-status').dataset.phase = phase ?? 'off';
     this.get('menu-status').textContent = this.ui.text(menus[phase] ?? '');
   }
@@ -293,8 +394,14 @@ export class TelegramPanel {
     const epoch = this.statusEpoch;
     try {
       const value = await this.api.telegramStatus();
-      if (epoch !== this.statusEpoch || this.busy || this.commandsSaving ||
-          this.panel.hidden || document.hidden) return;
+      if (
+        epoch !== this.statusEpoch ||
+        this.busy ||
+        this.commandsSaving ||
+        this.panel.hidden ||
+        document.hidden
+      )
+        return;
       if (JSON.stringify(value) !== JSON.stringify(this.value)) this.show(value);
       if (value.configured && !this.detailsLoaded) await this.loadConnectionDetails();
     } catch {
@@ -314,15 +421,14 @@ export class TelegramPanel {
       const value = await run();
       this.show(value);
       if (success && value?.phase) this.setFeedback('test-result', this.ui.text(success));
-    }
-    catch (error) {
+    } catch (error) {
       if (connection) {
         this.get('connection-error').dataset.tone = 'error';
-        this.get('connection-error').textContent = this.ui.text('Connection could not be saved. Check bot credentials, proxy and secure storage. The new token has not been saved.');
-      }
-      else this.onError(error.message);
-    }
-    finally {
+        this.get('connection-error').textContent = this.ui.text(
+          'Connection could not be saved. Check bot credentials, proxy and secure storage. The new token has not been saved.',
+        );
+      } else this.onError(error.message);
+    } finally {
       this.busy = false;
       for (const id of ['save', 'refresh']) this.get(id).disabled = false;
       this.get('remove').disabled = this.networkDisabled || !this.value?.configured;
@@ -337,11 +443,21 @@ export class TelegramPanel {
     if (value.phase !== 'connected') this.clearFeedback('test-result');
     if (typeof value.networkDisabled === 'boolean') this.networkDisabled = value.networkDisabled;
     this.get('offline-notice').hidden = !this.networkDisabled;
-    this.get('offline-notice').textContent = this.networkDisabled ? this.ui.text('OFFLINE TEST MODE — Telegram network is disabled. Use synthetic values only. To connect a real bot, launch the live Desktop test.') : '';
-    this.get('save').textContent = this.ui.text(this.networkDisabled ? 'Validate form (offline)' : 'Save bot connection');
+    this.get('offline-notice').textContent = this.networkDisabled
+      ? this.ui.text(
+          'OFFLINE TEST MODE — Telegram network is disabled. Use synthetic values only. To connect a real bot, launch the live Desktop test.',
+        )
+      : '';
+    this.get('save').textContent = this.ui.text(
+      this.networkDisabled ? 'Validate form (offline)' : 'Save bot connection',
+    );
     this.get('credential-status').dataset.saved = String(value.configured);
     this.get('token').placeholder = value.configured ? '••••••••••••••••' : '';
-    this.get('credential-status').textContent = this.ui.text(value.configured ? 'Bot token saved in secure storage. Enter a new token to replace the connection.' : 'No bot token saved.');
+    this.get('credential-status').textContent = this.ui.text(
+      value.configured
+        ? 'Bot token saved in secure storage. Enter a new token to replace the connection.'
+        : 'No bot token saved.',
+    );
     const messages = {
       off: value.configured ? 'Telegram is off. Bot connection saved.' : 'Telegram is off.',
       'setup-required': 'Save a bot connection to start Telegram.',
@@ -370,11 +486,18 @@ export class TelegramPanel {
       for (const [i, command] of this.commandRows.entries()) {
         const option = document.createElement('option');
         option.value = String(i);
-        option.textContent = (command.name ? '/' + command.name.replace(/^\//, '') : this.ui.text('New command') + ' ' + (i + 1)) + (this.commandErrors.has(command) ? ' ⚠' : '');
+        option.textContent =
+          (command.name
+            ? '/' + command.name.replace(/^\//, '')
+            : this.ui.text('New command') + ' ' + (i + 1)) +
+          (this.commandErrors.has(command) ? ' ⚠' : '');
         chooser.append(option);
       }
       chooser.value = String(this.selectedCommand);
-      chooser.onchange = () => { this.selectedCommand = Number(chooser.value); this.renderCommands(); };
+      chooser.onchange = () => {
+        this.selectedCommand = Number(chooser.value);
+        this.renderCommands();
+      };
       list.append(chooserLabel, chooser);
       const index = this.selectedCommand;
       const row = this.commandRows[index];
@@ -382,7 +505,7 @@ export class TelegramPanel {
       card.className = 'settings-card';
       if (this.commandErrors.has(row)) {
         const warning = document.createElement('p');
-        warning.setAttribute('role','alert');
+        warning.setAttribute('role', 'alert');
         warning.className = 'telegram-feedback';
         warning.dataset.tone = 'error';
         warning.textContent = this.ui.text(this.commandErrors.get(row));
@@ -412,7 +535,14 @@ export class TelegramPanel {
       nameWrapper.append(nameField);
       nameField.append(prefix, name);
       name.setAttribute('data-untranslated', '');
-      name.oninput = () => { name.value = name.value.replace(/^\/+/, '').slice(0,32); row.name = name.value; this.commandsDirty = true; chooser.options[index].textContent = row.name ? '/' + row.name : this.ui.text('New command') + ' ' + (index + 1); };
+      name.oninput = () => {
+        name.value = name.value.replace(/^\/+/, '').slice(0, 32);
+        row.name = name.value;
+        this.commandsDirty = true;
+        chooser.options[index].textContent = row.name
+          ? '/' + row.name
+          : this.ui.text('New command') + ' ' + (index + 1);
+      };
       const select = (label, key, options) => {
         const control = field(label, document.createElement('select'));
         for (const [value, caption] of options) {
@@ -424,15 +554,28 @@ export class TelegramPanel {
         control.value = row[key];
         return control;
       };
-      const action = select('Command action', 'action', [['reply','Text reply'],['ping','Connection check'],['status','Connection status']]);
-      const access = select('Command access', 'access', [['owner','Owner only'],['all','Owner and guest']]);
-      access.onchange = () => { row.access = access.value; this.commandsDirty = true; };
+      const action = select('Command action', 'action', [
+        ['reply', 'Text reply'],
+        ['ping', 'Connection check'],
+        ['status', 'Connection status'],
+      ]);
+      const access = select('Command access', 'access', [
+        ['owner', 'Owner only'],
+        ['all', 'Owner and guest'],
+      ]);
+      access.onchange = () => {
+        row.access = access.value;
+        this.commandsDirty = true;
+      };
       const reply = field('Reply text', document.createElement('textarea'));
       reply.maxLength = 1000;
       reply.value = row.text;
       reply.setAttribute('data-untranslated', '');
       reply.disabled = row.action !== 'reply';
-      reply.oninput = () => { row.text = reply.value; this.commandsDirty = true; };
+      reply.oninput = () => {
+        row.text = reply.value;
+        this.commandsDirty = true;
+      };
       action.onchange = () => {
         row.action = action.value;
         if (row.action !== 'reply') row.text = reply.value = '';
@@ -457,15 +600,29 @@ export class TelegramPanel {
   showSavedGuests(saved) {
     const feedback = this.get('guest-status');
     feedback.dataset.tone = 'success';
-    feedback.textContent = this.ui.text('Saved guest accounts:') + ' ' + savedGuestIds(saved).length;
+    feedback.textContent =
+      this.ui.text('Saved guest accounts:') + ' ' + savedGuestIds(saved).length;
   }
   async loadConnectionDetails() {
-    if (this.connectionDirty || this.busy || this.detailsReading || !this.value?.configured || this.networkDisabled) return;
+    if (
+      this.connectionDirty ||
+      this.busy ||
+      this.detailsReading ||
+      !this.value?.configured ||
+      this.networkDisabled
+    )
+      return;
     this.detailsReading = true;
     const epoch = this.statusEpoch;
     try {
       const saved = await this.api.telegramConnectionDetails();
-      if (saved && epoch === this.statusEpoch && this.value?.configured && !this.connectionDirty && !this.busy) {
+      if (
+        saved &&
+        epoch === this.statusEpoch &&
+        this.value?.configured &&
+        !this.connectionDirty &&
+        !this.busy
+      ) {
         this.get('owner').value = saved.ownerId;
         this.get('guest').value = savedGuestIds(saved).join('\n');
         this.showSavedGuests(saved);
@@ -476,8 +633,11 @@ export class TelegramPanel {
         this.get('proxy-uri').disabled = saved.proxy.mode !== 'explicit';
         this.detailsLoaded = true;
       }
-    } catch { /* Never expose decrypted credentials or overwrite a draft. */ }
-    finally { this.detailsReading = false; }
+    } catch {
+      /* Never expose decrypted credentials or overwrite a draft. */
+    } finally {
+      this.detailsReading = false;
+    }
   }
   async open() {
     await this.action(() => this.api.telegramStatus());
@@ -487,12 +647,15 @@ export class TelegramPanel {
     try {
       const rows = await this.api.telegramCommands();
       if (this.commandsDirty || this.commandsSaving) return;
-      this.commandRows = rows.map(row=>({...row}));
-      this.savedRows = new WeakMap(this.commandRows.map(row=>[row,{...row}]));
+      this.commandRows = rows.map((row) => ({ ...row }));
+      this.savedRows = new WeakMap(this.commandRows.map((row) => [row, { ...row }]));
       this.commandErrors.clear();
       this.commandsLoaded = true;
       this.renderCommands();
-    } catch (error) { this.onError(error.message); }
-    finally { this.commandsLoading = false; }
+    } catch (error) {
+      this.onError(error.message);
+    } finally {
+      this.commandsLoading = false;
+    }
   }
 }

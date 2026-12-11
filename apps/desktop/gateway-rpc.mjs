@@ -47,7 +47,9 @@ export class CompanionRpc {
     });
     return this.pending;
   }
-  get mutationsPending() { return this.mutations.size > 0; }
+  get mutationsPending() {
+    return this.mutations.size > 0;
+  }
   async call(method, params, { signal } = {}) {
     if (
       ![
@@ -70,9 +72,11 @@ export class CompanionRpc {
       signal?.throwIfAborted();
       // Reset is a lifecycle mutation. It can drain work and archive the previous
       // transcript before replying, unlike a metadata read.
-      request = Promise.resolve(this.client.request(method, params, {
-        timeoutMs: method === 'sessions.reset' ? 30000 : 5000,
-      }));
+      request = Promise.resolve(
+        this.client.request(method, params, {
+          timeoutMs: method === 'sessions.reset' ? 30000 : 5000,
+        }),
+      );
     } catch (error) {
       this.mutations.delete(work);
       throw error;

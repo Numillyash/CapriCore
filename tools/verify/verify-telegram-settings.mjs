@@ -60,16 +60,24 @@ try {
   assert.equal(await page.locator('#telegram-guest-dialogue').isChecked(), false);
   assert.equal(await page.locator('#telegram-test').isDisabled(), true);
   assert.equal(await page.locator('#telegram-remove').isDisabled(), true);
-  report.checks.push('Actual Settings panel, default-off status, masked empty token, disabled test/remove');
+  report.checks.push(
+    'Actual Settings panel, default-off status, masked empty token, disabled test/remove',
+  );
   await page.screenshot({ path: path.join(folder, 'telegram-settings.png') });
   await page.locator('#telegram-save').click();
-  assert.match(await page.locator('#telegram-connection-error').textContent(), /bot token from BotFather/);
+  assert.match(
+    await page.locator('#telegram-connection-error').textContent(),
+    /bot token from BotFather/,
+  );
   assert.equal(await page.locator('#telegram-token').getAttribute('aria-invalid'), 'true');
   assert.equal(await page.locator('#telegram-owner').getAttribute('aria-invalid'), null);
   assert.match(await page.locator('#telegram-owner-hint').textContent(), /@userinfobot/);
   await page.locator('#telegram-token').fill('123:' + 'a'.repeat(30));
   await page.locator('#telegram-save').click();
-  assert.match(await page.locator('#telegram-connection-error').textContent(), /owner Telegram user ID/);
+  assert.match(
+    await page.locator('#telegram-connection-error').textContent(),
+    /owner Telegram user ID/,
+  );
   assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
   await page.locator('#telegram-owner').fill('111');
   await page.locator('#telegram-guest').fill('222, 222');
@@ -77,13 +85,18 @@ try {
   assert.match(await page.locator('#telegram-connection-error').textContent(), /unique guest IDs/);
   await page.locator('#telegram-guest').fill('222, 333\n444');
   await page.locator('#telegram-save').click();
-  assert.match(await page.locator('#telegram-connection-error').textContent(), /no connection was saved/);
+  assert.match(
+    await page.locator('#telegram-connection-error').textContent(),
+    /no connection was saved/,
+  );
   assert.equal(await page.locator('#telegram-token').inputValue(), '123:' + 'a'.repeat(30));
   assert.equal((await page.evaluate(() => window.capri.telegramStatus())).configured, false);
   await page.locator('#telegram-token').fill('');
   await page.locator('#telegram-owner').fill('');
   report.checks.push('Offline mode is explicit; valid synthetic input never saves credentials');
-  report.checks.push('Token-first validation, owner ID instructions and missing owner without dropping typed token');
+  report.checks.push(
+    'Token-first validation, owner ID instructions and missing owner without dropping typed token',
+  );
   await page.locator('#telegram-add-command').click();
   await page.locator('#telegram-edit-command-name').fill('hello');
   await page.locator('#telegram-edit-reply-text').fill('Synthetic fixture');
@@ -104,25 +117,45 @@ try {
   await page.locator('#telegram-save-commands').click();
   await page.waitForFunction(async () => (await window.capri.telegramCommands()).length === 1);
   assert.equal((await page.evaluate(() => window.capri.telegramCommands()))[0].name, 'check');
-  report.checks.push('Create, edit, select, save and remove custom commands through actual Settings IPC');
+  report.checks.push(
+    'Create, edit, select, save and remove custom commands through actual Settings IPC',
+  );
   await page.locator('#telegram-add-command').click();
   await page.locator('#telegram-edit-command-name').fill('unfinished');
   await page.locator('#telegram-add-command').click();
-  assert.equal(await page.locator('#telegram-edit-command-name').getAttribute('placeholder'), 'hello');
+  assert.equal(
+    await page.locator('#telegram-edit-command-name').getAttribute('placeholder'),
+    'hello',
+  );
   await page.locator('#telegram-edit-command-name').fill('/test2');
   assert.equal(await page.locator('#telegram-edit-command-name').inputValue(), 'test2');
   await page.locator('#telegram-edit-reply-text').fill('TEST2');
   await page.locator('#telegram-save-commands').click();
-  await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent.includes('Invalid drafts'));
-  assert.deepEqual((await page.evaluate(() => window.capri.telegramCommands())).map(row=>row.name), ['check','test2']);
+  await page.waitForFunction(() =>
+    document.getElementById('telegram-commands-result').textContent.includes('Invalid drafts'),
+  );
+  assert.deepEqual(
+    (await page.evaluate(() => window.capri.telegramCommands())).map((row) => row.name),
+    ['check', 'test2'],
+  );
   assert.equal(await page.locator('#telegram-edit-command-name').inputValue(), 'unfinished');
   await page.locator('#telegram-edit-reply-text').fill('fixed');
   await page.locator('#telegram-save-commands').click();
-  await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent === 'Commands saved.');
-  assert.deepEqual((await page.evaluate(() => window.capri.telegramCommands())).map(row=>row.name), ['check','unfinished','test2']);
-  report.checks.push('Partial command save preserves invalid draft and applies independent valid commands');
-  await page.waitForFunction(() => document.getElementById('telegram-commands-result').textContent === '',
-    undefined, { timeout: 8000 });
+  await page.waitForFunction(
+    () => document.getElementById('telegram-commands-result').textContent === 'Commands saved.',
+  );
+  assert.deepEqual(
+    (await page.evaluate(() => window.capri.telegramCommands())).map((row) => row.name),
+    ['check', 'unfinished', 'test2'],
+  );
+  report.checks.push(
+    'Partial command save preserves invalid draft and applies independent valid commands',
+  );
+  await page.waitForFunction(
+    () => document.getElementById('telegram-commands-result').textContent === '',
+    undefined,
+    { timeout: 8000 },
+  );
   assert.equal(await page.locator('#telegram-commands-result').isVisible(), false);
   report.checks.push('Successful command save feedback expires automatically without Refresh');
   report.passed = true;

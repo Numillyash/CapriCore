@@ -39,8 +39,11 @@ export const timerSkill = {
     });
     return {
       invoke(command, input, { requestId, source }) {
-        if (source === 'telegram' && command === 'execute' &&
-            !['timer', 'remind', 'status', 'cancel'].includes(input.action))
+        if (
+          source === 'telegram' &&
+          command === 'execute' &&
+          !['timer', 'remind', 'status', 'cancel'].includes(input.action)
+        )
           throw new Error('Unsupported Telegram clock action.');
         switch (command) {
           case 'start':
