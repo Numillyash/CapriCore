@@ -3512,3 +3512,64 @@ test('owner shared text ignores legacy, private protocol, action and incomplete 
   await service.sendScopedText({role:'owner',scope:'owner',source:'telegram',text:'Current question',requestId:randomUUID()},adapter);
   assert.doesNotMatch(JSON.stringify(calls[0]),/LEGACY_MARKER|ACTION_MARKER|PROTOCOL_MARKER|FAILED_MARKER/);
 });
+
+
+test('shared owner reset persists intent before gateway mutation and recovers after restart', async () => {
+  const service = client(), journal = service.store;
+  const adapter = {allowed:()=>true,complete:async()=> 'Synthetic reply'};
+  const turn = (target, text) => target.sendScopedText({role:'owner',scope:'owner',source:'telegram',
+    requestId:randomUUID(),text},adapter);
+  await turn(service, 'OLD_OWNER_MARKER');
+  const archive = journal.snapshot();
+  let gatewayCalls = 0;
+  const failed = await service.resetScopedContext({role:'owner',scope:'owner'}, {resetGateway:async()=>{
+    gatewayCalls++;
+    const disk = new TranscriptStore(journal.file);
+    assert.equal(disk.gatewayResetPending,true);
+    assert.deepEqual(disk.contextSnapshot(),[]);
+    assert.deepEqual(disk.snapshot(),archive);
+    throw Error('Synthetic gateway failure');
+  }});
+  assert.equal(failed,false);
+  assert.equal(journal.gatewayResetPending,true);
+  assert.equal(service.active,null);
+  await assert.rejects(turn(service,'Blocked'),/journal unavailable/);
+  await assert.rejects(service.send({id:randomUUID(),text:'Blocked desktop'},()=>{}),/reset is incomplete/);
+  assert.throws(()=>journal.put({...archive[0],id:randomUUID()}));
+  assert.throws(()=>journal.clear());
+  const restored = client({store:new TranscriptStore(journal.file)});
+  assert.equal(restored.store.gatewayResetPending,true);
+  assert.equal(await restored.resetScopedContext({role:'owner',scope:'owner'}),false);
+  assert.equal(await restored.store.finishGatewayReset(async()=>{gatewayCalls++;return true;}),true);
+  assert.equal(gatewayCalls,2);
+  assert.equal(new TranscriptStore(journal.file).gatewayResetPending,false);
+  assert.deepEqual(restored.store.snapshot(),archive);
+  assert.deepEqual(restored.turnHistory(),[]);
+  await turn(restored,'NEW_OWNER_MARKER');
+  assert(restored.turnHistory().some(row=>row.text==='NEW_OWNER_MARKER'));
+  assert(!restored.turnHistory().some(row=>row.text==='OLD_OWNER_MARKER'));
+});
+
+test('shared owner reset does not report success when the post-gateway checkpoint fails', async () => {
+  const file=path.join(fixtureDirectory('gateway-reset'),'transcript.json');
+  let fail=false, calls=0;
+  const journal=new TranscriptStore(file,{write:async(target,text)=>{
+    if(fail) throw Error('Synthetic storage failure');
+    writeFileSync(target,text);
+  }});
+  const service=client({store:journal});
+  const reset=()=>service.resetScopedContext({role:'owner',scope:'owner'},{resetGateway:async()=>{
+    calls++;fail=true;return true;
+  }});
+  fail=true;
+  assert.equal(await reset(),false);
+  assert.equal(calls,0,'Never mutate the gateway without a durable intent');
+  fail=false;
+  assert.equal(await reset(),false);
+  assert.equal(calls,1);
+  assert.equal(new TranscriptStore(file).gatewayResetPending,true);
+  fail=false;
+  assert.equal(await journal.finishGatewayReset(async()=>{calls++;return true;}),true);
+  assert.equal(calls,2);
+  assert.equal(new TranscriptStore(file).gatewayResetPending,false);
+});

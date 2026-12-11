@@ -2469,6 +2469,8 @@ async function initializeDesktop() {
     }
   }
   async function submitMessageTurn(value, origin = 'text') {
+    if (store.gatewayResetPending)
+      throw new SubmissionError('unavailable', 'Conversation reset is incomplete. Reconnect first.');
     if (telegramQwen4Verification) {
       if (origin !== 'text' || value?.mode || value?.internet || value?.thinking)
         throw new SubmissionError('unavailable', 'This isolated Qwen4 pilot is text only.');
@@ -2774,7 +2776,7 @@ async function initializeDesktop() {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
       const reply = await handsFreeReply({
         input,
-        history: store.snapshot(),
+        history: chat.turnHistory(),
         persona: chat.persona(),
         styleChangedAt: readCommunicationSelection(rt.workspace).changedAt,
         languages: liveLanguages(),
@@ -3464,6 +3466,35 @@ async function initializeDesktop() {
       return { ...result, deliveryAllowed: allowed };
     } finally { if (currentChatTask === task) currentChatTask = null; }
   }
+  // A logical owner reset is a host lifecycle operation, not a model turn.
+  // Use the existing native RPC; never pretend the remote text is webchat.
+  async function resetOwnerGateway(journal, sessionKey) {
+    if (store !== journal || chatSessionKey !== sessionKey) return false;
+    const result = await metadataRpc.call('sessions.reset', { key: sessionKey, reason: 'new' });
+    if (result?.ok === false || store !== journal || chatSessionKey !== sessionKey) return false;
+    contextSampler.invalidate();
+    return true;
+  }
+  async function resetProductionOwnerContext(scope, signal) {
+    if (signal.aborted || currentChatTask || chat.active || localInferenceTasks || visualTurn ||
+        modelWarmup || voice.generating || initiative.active || avatarClickReactions?.active ||
+        voiceTraining.busy() || speechInstaller.busy('recognition') || backendPromise || maintenance)
+      return false;
+    const journal = store, sessionKey = chatSessionKey;
+    maintenance = true;
+    try {
+      const task = chat.resetScopedContext({ role: 'owner', scope }, {
+        resetGateway: () => resetOwnerGateway(journal, sessionKey),
+      });
+      currentChatTask = task;
+      try { return await task; }
+      finally { if (currentChatTask === task) currentChatTask = null; }
+    } finally {
+      maintenance = false;
+      if (journal.gatewayResetPending && store === journal && !shuttingDown)
+        setBackend('offline', 'Conversation reset is incomplete. Select Reconnect.');
+    }
+  }
   const telegram = new TelegramService({
     root: verification ? verificationFolder : root,
     storage: credentialStorage(safeStorage),
@@ -3476,7 +3507,9 @@ async function initializeDesktop() {
       signal.throwIfAborted();
       if (!telegramDialogueAllowed(role, telegram.activeConfig?.guestDialogueEnabled === true) ||
           !skillEnabled('capri.telegram') || (role === 'owner' && currentChatTask)) return false;
-      return chat.resetScopedContext({ role, scope });
+      return role === 'owner' && !verification
+        ? resetProductionOwnerContext(scope, signal)
+        : chat.resetScopedContext({ role, scope });
     } : null,
     onDialogueClosed: () => chat.clearScopedGuest(),
     clocksEnabled: () => skillEnabled('capri.timers'),
@@ -3851,6 +3884,8 @@ async function initializeDesktop() {
     return submitVisualTurn(input, { png, source: preview.source });
   }
   async function submitVisualTurn(input, { png, source, attachments }) {
+    if (store.gatewayResetPending || store.contextResetting)
+      throw new Error('Conversation reset is incomplete. Reconnect first.');
     if (avatarClickReactions.level) return respondToAvatarBoundary(input);
     if (rt.remote.enabled && (png || attachments?.some((file) => file.png)))
       await inferenceApi.assertImageSupport();
@@ -5411,6 +5446,12 @@ async function initializeDesktop() {
               },
             },
           );
+        if (store.gatewayResetPending) {
+          step = 'conversation-reset-recovery';
+          const journal = store, sessionKey = chatSessionKey;
+          if (verification || !await journal.finishGatewayReset(() => resetOwnerGateway(journal, sessionKey)))
+            throw new Error('Conversation reset is incomplete. Select Reconnect.');
+        }
         if (!shuttingDown) setBackend('ready', 'Ready');
       } catch (error) {
         console.error('Core startup failed:', error.code ?? '', error.message);

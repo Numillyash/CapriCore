@@ -571,7 +571,8 @@ export class ChatService {
     if (this.active) throw Error('A reply is already in progress.');
     const journal = this.store;
     const owner = role === 'owner';
-    if (owner && (journal.restoreFailed || journal.clearing)) throw Error('Owner journal unavailable.');
+    if (owner && (journal.restoreFailed || journal.clearing || journal.gatewayResetPending))
+      throw Error('Owner journal unavailable.');
     if (owner && journal.snapshot().some((row) => row.turnId === requestId))
       throw Error('Scoped turn already committed.');
     this.scopedGuests ??= new Map();
@@ -691,15 +692,23 @@ export class ChatService {
 
   /** Start a new scoped context without deleting the visible owner journal,
    * touching saved notes, or resetting any other guest. Trusted host only. */
-  resetScopedContext({ role, scope }) {
+  resetScopedContext({ role, scope }, { resetGateway } = {}) {
     if (role === 'owner' && scope === 'owner') {
       if (this.active || this.store.restoreFailed || this.store.clearing ||
           this.store.contextResetting || typeof this.store.excludeContext !== 'function') return false;
       const store = this.store;
       const active = { id: randomUUID(), controller: new AbortController(), contextReset: true };
       this.active = active;
-      return store.excludeContext().then((saved) => saved === true && this.store === store)
-        .finally(() => { if (this.active === active) this.active = null; });
+      const gatewayReset = typeof resetGateway === 'function';
+      return (async () => {
+        if (store.gatewayResetPending && !gatewayReset) return false;
+        if (!store.gatewayResetPending && !await store.excludeContext({ gatewayReset })) return false;
+        if (this.store !== store) return false;
+        // Once the journal has recorded intent, finish or leave a durable
+        // pending marker. Cancellation cannot turn an uncertain RPC into success.
+        if (gatewayReset && !await store.finishGatewayReset(resetGateway)) return false;
+        return this.store === store;
+      })().finally(() => { if (this.active === active) this.active = null; });
     }
     if (role !== 'guest' || typeof scope !== 'string' || !/^[a-f0-9]{64}$/u.test(scope)) return false;
     if (this.active?.scopedText && this.active.scope === scope) return false;
@@ -746,7 +755,8 @@ export class ChatService {
     return this.active.selectComputerTask(goal);
   }
   assertToolAllowed(tool, args) {
-    if (this.active?.scopedText) throw Error('Tools are unavailable in scoped text dialogue.');
+    if (this.active?.scopedText || this.active?.contextReset || this.store.gatewayResetPending)
+      throw Error('Tools are unavailable in scoped text dialogue or context reset.');
     const desktop =
       tool === 'desktop_control' && !['end_control', 'control_status'].includes(args?.action);
     const escalate =
@@ -912,6 +922,7 @@ export class ChatService {
   }
 
   async sendTurn(value, emit) {
+    if (this.store.gatewayResetPending) throw Error('Conversation reset is incomplete. Reconnect first.');
     const input = validateInput(value);
     const state = this.interfaceState();
     const avatarCue = !input.mode && state.characterId === 'capri' ? this.avatarReplyCue() : null;

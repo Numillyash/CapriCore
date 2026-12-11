@@ -14,6 +14,7 @@ const MAX_TEXT = 65536;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const HISTORY_HEAD = '{"schemaVersion":1,"messages":[';
 const HISTORY_TAIL = ']}\n';
+const RESET_PENDING_HEAD = '{"schemaVersion":1,"gatewayResetPending":true,"messages":[';
 const records = new WeakMap();
 const SAVE_WARNING =
   'The conversation is available now, but its local transcript could not be saved.';
@@ -101,6 +102,7 @@ export class TranscriptStore {
     this.prunedAttachmentRevision = 0;
     this.warning = null;
     this.restoreFailed = false;
+    this.gatewayResetPending = false;
     if (!existsSync(file)) return;
     try {
       let bytes = readFileSync(file);
@@ -114,6 +116,7 @@ export class TranscriptStore {
       const saved = JSON.parse(bytes.toString('utf8'));
       if (
         saved.schemaVersion !== 1 ||
+        (saved.gatewayResetPending !== undefined && saved.gatewayResetPending !== true) ||
         !Array.isArray(saved.messages) ||
         !saved.messages.every(validMessage)
       )
@@ -124,6 +127,7 @@ export class TranscriptStore {
       }));
       for (const message of this.messages) record(message);
       this.committedMessages = this.messages;
+      this.gatewayResetPending = saved.gatewayResetPending === true;
     } catch {
       // New messages must not replace recoverable history after an unreadable
       // file, wrong key or authentication failure. Only explicit clearing may.
@@ -143,19 +147,22 @@ export class TranscriptStore {
     return structuredClone(this.messages.filter((message) => !message.contextExcluded));
   }
 
-  excludeContext() {
-    if (this.restoreFailed || this.clearing || this.contextResetting) return Promise.resolve(false);
-    return (this.contextResetting = this.excludeContextPending());
+  excludeContext({ gatewayReset = false } = {}) {
+    if (this.restoreFailed || this.clearing || this.contextResetting || this.gatewayResetPending)
+      return Promise.resolve(false);
+    return (this.contextResetting = this.excludeContextPending(gatewayReset === true));
   }
 
-  async excludeContextPending() {
+  async excludeContextPending(gatewayReset) {
     try {
       await this.pending;
       const messages = this.messages.map((message) => ({ ...message, contextExcluded: true }));
       // Do not prune archived messages merely to fit the new markers.
-      const text = HISTORY_HEAD + messages.map((message) => record(message).text).join(',') + HISTORY_TAIL;
+      const text = (gatewayReset ? RESET_PENDING_HEAD : HISTORY_HEAD) +
+        messages.map((message) => record(message).text).join(',') + HISTORY_TAIL;
       if (Buffer.byteLength(text) > MAX_FILE_BYTES) return false;
       await this.write(this.file, text);
+      this.gatewayResetPending = gatewayReset;
       this.messages = this.committedMessages = messages;
       this.committedRevision = ++this.revision;
       this.warning = null;
@@ -166,6 +173,34 @@ export class TranscriptStore {
       return true;
     } catch {
       this.warning = SAVE_WARNING;
+      return false;
+    } finally {
+      this.contextResetting = null;
+    }
+  }
+
+  /** Finish an already persisted logical reset. The trusted callback must
+   * confirm the native gateway reset; no new turns may enter either store
+   * until the pending marker has been durably removed. Safe to resume after
+   * a crash because no new transcript turns are admitted while pending. */
+  finishGatewayReset(reset) {
+    if (this.restoreFailed || this.clearing || this.contextResetting || typeof reset !== 'function')
+      return Promise.resolve(false);
+    if (!this.gatewayResetPending) return Promise.resolve(true);
+    return (this.contextResetting = this.finishGatewayResetPending(reset));
+  }
+
+  async finishGatewayResetPending(reset) {
+    try {
+      await this.pending;
+      if (await reset() !== true) return false;
+      const text = HISTORY_HEAD + this.messages.map((message) => record(message).text).join(',') + HISTORY_TAIL;
+      await this.write(this.file, text);
+      this.gatewayResetPending = false;
+      this.warning = null;
+      return true;
+    } catch {
+      this.warning = 'Conversation reset is incomplete. Reconnect before sending a new message.';
       return false;
     } finally {
       this.contextResetting = null;
@@ -227,7 +262,8 @@ export class TranscriptStore {
   }
 
   clear() {
-    if (this.contextResetting) throw new Error('The conversation context is being reset.');
+    if (this.contextResetting || this.gatewayResetPending)
+      throw new Error('The conversation context reset must be completed first.');
     return (this.clearing ??= this.clearPending());
   }
 
@@ -259,7 +295,8 @@ export class TranscriptStore {
   }
 
   putMany(entries) {
-    if (this.clearing || this.contextResetting) throw new Error('The conversation is being cleared or reset.');
+    if (this.clearing || this.contextResetting || this.gatewayResetPending)
+      throw new Error('The conversation is being cleared or reset.');
     if (!entries.every(validMessage)) throw new Error('Invalid transcript entry');
     const messages = this.messages.slice();
     for (let message of entries) {
