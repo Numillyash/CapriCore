@@ -62,6 +62,8 @@ async function boundedJson(response) {
 }
 
 export const MAX_WAITING_PER_ACCOUNT = 4;
+// Bound startup draining so a flooded bot cannot keep initialization busy forever.
+const MAX_STARTUP_BACKLOG_BATCHES = 100;
 
 /** One shared inference slot, four waiting requests per authorized account.
  * No disk replay, no cross-account status, no execution before admission receipt.
@@ -1683,8 +1685,10 @@ export class TelegramService {
     signal.throwIfAborted();
     this.connectionStage = 'cursor';
     const cursor = this.cursor(botId);
-    // Drop messages dated at or before this startup second, even on first pairing.
-    const since = Math.floor(this.now() / 1000);
+    // A successful empty short poll defines the new transport epoch. Never dispatch
+    // pending updates during startup, including messages in the same wall-clock second.
+    let readySecond = null;
+    let backlogBatches = 0;
     this.activeConfig = baseConfig;
     this.accounts = accountConfigs(baseConfig);
     this.dialogueEpoch = randomUUID();
@@ -1694,8 +1698,7 @@ export class TelegramService {
         this.sendFailures++;
       },
     );
-    this.phase = 'connected';
-    this.connectionStage = 'polling';
+    this.connectionStage = 'backlog';
     const menuCache = new Map();
     while (!signal.aborted && this.enabled() && !this.closed) {
       await this.syncMenus(baseConfig, signal, menuCache);
@@ -1708,7 +1711,7 @@ export class TelegramService {
           {
             offset: cursor.offset,
             limit: 10,
-            timeout: 20,
+            timeout: readySecond === null ? 0 : 20,
             allowed_updates: ['message', 'callback_query'],
           },
           signal,
@@ -1735,8 +1738,34 @@ export class TelegramService {
         await this.wait(delay, undefined, { signal }).catch(() => {});
         continue;
       }
+      if (signal.aborted || !this.enabled() || this.closed) return;
       if (!Array.isArray(updates) || updates.length > 10)
         throw new Error('Invalid Telegram updates.');
+      if (readySecond === null) {
+        if (updates.length) {
+          const previousOffset = cursor.offset;
+          for (const update of updates) {
+            if (signal.aborted || !this.enabled() || this.closed) return;
+            if (
+              !Number.isSafeInteger(update?.update_id) ||
+              update.update_id < cursor.offset ||
+              update.update_id >= Number.MAX_SAFE_INTEGER
+            )
+              continue;
+            // Keep the durable at-most-once cursor even for discarded updates.
+            cursor.advance(update.update_id + 1);
+          }
+          if (cursor.offset === previousOffset || ++backlogBatches >= MAX_STARTUP_BACKLOG_BATCHES)
+            throw new Error('Telegram startup backlog could not be drained.');
+          continue;
+        }
+        // The empty response confirms the preceding offset. Allow this second,
+        // not earlier seconds, in subsequent polls; no wall-clock-only replay.
+        readySecond = Math.floor(this.now() / 1000);
+        this.connectionStage = 'polling';
+        this.phase = 'connected';
+        continue;
+      }
       this.phase = 'connected';
       for (const update of updates) {
         if (signal.aborted || !this.enabled() || this.closed) return;
@@ -1762,7 +1791,7 @@ export class TelegramService {
               );
             continue;
           }
-          const role = roleFor(update.message, baseConfig, since);
+          const role = roleFor(update.message, baseConfig, readySecond - 1);
           if (!role) continue;
           const config = this.accounts.get(String(update.message.from.id));
           if (!config) continue;

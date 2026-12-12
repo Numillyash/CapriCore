@@ -57,7 +57,8 @@ test('main-process bot: encrypted configuration, authorized commands, owner-only
       deleted.push(body);
       result = true;
     } else if (method === 'getUpdates') {
-      if (updates) {
+      if (body.timeout === 0) result = [];
+      else if (updates) {
         updates = false;
         result = [
           { update_id: 1, message: msg(111) },
@@ -207,12 +208,14 @@ test('native clock due events queue owner Telegram notifications independently, 
     let result = true;
     if (method === 'getMe') result = { id: 123, is_bot: true };
     else if (method === 'getWebhookInfo') result = { url: '' };
-    else if (method === 'getUpdates')
-      return new Promise((_, reject) => {
-        if (options.signal.aborted) reject(Error('abort'));
-        else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
-      });
-    else if (method === 'sendMessage') {
+    else if (method === 'getUpdates') {
+      if (body.timeout === 0) result = [];
+      else
+        return new Promise((_, reject) => {
+          if (options.signal.aborted) reject(Error('abort'));
+          else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+        });
+    } else if (method === 'sendMessage') {
       sends.push(body);
       if (outcome === 'rate')
         return Response.json(
@@ -248,9 +251,9 @@ test('native clock due events queue owner Telegram notifications independently, 
   };
   const start = async () => {
     await service.start();
-    for (let i = 0; i < 100 && !service.activeConfig; i++)
+    for (let i = 0; i < 100 && service.snapshot().phase !== 'connected'; i++)
       await new Promise((r) => setTimeout(r, 5));
-    assert(service.activeConfig);
+    assert.equal(service.snapshot().phase, 'connected');
   };
   const createDue = async (id, title) => {
     await clock.execute(id, { action: 'remind', seconds: 1, title });
@@ -640,12 +643,14 @@ test('guest menu failure does not invalidate owner connection; startup diagnosti
         return body.scope.chat_id === '222'
           ? Response.json({ ok: false, error_code: 400 }, { status: 400 })
           : Response.json({ ok: true, result: true });
-      if (method === 'getUpdates')
+      if (method === 'getUpdates') {
+        if (body.timeout === 0) return Response.json({ ok: true, result: [] });
         return new Promise((_, reject) => {
           if (options.signal.aborted) reject(Error('abort'));
           else
             options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
         });
+      }
       throw Error('Unexpected request');
     },
   });
@@ -653,7 +658,7 @@ test('guest menu failure does not invalidate owner connection; startup diagnosti
     await service.configure(config);
     enabled = true;
     await service.start();
-    for (let i = 0; i < 100 && service.snapshot().menuPhase !== 'partial'; i++)
+    for (let i = 0; i < 100 && service.snapshot().phase !== 'connected'; i++)
       await new Promise((r) => setTimeout(r, 5));
     assert.equal(service.snapshot().phase, 'connected');
     assert.equal(service.snapshot().menuPhase, 'partial');
@@ -772,7 +777,8 @@ test('native dialogue transport passes trusted scoped requests without blocking 
       if (method === 'getMe') result = { id: 123, is_bot: true };
       else if (method === 'getWebhookInfo') result = { url: '' };
       else if (method === 'getUpdates') {
-        if (batch < updates.length) result = updates[batch++];
+        if (body.timeout === 0) result = [];
+        else if (batch < updates.length) result = updates[batch++];
         else
           return new Promise((_, reject) => {
             if (options.signal.aborted) reject(Error('abort'));
@@ -1390,7 +1396,8 @@ test('reconfiguration edits retained authorized receipts only, cancels old work 
       if (method === 'getMe') result = { id: 123, is_bot: true };
       else if (method === 'getWebhookInfo') result = { url: '' };
       else if (method === 'getUpdates') {
-        if (batch++ === 0) result = updates;
+        if (body.timeout === 0) result = [];
+        else if (batch++ === 0) result = updates;
         else
           return new Promise((_, reject) => {
             if (options.signal.aborted) reject(Error('abort'));
@@ -1550,6 +1557,123 @@ test('F2 readiness boundary accepts first same-second command without replaying 
       assert.match(replies[0], /^Created:/);
       assert.match(replies[1], /^PONG/);
     }
+  } finally {
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('F2 startup waits for confirmed empty poll across rate limits and conflict, drains multiple pages and rejects stalled cursor', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-f2-startup-'));
+  let stored,
+    enabled = false,
+    step = 0;
+  const config = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  const polls = [],
+    sends = [],
+    waits = [];
+  const update = (id, sender = 111) => ({
+    update_id: id,
+    message: {
+      chat: { id: sender, type: 'private' },
+      from: { id: sender, is_bot: false, language_code: 'en' },
+      date: 101,
+      text: '/ping',
+    },
+  });
+  const service = new TelegramService({
+    root,
+    enabled: () => enabled,
+    now: () => 101100,
+    wait: async (delay) => {
+      waits.push({ delay, phase: service.snapshot().phase });
+    },
+    storage: {
+      available: async () => true,
+      encrypt: async (value) => {
+        stored = value;
+        return Buffer.from('mock');
+      },
+      decrypt: async () => stored,
+    },
+    fetchImpl: async (url, options) => {
+      const method = url.split('/').at(-1),
+        body = JSON.parse(options.body);
+      let result = true;
+      if (method === 'getMe') result = { id: 123, is_bot: true };
+      else if (method === 'getWebhookInfo') result = { url: '' };
+      else if (method === 'getUpdates') {
+        polls.push({
+          phase: service.snapshot().phase,
+          timeout: body.timeout,
+          offset: body.offset,
+        });
+        switch (step++) {
+          case 0:
+            return Response.json(
+              { ok: false, error_code: 429, parameters: { retry_after: 2 } },
+              { status: 429 },
+            );
+          case 1:
+            return Response.json({ ok: false, error_code: 409 }, { status: 409 });
+          case 2:
+            result = Array.from({ length: 10 }, (_, i) => update(i + 1));
+            break;
+          case 3:
+            result = [update(11, 222)];
+            break;
+          case 4:
+            result = [];
+            break;
+          case 5:
+            result = [update(12, 222), update(13, 444)];
+            break;
+          case 7:
+            result = [update(11)]; // Already behind the durable cursor.
+            break;
+          default:
+            return new Promise((_, reject) => {
+              if (options.signal.aborted) reject(Error('abort'));
+              else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+            });
+        }
+      } else if (method === 'sendMessage') {
+        sends.push(body);
+        result = { message_id: sends.length, chat: { id: Number(body.chat_id) } };
+      }
+      return Response.json({ ok: true, result });
+    },
+  });
+  try {
+    await service.configure(config);
+    enabled = true;
+    await service.start();
+    await service.task;
+    assert.equal(service.snapshot().phase, 'conflict');
+    assert.deepEqual(waits, [{ delay: 2000, phase: 'waiting' }]);
+    assert.deepEqual(sends, []);
+    await service.start();
+    for (let i = 0; i < 200 && step < 7; i++)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(step, 7);
+    assert.deepEqual(polls, [
+      { phase: 'connecting', timeout: 0, offset: 0 },
+      { phase: 'waiting', timeout: 0, offset: 0 },
+      { phase: 'connecting', timeout: 0, offset: 0 },
+      { phase: 'connecting', timeout: 0, offset: 11 },
+      { phase: 'connecting', timeout: 0, offset: 12 },
+      { phase: 'connected', timeout: 20, offset: 12 },
+      { phase: 'connected', timeout: 20, offset: 14 },
+    ]);
+    assert.deepEqual(sends.map((row) => row.chat_id), ['222']);
+    assert.match(sends[0].text, /^PONG/);
+    await service.stop();
+    await service.start();
+    await service.task;
+    assert.equal(service.snapshot().phase, 'failed');
+    assert.deepEqual(polls.at(-1), { phase: 'connecting', timeout: 0, offset: 14 });
+    assert.equal(service.cursor('123').offset, 14);
+    assert.equal(sends.length, 1);
   } finally {
     await service.close();
     fs.rmSync(root, { recursive: true, force: true });

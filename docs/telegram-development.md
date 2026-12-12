@@ -14,6 +14,8 @@ Both owner and guest text dialogue permissions default to off, including on lega
 
 Use `/start`, `/help` or `/menu` to open the inline menu. `/ping` checks the transport and `/status` reports the connection and, when dialogue is available, the caller's queue state. Telegram command menus are synchronized per paired private chat; synchronization may be partial until each guest has started the bot. Menu entries do not grant authorization.
 
+At startup or after connection settings change, wait for Connected before sending commands. The transport discards pending updates with short polls until an empty response confirms the durable cursor. It then admits messages dated in the readiness second or later, subject to normal authorization. Older commands and callbacks are not executed from the drained backlog. An excessive or stalled backlog fails closed rather than announcing readiness. A timestamp alone cannot distinguish messages on opposite sides of the same-second network boundary. A transient polling error after readiness does not restart this startup drain.
+
 Custom commands are configured in Settings, with owner-only or shared access and fixed supported actions. They do not execute arbitrary code or model tools. Telegram interactions support English and Russian; `/language auto|ru|en` sets the account's menu and reply language independently of Desktop.
 
 ## Dialogue and access boundaries
