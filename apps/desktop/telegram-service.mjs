@@ -64,6 +64,72 @@ async function boundedJson(response) {
 export const MAX_WAITING_PER_ACCOUNT = 4;
 // Bound startup draining so a flooded bot cannot keep initialization busy forever.
 const MAX_STARTUP_BACKLOG_BATCHES = 100;
+export const MAX_ACTIVE_UPDATE_ACCOUNTS = 4;
+export const MAX_PENDING_UPDATES = 40;
+
+/** One running inbound handler per account, bounded globally. The poller
+ * reserves capacity for an entire batch before fetching, so it never drops
+ * a command merely because a different account is slow.
+ */
+export function createUpdateDispatcher(signal, onError = () => {}) {
+  const waiting = [], active = new Map();
+  let closed = false, wake;
+  const notify = () => {
+    const resolve = wake;
+    wake = undefined;
+    resolve?.();
+  };
+  const size = () => waiting.length + active.size;
+  function close() {
+    closed = true;
+    waiting.length = 0;
+    signal.removeEventListener('abort', close);
+    notify();
+  }
+  function kick() {
+    while (!closed && !signal.aborted && active.size < MAX_ACTIVE_UPDATE_ACCOUNTS) {
+      const index = waiting.findIndex((job) => !active.has(job.account));
+      if (index < 0) break;
+      const [{ account, run }] = waiting.splice(index, 1);
+      const task = Promise.resolve()
+        .then(() => {
+          if (!closed && !signal.aborted) return run();
+        })
+        .catch((error) => {
+          try { onError(error); } catch { /* No private diagnostics. */ }
+        })
+        .finally(() => {
+          active.delete(account);
+          kick();
+          notify();
+        });
+      active.set(account, task);
+    }
+  }
+  if (signal.aborted) close();
+  else signal.addEventListener('abort', close, { once: true });
+  return {
+    get size() { return size(); },
+    async waitForRoom(count) {
+      if (!Number.isSafeInteger(count) || count < 1 || count > MAX_PENDING_UPDATES)
+        throw Error('Invalid update capacity.');
+      while (!closed && size() + count > MAX_PENDING_UPDATES)
+        await new Promise((resolve) => { wake = resolve; });
+    },
+    submit(account, run) {
+      if (closed || signal.aborted) return false;
+      if (!positiveId(account) || typeof run !== 'function' || size() >= MAX_PENDING_UPDATES)
+        throw Error('Invalid or full update dispatcher.');
+      waiting.push({ account, run });
+      kick();
+      return true;
+    },
+    close,
+    async drain() {
+      while (active.size) await Promise.all([...active.values()]);
+    },
+  };
+}
 
 /** One shared inference slot, four waiting requests per authorized account.
  * No disk replay, no cross-account status, no execution before admission receipt.
@@ -328,8 +394,19 @@ export class TelegramService {
       ].includes(method)
     )
       throw new Error('Unsupported Telegram operation.');
-    const deadline = AbortSignal.timeout(method === 'getUpdates' ? 35000 : 15000);
+    // Respect explicit Bot API backoff across outbound workers, including
+    // menu/notification sends. Never retry an already attempted mutation.
+    const outbound = !['getMe', 'getWebhookInfo', 'getUpdates'].includes(method);
+    const binding = outbound ? createHash('sha256').update(token).digest('hex') : null;
     try {
+      signal?.throwIfAborted();
+      while (outbound && this.outboundCooldown?.binding === binding) {
+        const remaining = this.outboundCooldown.until - performance.now();
+        if (remaining <= 0) break;
+        await sleep(Math.ceil(remaining), undefined, { signal });
+        signal?.throwIfAborted();
+      }
+      const deadline = AbortSignal.timeout(method === 'getUpdates' ? 35000 : 15000);
       const response = await this.fetchImpl('https://api.telegram.org/bot' + token + '/' + method, {
         method: 'POST',
         redirect: 'error',
@@ -339,11 +416,21 @@ export class TelegramService {
         signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       });
       const value = await boundedJson(response);
-      if (!response.ok || value.ok !== true)
-        throw new TelegramError(
-          Number(value.error_code) || response.status,
-          value.parameters?.retry_after,
-        );
+      if (!response.ok || value.ok !== true) {
+        const code = Number(value.error_code) || response.status;
+        const retryAfter = value.parameters?.retry_after;
+        if (outbound && code === 429) {
+          const delay = Number.isFinite(retryAfter) && retryAfter >= 0 && retryAfter <= 3600
+            ? Math.max(1000, retryAfter * 1000) : 5000;
+          const until = performance.now() + delay;
+          this.outboundCooldown = {
+            binding,
+            until: Math.max(until, this.outboundCooldown?.binding === binding
+              ? this.outboundCooldown.until : 0),
+          };
+        }
+        throw new TelegramError(code, retryAfter);
+      }
       return value.result;
     } catch (error) {
       // Never pass fetch errors, URLs, response content, or credentials to IPC/logs.
@@ -737,8 +824,11 @@ export class TelegramService {
       .finally(async () => {
         clearInterval(this.notificationTimer);
         controller.abort();
-        await this.notificationTask?.catch(() => {});
+        this.updateDispatcher?.close();
         this.dialogueQueue?.close();
+        await this.updateDispatcher?.drain();
+        this.updateDispatcher = null;
+        await this.notificationTask?.catch(() => {});
         await this.dialogueQueue?.drain();
         this.dialogueQueue = null;
         try {
@@ -1717,6 +1807,77 @@ export class TelegramService {
     if (admitted) queue.release(requestId, receipt.message_id);
     return true;
   }
+  async dispatchUpdate(update, config, role, botId, signal) {
+    if (!this.transportPermitted(role, config, signal)) return;
+    const requestId = 'telegram:' + botId + ':' + update.update_id;
+    if (update.callback_query) {
+      await this.handleMenuCallback(update.callback_query, config, botId, requestId, signal);
+      return;
+    }
+    const incoming = update.message.from.language_code;
+    this.setLanguage(config, role, this.languagePreference(config, role).mode, incoming);
+    const lang = this.language(config, role);
+    const command = update.message.text.trim();
+    const languageCommand = /^\/language (auto|ru|en)$/u.exec(command);
+    if (languageCommand) {
+      await this.changeLanguage(config, role, languageCommand[1], incoming, signal);
+      return;
+    }
+    const pending = this.pendingInputs.get(accountId(config, role));
+    const input = this.resolveInput(update.message, role, config, botId);
+    if (pending && !this.pendingInputs.has(accountId(config, role)))
+      await this.retireKeyboard(config, role, pending.id, signal);
+    signal.throwIfAborted();
+    if (input?.expired) {
+      await this.sendMenuResult(
+        config,
+        role,
+        lang,
+        'Input expired. Choose the action again.',
+        pending.page,
+        signal,
+      );
+      return;
+    }
+    if (Object.hasOwn(MENU_ROUTES, command)) {
+      await this.openMenu(config, role, lang, MENU_ROUTES[command], signal);
+      return;
+    }
+    if (
+      /^\/(timer|remind|cancel_clock|remember|recall)$/u.test(command) &&
+      (await this.startInput(config, role, lang, command.slice(1), signal))
+    )
+      return;
+    if (
+      !input &&
+      (await this.handleDialogueText(
+        update.message.text,
+        role,
+        lang,
+        config,
+        requestId,
+        signal,
+      ))
+    )
+      return;
+    signal.throwIfAborted();
+    const entry = this.openMenus.get(accountId(config, role));
+    const text = await this.dispatchText(
+      input?.text ?? update.message.text,
+      role,
+      lang,
+      config,
+      requestId,
+      signal,
+    );
+    const target =
+      input?.text || (pending && !this.pendingInputs.has(accountId(config, role)))
+        ? pending.page
+        : entry
+          ? this.resultPage(entry, command)
+          : null;
+    await this.sendMenuResult(config, role, lang, text, target, signal);
+  }
   async run(signal) {
     const baseConfig = await this.readConfig();
     if (!baseConfig) {
@@ -1741,9 +1902,19 @@ export class TelegramService {
         this.sendFailures++;
       },
     );
+    const dispatcher = this.updateDispatcher = createUpdateDispatcher(signal, (error) => {
+      this.sendFailures++;
+      if (!signal.aborted && error instanceof TelegramError && error.code === 401) {
+        this.phase = 'failed';
+        // Stop polling and all queued work on the same transport epoch.
+        this.controller?.abort();
+      }
+    });
     this.connectionStage = 'backlog';
     const menuCache = new Map();
     while (!signal.aborted && this.enabled() && !this.closed) {
+      await dispatcher.waitForRoom(10);
+      if (signal.aborted || !this.enabled() || this.closed) return;
       await this.syncMenus(baseConfig, signal, menuCache);
       if (signal.aborted || !this.enabled() || this.closed) return;
       let updates;
@@ -1813,100 +1984,23 @@ export class TelegramService {
       for (const update of updates) {
         if (signal.aborted || !this.enabled() || this.closed) return;
         if (
-          !Number.isSafeInteger(update.update_id) ||
+          !Number.isSafeInteger(update?.update_id) ||
           update.update_id < cursor.offset ||
           update.update_id >= Number.MAX_SAFE_INTEGER
         )
           continue;
         // Durable at-most-once cursor. No replay if a response was uncertain.
         cursor.advance(update.update_id + 1);
-        try {
-          const requestId = 'telegram:' + botId + ':' + update.update_id;
-          if (update.callback_query) {
-            const scoped = this.accounts.get(String(update.callback_query.from?.id));
-            if (scoped)
-              await this.handleMenuCallback(
-                update.callback_query,
-                scoped,
-                botId,
-                requestId,
-                signal,
-              );
-            continue;
-          }
-          const role = roleFor(update.message, baseConfig, readySecond - 1);
-          if (!role) continue;
-          const config = this.accounts.get(String(update.message.from.id));
-          if (!config) continue;
-          const incoming = update.message.from.language_code;
-          this.setLanguage(config, role, this.languagePreference(config, role).mode, incoming);
-          const lang = this.language(config, role);
-          const command = update.message.text.trim();
-          const languageCommand = /^\/language (auto|ru|en)$/u.exec(command);
-          if (languageCommand) {
-            await this.changeLanguage(config, role, languageCommand[1], incoming, signal);
-            continue;
-          }
-          const pending = this.pendingInputs.get(accountId(config, role));
-          const input = this.resolveInput(update.message, role, config, botId);
-          if (pending && !this.pendingInputs.has(accountId(config, role)))
-            await this.retireKeyboard(config, role, pending.id, signal);
-          if (input?.expired) {
-            await this.sendMenuResult(
-              config,
-              role,
-              lang,
-              'Input expired. Choose the action again.',
-              pending.page,
-              signal,
-            );
-            continue;
-          }
-          if (Object.hasOwn(MENU_ROUTES, command)) {
-            await this.openMenu(config, role, lang, MENU_ROUTES[command], signal);
-            continue;
-          }
-          if (
-            /^\/(timer|remind|cancel_clock|remember|recall)$/u.test(command) &&
-            (await this.startInput(config, role, lang, command.slice(1), signal))
-          )
-            continue;
-          if (
-            !input &&
-            (await this.handleDialogueText(
-              update.message.text,
-              role,
-              lang,
-              config,
-              requestId,
-              signal,
-            ))
-          )
-            continue;
-          const entry = this.openMenus.get(accountId(config, role));
-          const text = await this.dispatchText(
-            input?.text ?? update.message.text,
-            role,
-            lang,
-            config,
-            requestId,
-            signal,
-          );
-          const target =
-            input?.text || (pending && !this.pendingInputs.has(accountId(config, role)))
-              ? pending.page
-              : entry
-                ? this.resultPage(entry, command)
-                : null;
-          await this.sendMenuResult(config, role, lang, text, target, signal);
-        } catch (error) {
-          this.sendFailures++;
-          if (signal.aborted) return;
-          if (error instanceof TelegramError && error.code === 401) {
-            this.phase = 'failed';
-            return;
-          }
-        }
+        const sender = update.callback_query
+          ? update.callback_query.from?.id : update.message?.from?.id;
+        const config = this.accounts.get(String(sender));
+        if (!config) continue;
+        const role = update.callback_query
+          ? callbackRole(update.callback_query, config, botId)
+          : roleFor(update.message, baseConfig, readySecond - 1);
+        if (!role) continue;
+        dispatcher.submit(accountId(config, role),
+          () => this.dispatchUpdate(update, config, role, botId, signal));
       }
     }
   }
