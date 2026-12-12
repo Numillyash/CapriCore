@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 151344,
-      "sha256": "e390e138c147d6078b6d3eaeb60d468c3b021318d7aeee4fa08d0fe1ba2b163b"
+      "bytes": 158331,
+      "sha256": "71908413bde8d0287a0e210db3d400f5c5e63e0aad9d4c32323d17fa1f5ca805"
     },
     {
       "path": "tests/desktop-identity.test.mjs",

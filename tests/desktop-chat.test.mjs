@@ -3578,3 +3578,160 @@ test('shared owner reset does not report success when the post-gateway checkpoin
   assert.equal(calls,2);
   assert.equal(new TranscriptStore(file).gatewayResetPending,false);
 });
+// PR #154 F1: synthetic canaries, no real provider or owner data.
+test('F1 direct dialogue keeps transitive private context local across restart', async () => {
+  const marker = 'ORCHID_F1_9A17';
+  const clean = 'MAPLE_F1_6C28';
+  const direct = [];
+  const ownerInputs = [];
+  const guestInputs = [];
+  let seedPrivate = true;
+  const options = {
+    interfaceState: () => ({ modelToolsAvailable: false }),
+    requestRouter: { classify: async () => ({ mode: 'fast', reason: 'simple-dialogue' }) },
+    prepareContext: () =>
+      seedPrivate ? { ownerNotesContext: '\n\nA saved preference is ' + marker + '.' } : {},
+    directLocalDialogue: async (body) => {
+      const seesPrivate = JSON.stringify(body.messages).includes(marker);
+      const seesClean = JSON.stringify(body.messages).includes(clean);
+      direct.push({ seesPrivate, seesClean });
+      return response(seesPrivate ? marker : seesClean ? clean : 'Synthetic local reply.');
+    },
+    fetchImpl: () => assert.fail('Expected the direct local route'),
+  };
+  const send = async (target, text) => {
+    const events = [];
+    await target.send({ id: randomUUID(), text }, (event) => events.push(event));
+    assert.equal(events.at(-1)?.type, 'turn.completed', 'Desktop fixture must complete');
+    return events.at(-1).assistant;
+  };
+  const remote = (target, role, text = 'Recall the test label without guessing.') =>
+    target.sendScopedText(
+      {
+        role,
+        scope: role === 'owner' ? 'owner' : 'a'.repeat(64),
+        source: 'telegram',
+        text,
+        requestId: randomUUID(),
+      },
+      {
+        allowed: () => true,
+        complete: async (messages) => {
+          (role === 'owner' ? ownerInputs : guestInputs).push(JSON.stringify(messages));
+          return 'Synthetic remote reply.';
+        },
+      },
+    );
+  const service = client(options);
+  const first = await send(service, 'Not much, just chilling.');
+  assert.equal(direct.length, 1, 'Expected one actual direct prompt');
+  assert.equal(direct[0].seesPrivate, true, 'Fixture must supply private notes to the actual model input');
+  assert.equal(first.text, marker);
+  assert.notEqual(first.sharedOwnerText, true, 'Initial private reply must not be shared');
+  seedPrivate = false;
+  await remote(service, 'owner');
+  assert.equal(ownerInputs[0].includes(marker), false, 'Initial private reply is excluded');
+
+  await send(service, 'How about you?');
+  assert.equal(direct[1].seesPrivate, true, 'Local history carries the private reply into a later turn');
+  await remote(service, 'owner');
+
+  const restored = client({ ...options, store: new TranscriptStore(service.store.file) });
+  await send(restored, 'How about you?');
+  await remote(restored, 'owner');
+  await remote(restored, 'guest');
+  assert.equal(guestInputs[0].includes(marker), false, 'Guest must remain isolated');
+  assert(restored.store.snapshot().some((row) => row.text === marker), 'Visible local history remains');
+
+  // Reset is a positive control: normal text sharing is not disabled globally.
+  assert.equal(await restored.resetScopedContext({ role: 'owner', scope: 'owner' }), true);
+  await remote(restored, 'owner', 'My ordinary test label is ' + clean + '.');
+  await send(restored, 'How about you?');
+  assert.equal(direct.at(-1).seesClean, true, 'Ordinary owner Telegram text reaches Desktop');
+  await remote(restored, 'owner');
+  assert(ownerInputs.at(-1).includes(clean), 'Ordinary text remains shareable');
+  assert(restored.store.snapshot().some((row) => row.text === marker), 'Reset preserves visible archive');
+
+  assert.deepEqual(
+    ownerInputs.map((input) => input.includes(marker)),
+    [false, false, false, false, false],
+    'F1: a transitively derived private marker must never enter scoped owner model inputs',
+  );
+});
+
+test('F1 old sharedOwnerText annotations are not proof of safe provenance after restore', async () => {
+  const marker = 'CEDAR_F1_7B34';
+  const journal = store();
+  const common = {
+    turnId: randomUUID(),
+    status: 'complete',
+    source: 'desktop',
+    createdAt: new Date().toISOString(),
+  };
+  await journal.putMany([
+    { ...common, id: randomUUID(), role: 'user', text: 'An old local question.' },
+    { ...common, id: randomUUID(), role: 'assistant', text: marker, sharedOwnerText: true },
+  ]);
+  const restored = client({ store: new TranscriptStore(journal.file) });
+  let input;
+  await restored.sendScopedText(
+    { role: 'owner', scope: 'owner', source: 'telegram', text: 'What was the test label?', requestId: randomUUID() },
+    {
+      allowed: () => true,
+      complete: async (messages) => {
+        input = JSON.stringify(messages);
+        return 'Synthetic reply.';
+      },
+    },
+  );
+  assert(restored.store.snapshot().some((row) => row.text === marker), 'Old visible journal stays intact');
+  assert.equal(input.includes(marker), false, 'F1: legacy Boolean alone must not authorize old Desktop text');
+});
+
+test('F1 gateway session history cannot turn a private reply into shareable text', async () => {
+  const marker = 'WILLOW_F1_4D56';
+  let seedPrivate = true;
+  const sessions = new Map();
+  const calls = [];
+  const options = {
+    externalInference: true,
+    interfaceState: () => ({ modelToolsAvailable: false }),
+    requestRouter: { classify: async () => ({ mode: 'fast', reason: 'simple-dialogue' }) },
+    prepareContext: () =>
+      seedPrivate ? { ownerNotesContext: '\n\nA saved preference is ' + marker + '.' } : {},
+    fetchImpl: async (_url, { body, headers }) => {
+      const key = headers['x-openclaw-session-key'];
+      const explicit = JSON.stringify(JSON.parse(body)).includes(marker);
+      const seesPrivate = explicit || sessions.get(key) === true;
+      sessions.set(key, seesPrivate);
+      calls.push({ explicit, seesPrivate });
+      return response(seesPrivate ? marker : 'Synthetic gateway reply.');
+    },
+  };
+  const service = client(options);
+  const send = async (target, text) => {
+    const events = [];
+    await target.send({ id: randomUUID(), text }, (event) => events.push(event));
+    assert.equal(events.at(-1)?.type, 'turn.completed');
+  };
+  await send(service, 'Not much, just chilling.');
+  assert.equal(calls[0]?.explicit, true, 'First gateway request must actually carry private notes');
+  seedPrivate = false;
+  // Simulate ordinary application restart while the native gateway session persists.
+  const restored = client({ ...options, store: new TranscriptStore(service.store.file) });
+  await send(restored, 'How about you?');
+  assert.equal(calls.length, 2);
+  let input;
+  await restored.sendScopedText(
+    { role: 'owner', scope: 'owner', source: 'telegram', text: 'Recall the test label.', requestId: randomUUID() },
+    {
+      allowed: () => true,
+      complete: async (messages) => {
+        input = JSON.stringify(messages);
+        return 'Synthetic remote reply.';
+      },
+    },
+  );
+  assert.equal(input.includes(marker), false, 'F1: unproven gateway session history must remain local');
+});
+
