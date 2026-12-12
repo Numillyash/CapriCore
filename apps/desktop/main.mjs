@@ -2009,6 +2009,31 @@ async function initializeDesktop() {
             ...inferenceOptions,
           })
         : null,
+    // A gateway completion may contain hidden session/bootstrap data. Only an
+    // explicitly permitted ordinary text turn can use the proven direct route.
+    scopedDesktopCompletion: () => {
+      if (verification || !rt.remote.enabled ||
+          !productionDialogueAllowed('owner', dialoguePermission(telegram.activeConfig, 'owner')))
+        return null;
+      const selectedProfile = profile;
+      const selectedConfig = inferenceApi.config;
+      const selectedTransport = telegram.controller;
+      const allowed = () =>
+        Boolean(selectedTransport && !selectedTransport.signal.aborted) &&
+        telegram.controller === selectedTransport &&
+        profile === selectedProfile && inferenceApi.config === selectedConfig &&
+        productionDialogueAllowed('owner', dialoguePermission(telegram.activeConfig, 'owner'));
+      if (!allowed()) return null;
+      try {
+        return scopedDialogueProvider({
+          api: inferenceApi, allowed,
+          temperature: settings.generation.temperature, timeoutMs: 600000,
+        });
+      } catch {
+        // Route selection only: no inference has been attempted.
+        return null;
+      }
+    },
     directLocalDialogue:
       !verification && !npuDialogue && !rt.remote.enabled
         ? (payload, signal) =>

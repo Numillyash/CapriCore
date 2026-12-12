@@ -93,15 +93,32 @@ function shareableTextRow(row) {
     !row.attachments?.length && !row.webSources?.length && !row.computerTask &&
     !row.coding && !row.localCalculation && !row.origin && !hasPrivateReplyMaterial(row.text);
 }
+// The old Boolean did not track transitive input provenance. Retain all
+// historical rows in the local archive, but never trust that legacy marker
+// (including Telegram rows which may have received a contaminated Desktop pair).
+const SHARED_OWNER_TEXT_VERSION = 1;
+function shareableTextPair(user, assistant) {
+  return (
+    user?.role === 'user' &&
+    assistant?.role === 'assistant' &&
+    user.turnId === assistant.turnId &&
+    assistant.sharedOwnerText === true &&
+    assistant.sharedOwnerTextVersion === SHARED_OWNER_TEXT_VERSION &&
+    user.source === assistant.source &&
+    ['desktop', 'telegram'].includes(assistant.source) &&
+    shareableTextRow(user) &&
+    shareableTextRow(assistant)
+  );
+}
+function markSharedOwnerText(assistant) {
+  assistant.sharedOwnerText = true;
+  assistant.sharedOwnerTextVersion = SHARED_OWNER_TEXT_VERSION;
+}
 function sharedTextPairs(rows) {
   const pairs = [];
   for (let i = 1; i < rows.length; i++) {
     const user = rows[i - 1], assistant = rows[i];
-    if (user.role !== 'user' || assistant.role !== 'assistant' ||
-        user.turnId !== assistant.turnId || assistant.sharedOwnerText !== true ||
-        user.source !== assistant.source || !['desktop', 'telegram'].includes(assistant.source) ||
-        !shareableTextRow(user) || !shareableTextRow(assistant)) continue;
-    pairs.push([user, assistant]);
+    if (shareableTextPair(user, assistant)) pairs.push([user, assistant]);
   }
   return pairs;
 }
@@ -473,6 +490,7 @@ export class ChatService {
     codingTask = null,
     npuDialogue = null,
     directLocalDialogue = null,
+    scopedDesktopCompletion = null,
     briefLocalReplies = false,
     commitNpuDialogue = null,
     localCalculation = null,
@@ -522,6 +540,7 @@ export class ChatService {
       codingTask,
       npuDialogue,
       directLocalDialogue,
+      scopedDesktopCompletion,
       briefLocalReplies,
       commitNpuDialogue,
       localCalculation,
@@ -667,7 +686,7 @@ export class ChatService {
       const assistant = { id: randomUUID(), turnId: requestId, role: 'assistant', text: result.trim(),
         status: 'complete', source, createdAt };
       if (owner) {
-        if (shareableTextRow(user) && shareableTextRow(assistant)) assistant.sharedOwnerText = true;
+        if (shareableTextRow(user) && shareableTextRow(assistant)) markSharedOwnerText(assistant);
         if (await journal.putMany([user, assistant]) === false)
           throw Error('Owner transcript write not confirmed.');
         check();
@@ -1992,7 +2011,7 @@ export class ChatService {
       // Local conversation can generate from bounded chat history without the
       // agent loop. Explicit actions, memory and web search keep their own routes.
       const toolFreeDialogue = directSmallTalk ?? (directFactual ? this.directLocalDialogue : null);
-      const directDialogue =
+      let directDialogue =
         modelMayChooseComputer || (localToolTurn && !localContextTurn)
           ? null
           : (this.npuDialogue ??
@@ -2158,14 +2177,27 @@ export class ChatService {
         publicReply.sentenceLimit = correction ? 1 : 2;
       const clarification =
         shortFollowUp && !lexicon.instruction && asksForClarification(input.text);
-      const directPayload = directDialogue
-        ? lemonadeDialogue({
+      // Only pairs actually included in the direct prompt count.
+      // An opaque gateway session has no equivalent complete provenance proof.
+      let directHistorySafe = true;
+      const recordHistoryPair = (owner, reply) => {
+        if (!shareableTextPair(owner, reply)) directHistorySafe = false;
+      };
+      const shareableCurrentInput =
+        shareText && !fresh && !this.npuDialogue && !this.store.restoreFailed &&
+        !observation && !webContext && !interfaceState.ownerNotesContext &&
+        !referenceContext.length && !avatarSelf && !avatarMood &&
+        !Object.values(state.conversationAbbreviations ?? {}).some(
+          (entries) => Array.isArray(entries) && entries.length,
+        );
+      const buildDirectPayload = (onHistoryPair) => lemonadeDialogue({
             input: {
               ...input,
               text: clarification ? expandShortClarification(input.text) : input.text,
               thinking: useConversationReasoning,
             },
             history: directSmallTalk ? [] : sharedDialogueHistory,
+            onHistoryPair,
             persona: this.persona({ compactDialogue: compactPersona }),
             languages: interfaceState.languages,
             lexiconInstruction: lexicon.instruction,
@@ -2187,8 +2219,49 @@ export class ChatService {
             screenIdentity,
             styleChangedAt,
             webContext,
-          })
-        : null;
+          });
+      let directPayload = directDialogue ? buildDirectPayload(recordHistoryPair) : null;
+      let scopedDesktop = false;
+      // The gateway's hidden session/bootstrap state cannot certify the input
+      // of a Desktop response. For explicitly enabled ordinary owner text on
+      // an API profile, use the existing bounded stateless text adapter instead.
+      // Keep other Desktop routes intact, and do not retry an attempted call.
+      if (
+        !directDialogue && this.externalInference && this.scopedDesktopCompletion &&
+        shareableCurrentInput && !thinking && !this.active.selectComputerTask
+      ) {
+        let candidateSafe = true;
+        const candidate = buildDirectPayload((owner, reply) => {
+          if (!shareableTextPair(owner, reply)) candidateSafe = false;
+        });
+        if (
+          candidateSafe &&
+          candidate.messages.every((message, i) =>
+            message.content.trim() && message.content.length <= (i === 0 ? 64000 : 2000) &&
+            !message.content.includes('\0'),
+          )
+        ) {
+          const completeText = this.scopedDesktopCompletion();
+          if (typeof completeText === 'function') {
+            scopedDesktop = true;
+            this.active.scopedText = true;
+            directPayload = candidate;
+            directDialogue = async ({ messages }, signal) => {
+              const text = await completeText(messages, signal);
+              signal.throwIfAborted();
+              if (typeof text !== 'string' || !text.trim() || text.length > 32000)
+                throw Error('Scoped Desktop response unavailable.');
+              // Feed the existing Desktop presentation/commit path, not a
+              // second chat turn. The scoped provider itself is buffered.
+              return new Response(
+                'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) +
+                  '\n\ndata: [DONE]\n\n',
+                { headers: { 'content-type': 'text/event-stream' } },
+              );
+            };
+          }
+        }
+      }
       markResponseTiming('gateway_dispatch', {
         systemCharacters: directPayload?.messages[0].content.length ?? systemPrompt.length,
         contextCharacters: turnContext.length,
@@ -2200,7 +2273,7 @@ export class ChatService {
       armDeadline(
         modelMayChooseComputer
           ? Math.max(initialTextTimeoutMs, this.toolTimeoutMs)
-          : initialTextTimeoutMs,
+          : scopedDesktop ? turnTimeoutMs : initialTextTimeoutMs,
       );
       gatewayStartedAt = performance.now();
       replyStage = 'dispatched';
@@ -2464,6 +2537,7 @@ export class ChatService {
                 text: clarification ? expandShortClarification(input.text) : input.text,
               },
               history,
+              onHistoryPair: recordHistoryPair,
               persona: this.persona({ compactDialogue: true }),
               languages: interfaceState.languages,
               lexiconInstruction: lexicon.instruction,
@@ -2543,13 +2617,14 @@ export class ChatService {
       }
       assistant.status = 'complete';
       if (directDialogue && !this.npuDialogue) assistant.localDialogue = true;
-      // Do not share tool results, private context, screen captures or legacy
-      // unclassified rows through the text-only remote transcript adapter.
-      if (shareText && !sawToolCall && !seenTools.size && !observation && !webContext &&
-          !interfaceState.ownerNotesContext && !referenceContext.length && !avatarSelf &&
+      // A completed direct request has explicit history provenance. An opaque
+      // gateway request does not, even if it later recovered through a direct
+      // runner. Never grant a new proof merely because its output looks public.
+      if (directDialogue && directHistorySafe && shareableCurrentInput &&
+          !sawToolCall && !seenTools.size &&
           shareableTextRow(user) && shareableTextRow(assistant)) {
         user.source = assistant.source = 'desktop';
-        assistant.sharedOwnerText = true;
+        markSharedOwnerText(assistant);
         if (this.store.putMany) await this.store.putMany([user, assistant]);
         else { await this.store.put(user); await this.store.put(assistant); }
       } else await this.store.put(assistant);

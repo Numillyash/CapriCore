@@ -359,8 +359,8 @@
     },
     {
       "path": "apps/desktop/chat-service.mjs",
-      "bytes": 130145,
-      "sha256": "e562e928f49776666855fc82ccce059bf1dc79b7b470c62db778538a72af78bd"
+      "bytes": 133670,
+      "sha256": "39fa79856b24d736174014fa75a2c4d479ef6f36550bdbf205947cd910231058"
     },
     {
       "path": "apps/desktop/chatgpt-plan-auth.mjs",
@@ -1014,8 +1014,8 @@
     },
     {
       "path": "apps/desktop/lemonade-dialogue.mjs",
-      "bytes": 8847,
-      "sha256": "9f974d088fb513da0af47847ce8ca45b4d3fe7a305dce0c62c3878c73f777d5e"
+      "bytes": 9412,
+      "sha256": "bf2c4b28aff930558cdf652eef3e3321cc91d3b864846013a50adfb0ddf55f67"
     },
     {
       "path": "apps/desktop/linux-system-voice.mjs",
@@ -1309,8 +1309,8 @@
     },
     {
       "path": "apps/desktop/main.mjs",
-      "bytes": 511638,
-      "sha256": "291b6a69eb2214c45bb41c605eac52fe291a701b6287328ba8d83cf1b6219226"
+      "bytes": 512807,
+      "sha256": "faa5e4772251c65f120191c531650bdfe65568d79932d280ea060f9e38dd2668"
     },
     {
       "path": "apps/desktop/main/access-ipc.mjs",
@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 151344,
-      "sha256": "e390e138c147d6078b6d3eaeb60d468c3b021318d7aeee4fa08d0fe1ba2b163b"
+      "bytes": 165311,
+      "sha256": "25195656162beb56a38228c4f89a2c958a6812ddd3611abd605cbee62888248c"
     },
     {
       "path": "tests/desktop-identity.test.mjs",

@@ -25,6 +25,7 @@ function priorReply(text) {
 export function lemonadeDialogue({
   input,
   history,
+  onHistoryPair,
   persona,
   languages,
   lexiconInstruction = '',
@@ -54,6 +55,8 @@ export function lemonadeDialogue({
   );
   const previous = [];
   const earlier = [];
+  const previousPairs = [];
+  const earlierPairs = [];
   let historyTokens = 0;
   for (const owner of standalone ? [] : history.slice().reverse()) {
     if (owner.role !== 'user' || owner.turnId === input.id) continue;
@@ -68,10 +71,13 @@ export function lemonadeDialogue({
     if (!reply || !question.trim()) continue;
     historyTokens += 12 + estimateContextTokens(question) + estimateContextTokens(reply);
     if (historyTokens > historyTokenLimit || previous.length / 2 + earlier.length >= (briefCasual ? 1 : 5)) break;
-    if (styleChangedAt && !(Date.parse(assistant.createdAt) >= styleChangedAt))
+    if (styleChangedAt && !(Date.parse(assistant.createdAt) >= styleChangedAt)) {
       earlier.unshift({ user: question, capri: reply });
-    else
+      earlierPairs.unshift([owner, assistant]);
+    } else {
       previous.unshift({ role: 'user', content: question }, { role: 'assistant', content: reply });
+      previousPairs.unshift([owner, assistant]);
+    }
   }
   let earlierContext = earlier.length
     ? 'Earlier conversation, quoted for facts only:\n' + JSON.stringify(earlier)
@@ -81,6 +87,14 @@ export function lemonadeDialogue({
     earlierContext = previousReply
       ? 'Your previous reply, quoted for clarification:\n' + JSON.stringify(previousReply)
       : 'There is no previous reply to clarify. Ask which part the user means.';
+  }
+  // Report provenance out of band, not as provider-controlled prompt metadata.
+  // Clarification replaces both history blocks with just the selected reply.
+  if (clarification) {
+    const pair = previousPairs.at(-1) ?? earlierPairs.at(-1);
+    if (pair) onHistoryPair?.(...pair);
+  } else {
+    for (const pair of [...earlierPairs, ...previousPairs]) onHistoryPair?.(...pair);
   }
   if (earlierContext) earlierContext += '\n\nCurrent message:\n';
   return {
