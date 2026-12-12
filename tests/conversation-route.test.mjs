@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   conversationCorrection,
+  conversationHistoryRecall,
   conversationOnly,
   factualQuestion,
   ownerContextStatement,
@@ -135,4 +136,31 @@ test('managed agents gain rolling loop detection without changing explicit owner
     applyModelProfile(config, rt, settings).agents.entries.capri.tools.loopDetection.enabled,
     false,
   );
+});
+
+test('F1LIVE conversation recall is not standalone small talk or durable-memory/action intent', () => {
+  for (const text of [
+    'Какой тестовый код я только что назвал?',
+    'Какой второй тестовый код я назвал?',
+    'Какие два тестовых кода я называл ранее?',
+    'Что я сказал?',
+    'What did I just say?',
+    'Which label did I mention earlier? Answer in one word.',
+  ]) {
+    assert.equal(conversationHistoryRecall(text), true, text);
+    assert.equal(conversationOnly(text), false, text);
+    assert.equal(toolDomain(text, { fullComputerAccess: true }), 'conversation', text);
+  }
+  for (const text of [
+    'What did I ask you to remember?',
+    'Which color did I ask you to save?',
+    'Remember my code: SAMPLE.',
+    'Вспомни мои сохранённые заметки.',
+    'Какой код я назвал? Открой браузер.',
+    'Какой код я назвал и затем открой браузер?',
+    'What did I say? Send it by email.',
+    'What did I say and then open Chrome?',
+    'What did I tell you to do?',
+    'What is my current timer?',
+  ]) assert.equal(conversationHistoryRecall(text), false, text);
 });

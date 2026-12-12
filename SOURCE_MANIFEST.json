@@ -359,8 +359,8 @@
     },
     {
       "path": "apps/desktop/chat-service.mjs",
-      "bytes": 133619,
-      "sha256": "47cce5e332314e050d8f519a20d5e3716814d36c2d7572ac9158671920f92358"
+      "bytes": 133791,
+      "sha256": "b4c696de086f2ca5f03702dbcfb64246030db06b37dd274ae7cb4b03d1b946cf"
     },
     {
       "path": "apps/desktop/chatgpt-plan-auth.mjs",
@@ -564,8 +564,8 @@
     },
     {
       "path": "apps/desktop/conversation-route.mjs",
-      "bytes": 10870,
-      "sha256": "c0029d8d175c743dce1cd958a56a714597d09264bf1085a887afaf8f4dd93b2e"
+      "bytes": 12176,
+      "sha256": "594ff1646d37b5177c78a03603950bc7b0c6517a1931ad12449fea08776b43fd"
     },
     {
       "path": "apps/desktop/credits-epithets.mjs",
@@ -3099,8 +3099,8 @@
     },
     {
       "path": "apps/desktop/task-route.mjs",
-      "bytes": 8943,
-      "sha256": "01af789475dc0373d45725a1c9b07948039f7488fd920a4bc132146d75269681"
+      "bytes": 9010,
+      "sha256": "8ae74734f1f3c187572b8e396613deab3289a86515de9a91cbed8563e7c701be"
     },
     {
       "path": "apps/desktop/task-workflows.mjs",
@@ -7404,8 +7404,8 @@
     },
     {
       "path": "tests/conversation-route.test.mjs",
-      "bytes": 5660,
-      "sha256": "d19be50e9f14b3b1e8ee188425a56ebe8daa9be45869bb392ae5e60ec7218a04"
+      "bytes": 6968,
+      "sha256": "c21b0629ed6cab9569215843953e350581e3ef8bea168b2745531cbfb43cfd9a"
     },
     {
       "path": "tests/credential-storage.test.mjs",
@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 172597,
-      "sha256": "98d24b7152d31e1c929b951bec0648ffdc799d4ecbba21a69cac9cec17010f10"
+      "bytes": 175731,
+      "sha256": "c9d9c3de8ceb5c606605a5c6b0861dd3325c52d4489c12fa243c6666a2d431c2"
     },
     {
       "path": "tests/desktop-identity.test.mjs",

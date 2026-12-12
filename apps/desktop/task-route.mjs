@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { conversationOnly, factualQuestion, ownerContextStatement } from './conversation-route.mjs';
+import { conversationHistoryRecall, conversationOnly, factualQuestion, ownerContextStatement } from './conversation-route.mjs';
 import {
   computerModeRequest,
   dedicatedMusicRequest,
@@ -173,5 +173,6 @@ export function toolDomain(text, state, routing) {
     return 'calculator';
   // A music topic is not a player action. Only an actual request above may
   // require a Spotify receipt; otherwise the normal model path can discuss it.
-  return conversationOnly(value, routing) || ownerContextStatement(value) ? 'conversation' : null;
+  return conversationOnly(value, routing) || ownerContextStatement(value) || conversationHistoryRecall(value)
+    ? 'conversation' : null;
 }

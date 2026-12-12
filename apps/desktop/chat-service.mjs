@@ -49,6 +49,7 @@ import {
   asksForClarification,
   conversationCorrection,
   conversationFollowUp,
+  conversationHistoryRecall,
   conversationOnly,
   conversationOpinion,
   expandShortClarification,
@@ -1680,6 +1681,7 @@ export class ChatService {
                 smallTalk ||
                 conversationOnly(input.text, routing) ||
                 ownerContextStatement(input.text) ||
+                conversationHistoryRecall(input.text) ||
                 (knownDomain && knownDomain !== 'conversation')))
           )
             return;
@@ -1844,7 +1846,8 @@ export class ChatService {
         return;
       }
       const conversationalTurn =
-        screenRead || followUp || localOpinion || conversationOnly(input.text, routing);
+        screenRead || followUp || localOpinion || conversationOnly(input.text, routing) ||
+        ownerContextStatement(input.text) || conversationHistoryRecall(input.text);
       const factualTurn = factualQuestion(input.text);
       const factualWithoutActions =
         interfaceState.activeSkills &&
