@@ -15,7 +15,7 @@ import {
   chatGPTCompletion,
   chatGPTResponsesRequest,
 } from '../apps/desktop/chatgpt-plan-completions.mjs';
-import { InferenceApi, apiSettings } from '../apps/desktop/inference-api.mjs';
+import { InferenceApi, apiSettings, scopedDialogueProvider } from '../apps/desktop/inference-api.mjs';
 import { chatGPTModelCapabilities } from '../apps/desktop/chatgpt-plan-models.mjs';
 import { computerIntentClassifier } from '../apps/desktop/computer-planner.mjs';
 import { ChatService, sseData } from '../apps/desktop/chat-service.mjs';
@@ -1137,3 +1137,102 @@ test(
     assert.equal(auth.controllers.size, 0);
   },
 );
+
+test('F3 selected ChatGPT OAuth profile completes bounded text through the existing Responses adapter without API fallback', async (t) => {
+  const { auth, root, requests, transport } = fixture(t);
+  const account = await auth.signIn();
+  const messages = [
+    { role: 'system', content: 'Synthetic text-only persona' },
+    { role: 'user', content: 'My marker is F3_SYNTHETIC' },
+    { role: 'assistant', content: 'ACK' },
+    { role: 'user', content: 'Return my marker' },
+  ];
+  auth.fetchImpl = async (url, init) => {
+    if (!url.endsWith('/responses')) return transport(url, init);
+    requests.push({ url, ...init });
+    const text = 'F3_SYNTHETIC ' + accessToken;
+    return sse([
+      { type: 'response.output_text.delta', delta: text },
+      terminal(text),
+    ]);
+  };
+  const api = new InferenceApi({
+    root,
+    storage,
+    chatgpt: auth,
+    fetchImpl: async () => assert.fail('Never fall back to a billed API endpoint'),
+    config: apiSettings({
+      enabled: true,
+      authMode: 'chatgpt',
+      accountId: account.selectedId,
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'fixture-model',
+      tools: true,
+      vision: true,
+    }),
+  });
+  t.after(() => api.close());
+  assert.equal(await api.completeScopedText(messages), 'F3_SYNTHETIC [REDACTED]');
+  const responses = requests.filter((request) => request.url.endsWith('/responses'));
+  assert.equal(responses.length, 1);
+  assert.equal(responses[0].url, 'https://api.openai.com/v1/responses');
+  assert.equal(responses[0].headers.authorization, 'Bearer ' + accessToken);
+  const body = JSON.parse(responses[0].body);
+  assert.equal(body.model, 'fixture-model');
+  assert.deepEqual(body.input, messages);
+  assert.equal(body.store, false);
+  assert.equal(body.stream, true);
+  assert.equal(body.max_output_tokens, 2048);
+  for (const field of ['tools', 'tool_choice', 'previous_response_id', 'conversation'])
+    assert(!Object.hasOwn(body, field));
+  assert.equal(api.controllers.size, 0);
+  assert.equal(auth.controllers.size, 0);
+  await auth.signOut(account.selectedId);
+  await assert.rejects(api.completeScopedText(messages));
+  assert.equal(requests.filter((request) => request.url.endsWith('/responses')).length, 1);
+});
+
+test('F3 scoped provider accepts the selected ChatGPT account and rejects profile change, revoked consent and cancellation without replay', async (t) => {
+  const { auth, root, requests } = fixture(t);
+  const account = await auth.signIn();
+  const api = new InferenceApi({
+    root,
+    storage,
+    chatgpt: auth,
+    fetchImpl: async () => assert.fail('No paid API fallback'),
+    config: apiSettings({
+      enabled: true,
+      authMode: 'chatgpt',
+      accountId: account.selectedId,
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'fixture-model',
+    }),
+  });
+  t.after(() => api.close());
+  const messages = [
+    { role: 'system', content: 'Synthetic persona' },
+    { role: 'user', content: 'Hello' },
+  ];
+  let allowed = true;
+  const complete = scopedDialogueProvider({
+    api,
+    allowed: () => allowed,
+    prepareLocal: () => assert.fail('ChatGPT profile must not start a local model'),
+  });
+  assert.equal(await complete(messages), 'Ready.');
+  const responseCount = () => requests.filter((request) => request.url.endsWith('/responses')).length;
+  assert.equal(responseCount(), 1);
+  allowed = false;
+  await assert.rejects(complete(messages));
+  allowed = true;
+  const selected = api.config;
+  api.config = { ...selected, accountId: '22222222-2222-4222-8222-222222222222' };
+  await assert.rejects(complete(messages));
+  api.config = selected;
+  const cancelled = new AbortController();
+  cancelled.abort();
+  await assert.rejects(complete(messages, cancelled.signal));
+  assert.equal(responseCount(), 1);
+  assert.equal(api.controllers.size, 0);
+  assert.equal(auth.controllers.size, 0);
+});

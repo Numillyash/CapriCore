@@ -1679,3 +1679,61 @@ test('F2 startup waits for confirmed empty poll across rate limits and conflict,
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('F3 owner dialogue denial reports a fixed localized reason while guests get no provider or private configuration details', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-f3-reason-'));
+  const config = {
+    token: '123:' + 'a'.repeat(30),
+    ownerId: '111',
+    guestId: '222',
+    ownerDialogueEnabled: true,
+    guestDialogueEnabled: true,
+  };
+  const sent = [];
+  let reason = 'fresh-context';
+  const signal = new AbortController().signal;
+  const service = new TelegramService({
+    root,
+    enabled: () => true,
+    dialogueAllowed: () => false,
+    dialogueDenialReason: () => reason,
+    executeDialogue: async () => assert.fail('Denied dialogue must not execute inference'),
+  });
+  service.activeConfig = config;
+  service.accounts = new Map([['111', config], ['222', config]]);
+  service.dialogueQueue = createDialogueQueue(() => assert.fail('Denied dialogue must not enter queue'));
+  service.send = async (_config, role, text) => {
+    sent.push({ role, text });
+    return { message_id: sent.length };
+  };
+  const invoke = async (role, lang) => {
+    assert.equal(await service.handleDialogueText('Hello', role, lang, config, 'telegram:123:1', signal), true);
+    assert.equal(sent.at(-1).role, role);
+    return sent.at(-1).text;
+  };
+  try {
+    assert.match(await invoke('owner', 'en'), /fresh context/i);
+    assert.match(await invoke('owner', 'ru'), /свеж[а-яё]* контекст|нов[а-яё]* контекст/iu);
+    reason = 'provider-unsupported';
+    assert.match(await invoke('owner', 'en'), /provider|profile/i);
+    reason = 'provider-not-ready';
+    assert.match(await invoke('owner', 'en'), /not ready|not available yet/i);
+    reason = 'permission-disabled';
+    assert.match(await invoke('owner', 'en'), /permission|enable.*dialogue/i);
+    reason = 'busy';
+    assert.match(await invoke('owner', 'en'), /busy/i);
+    reason = 'chatgpt-consent';
+    assert.match(await invoke('owner', 'en'), /ChatGPT/);
+    const guest = await invoke('guest', 'en');
+    assert(!/chatgpt|provider|profile|fresh context|consent/i.test(guest));
+    reason = 'PRIVATE_PROVIDER_EXCEPTION_' + config.token;
+    for (const role of ['owner', 'guest'])
+      assert(!/PRIVATE_PROVIDER_EXCEPTION|123:/.test(await invoke(role, 'en')));
+    assert.equal(service.dialogueQueue.diagnostics().waiting, 0);
+    assert.equal(service.dialogueQueue.diagnostics().active, false);
+  } finally {
+    service.dialogueQueue.close();
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
