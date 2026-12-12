@@ -3735,3 +3735,45 @@ test('F1 gateway session history cannot turn a private reply into shareable text
   assert.equal(input.includes(marker), false, 'F1: unproven gateway session history must remain local');
 });
 
+test('F1 direct empty-reply recovery does not launder private historical context', async () => {
+  const marker = 'BIRCH_F1_2E69';
+  let seedPrivate = true;
+  const calls = [];
+  const service = client({
+    interfaceState: () => ({ modelToolsAvailable: false }),
+    requestRouter: { classify: async () => ({ mode: 'fast', reason: 'simple-dialogue' }) },
+    prepareContext: () =>
+      seedPrivate ? { ownerNotesContext: '\n\nA saved preference is ' + marker + '.' } : {},
+    directLocalDialogue: async (body) => {
+      const seesPrivate = JSON.stringify(body.messages).includes(marker);
+      calls.push({ stream: body.stream, seesPrivate });
+      if (body.stream && !seedPrivate) return response('[[reply_to_current]]');
+      const text = seesPrivate ? marker : 'Synthetic recovery reply.';
+      return body.stream ? response(text) : Response.json({ choices: [{ message: { content: text } }] });
+    },
+    fetchImpl: () => assert.fail('Expected direct local dialogue and direct recovery'),
+  });
+  const send = async (text) => {
+    const events = [];
+    await service.send({ id: randomUUID(), text }, (event) => events.push(event));
+    assert.equal(events.at(-1)?.type, 'turn.completed', 'Recovery fixture must complete');
+  };
+  await send('Not much, just chilling.');
+  assert.equal(calls[0]?.seesPrivate, true);
+  seedPrivate = false;
+  await send('How about you?');
+  assert.deepEqual(calls.map((call) => call.stream), [true, true, false], 'Actual recovery must run');
+  assert.equal(calls.at(-1).seesPrivate, true, 'Recovery prompt contains the private historical reply');
+  let input;
+  await service.sendScopedText(
+    { role: 'owner', scope: 'owner', source: 'telegram', text: 'Recall the test label.', requestId: randomUUID() },
+    {
+      allowed: () => true,
+      complete: async (messages) => {
+        input = JSON.stringify(messages);
+        return 'Synthetic remote reply.';
+      },
+    },
+  );
+  assert.equal(input.includes(marker), false, 'F1: recovery output must inherit input provenance');
+});
