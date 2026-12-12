@@ -1737,3 +1737,114 @@ test('F3 owner dialogue denial reports a fixed localized reason while guests get
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+for (const mode of ['success', '429', 'revoke']) {
+  test('F4 independent account progresses while another send is blocked: ' + mode, async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-f4-'));
+    const cfg = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+    let enabled = false, stored, deliveredBatch = false, release, messageId = 0;
+    const attempts = [], completed = [];
+    const blockedAccount = mode === 'revoke' ? '222' : '111';
+    const otherAccount = blockedAccount === '111' ? '222' : '111';
+    const message = (update_id, id, text) => ({
+      update_id,
+      message: { chat: { id: Number(id), type: 'private' },
+        from: { id: Number(id), is_bot: false, language_code: 'en' }, date: 101, text },
+    });
+    const pause = (signal) => new Promise((resolve, reject) => {
+      const cancel = () => reject(new DOMException('Aborted', 'AbortError'));
+      if (signal.aborted) { cancel(); return; }
+      signal.addEventListener('abort', cancel, { once: true });
+      release = () => { signal.removeEventListener('abort', cancel); resolve(); };
+    });
+    const until = async (predicate) => {
+      for (let i = 0; i < 200 && !predicate(); i++)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      return predicate();
+    };
+    const service = new TelegramService({
+      root, enabled: () => enabled, now: () => 101100,
+      storage: {
+        available: async () => true,
+        encrypt: async (value) => { stored = value; return Buffer.from('mock'); },
+        decrypt: async () => stored,
+      },
+      fetchImpl: async (url, options) => {
+        const method = url.split('/').at(-1), body = JSON.parse(options.body);
+        let result = true;
+        if (method === 'getMe') result = { id: 123, is_bot: true };
+        else if (method === 'getWebhookInfo') result = { url: '' };
+        else if (method === 'getUpdates') {
+          if (body.timeout === 0) result = [];
+          else if (!deliveredBatch) {
+            deliveredBatch = true;
+            result = [
+              message(1, blockedAccount, '/f4first'),
+              message(2, blockedAccount, '/f4second'),
+              message(3, otherAccount, '/ping'),
+              message(3, otherAccount, '/ping'), // duplicate update
+              message(4, '333', '/ping'), // unpaired sender
+            ];
+          } else {
+            return new Promise((_, reject) => {
+              const cancel = () => reject(new DOMException('Aborted', 'AbortError'));
+              if (options.signal.aborted) cancel();
+              else options.signal.addEventListener('abort', cancel, { once: true });
+            });
+          }
+        } else if (method === 'sendMessage') {
+          const row = { account: body.chat_id, text: body.text };
+          attempts.push(row);
+          if (body.text === 'F4 FIRST') {
+            await pause(options.signal);
+            if (mode === '429') return Response.json({
+              ok: false, error_code: 429, parameters: { retry_after: 1 },
+            }, { status: 429 });
+          }
+          options.signal.throwIfAborted();
+          completed.push(row);
+          result = { message_id: ++messageId, chat: { id: Number(body.chat_id) } };
+        }
+        return Response.json({ ok: true, result });
+      },
+    });
+    try {
+      service.saveCommands([
+        { name: 'f4first', access: 'all', action: 'reply', text: 'F4 FIRST' },
+        { name: 'f4second', access: 'all', action: 'reply', text: 'F4 SECOND' },
+      ]);
+      await service.configure(cfg);
+      enabled = true;
+      await service.start();
+      assert(await until(() => Boolean(release)), 'Blocked send fixture did not start');
+      const otherCompleted = await until(() => completed.some((row) =>
+        row.account === otherAccount && row.text.startsWith('PONG')));
+      const beforeRelease = attempts.filter((row) => row.account === blockedAccount).map((row) => row.text);
+      if (mode === 'revoke') {
+        // Reconfiguration aborts the old epoch and removes the blocked guest.
+        await service.configure({ token: cfg.token, ownerId: cfg.ownerId, guestIds: [] });
+        await until(() => service.snapshot().phase === 'connected');
+        assert.equal(service.accounts.has(blockedAccount), false);
+        assert.equal(completed.some((row) => row.account === blockedAccount), false);
+        assert.deepEqual(attempts.filter((row) => row.account === blockedAccount).map((row) => row.text), ['F4 FIRST']);
+      } else {
+        release();
+        assert(await until(() => completed.some((row) => row.text === 'F4 SECOND')),
+          'Second same-account command did not finish');
+        assert.deepEqual(attempts.filter((row) => row.account === blockedAccount).map((row) => row.text),
+          ['F4 FIRST', 'F4 SECOND'], 'Same-account FIFO; no automatic replay on 429');
+        assert.deepEqual(completed.filter((row) => row.account === blockedAccount).map((row) => row.text),
+          mode === '429' ? ['F4 SECOND'] : ['F4 FIRST', 'F4 SECOND']);
+      }
+      assert.equal(otherCompleted, true,
+        'F4: another paired account must receive PONG before the blocked send is released');
+      assert.deepEqual(beforeRelease, ['F4 FIRST'], 'Same-account commands must remain sequential');
+      assert.equal(attempts.filter((row) => row.account === otherAccount && row.text.startsWith('PONG')).length, 1);
+      assert.equal(attempts.some((row) => row.account === '333'), false);
+      assert.equal(service.cursor('123').offset, 5);
+    } finally {
+      await service.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
