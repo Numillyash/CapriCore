@@ -8539,8 +8539,8 @@
     },
     {
       "path": "tests/telegram-service.test.mjs",
-      "bytes": 55138,
-      "sha256": "a17a69e7988942cda3a75a207bbd2adabf6aedc7c76fc17778d0a13b012252fa"
+      "bytes": 59067,
+      "sha256": "6b01e3fb336f2bd4ec78126b896a38d34b69059a6d779da529ccf01ecaffe302"
     },
     {
       "path": "tests/telegram-skill.test.mjs",

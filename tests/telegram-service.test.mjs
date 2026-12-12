@@ -1459,3 +1459,99 @@ test('reconfiguration edits retained authorized receipts only, cancels old work 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('F2 readiness boundary accepts first same-second command without replaying old clocks on startup or restart', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-telegram-f2-'));
+  let enabled = false, stored, wall = 101100, stage, service;
+  const calls = [], sends = [], observations = [];
+  const cfg = { token: '123:' + 'a'.repeat(30), ownerId: '111', guestId: '222' };
+  const msg = (update_id, date, text, id = 111) => ({
+    update_id,
+    message: { chat: { id, type: 'private' }, from: { id, is_bot: false, language_code: 'en' }, date, text },
+  });
+  const api = async (url, options) => {
+    const method = url.split('/').at(-1), body = JSON.parse(options.body);
+    let result = true;
+    if (method === 'getMe') result = { id: 123, is_bot: true };
+    else if (method === 'getWebhookInfo') result = { url: '' };
+    else if (method === 'getUpdates') {
+      const connected = service.snapshot().phase === 'connected';
+      if (stage.backlog) {
+        result = stage.backlog;
+        stage.backlog = null;
+        // An update sent after the UI announces readiness can arrive with the backlog.
+        if (connected) {
+          result = [...result, ...stage.live];
+          stage.live = null;
+        }
+      } else if (!connected && stage.live) {
+        result = [];
+      } else if (stage.live) {
+        result = stage.live;
+        stage.live = null;
+      } else {
+        stage.done = true;
+        return new Promise((_, reject) => {
+          if (options.signal.aborted) reject(Error('abort'));
+          else options.signal.addEventListener('abort', () => reject(Error('abort')), { once: true });
+        });
+      }
+    } else if (method === 'sendMessage') {
+      sends.push(body);
+      result = { message_id: sends.length, chat: { id: Number(body.chat_id) } };
+    }
+    return Response.json({ ok: true, result });
+  };
+  service = new TelegramService({
+    root,
+    storage: {
+      available: async () => true,
+      encrypt: async (value) => { stored = value; return Buffer.from('fake-ciphertext'); },
+      decrypt: async () => stored,
+    },
+    enabled: () => enabled,
+    clocksEnabled: () => true,
+    executeClock: async (requestId, args) => {
+      calls.push({ requestId, title: args.title });
+      return { ok: true, object: { id: '12345678-1234-4234-8234-123456789abc', kind: 'timer', remainingMs: 60000 } };
+    },
+    fetchImpl: api,
+    now: () => wall,
+  });
+  try {
+    await service.configure(cfg);
+    enabled = true;
+    for (const [second, first] of [[101, 1], [201, 6]]) {
+      wall = second * 1000 + 100;
+      const live = msg(first + 2, second, '/timer 1m LIVE_' + second);
+      stage = {
+        backlog: [
+          ...(first > 1 ? [msg(3, second, '/timer 1m REPLAY')] : []),
+          msg(first, second - 1, '/timer 1m OLD'),
+          msg(first + 1, second, '/timer 1m BEFORE_READY'),
+        ],
+        live: [live, live, msg(first + 3, second + 1, '/ping', 222), msg(first + 4, second - 1, '/timer 1m LATE_OLD')],
+        done: false,
+      };
+      const before = sends.length;
+      await service.start();
+      for (let i = 0; i < 200 && !stage.done; i++)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      assert(stage.done, 'poller did not complete the synthetic update batch');
+      observations.push(sends.slice(before).map((entry) => entry.text));
+      await service.stop();
+    }
+    assert.deepEqual(calls, [
+      { requestId: 'telegram:123:3', title: 'LIVE_101' },
+      { requestId: 'telegram:123:8', title: 'LIVE_201' },
+    ], 'F2: only commands sent after readiness execute, including in the same second, exactly once');
+    for (const replies of observations) {
+      assert.equal(replies.length, 2);
+      assert.match(replies[0], /^Created:/);
+      assert.match(replies[1], /^PONG/);
+    }
+  } finally {
+    await service.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
