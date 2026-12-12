@@ -364,8 +364,8 @@
     },
     {
       "path": "apps/desktop/chatgpt-plan-auth.mjs",
-      "bytes": 22770,
-      "sha256": "bd7c6f09c139ac3fad03aa54e548aad6f818c64c12238add8e278074cee776e9"
+      "bytes": 22795,
+      "sha256": "a337f233fd81af401bb4491e961366ea51119112f186527258f09ab53c268285"
     },
     {
       "path": "apps/desktop/chatgpt-plan-completions.mjs",
@@ -7224,8 +7224,8 @@
     },
     {
       "path": "tests/chatgpt-plan.test.mjs",
-      "bytes": 48921,
-      "sha256": "389665f78e0f663161dd54b488ce307c8963afd704299294ccc5c98851c2141b"
+      "bytes": 57193,
+      "sha256": "661cab72145f28af6dbad4373d35e320f244505b755b4425180f89beb652f06b"
     },
     {
       "path": "tests/chatterbox_wheels_test.py",

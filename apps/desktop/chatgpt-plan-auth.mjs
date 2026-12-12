@@ -514,7 +514,7 @@ export class ChatGPTPlanAuth {
           !credentials.scopes.includes('chatgpt.tokens.use.direct') ||
           !credentials.scopes.includes('resource.invoke')
         )
-          throw problem('Allow ChatGPT plan usage before sending a request.');
+          throw problem('Allow ChatGPT plan usage before sending a request.', 'CAPRI_CHATGPT_CONSENT');
         return credentials.accessToken;
       })().finally(() => this.refreshing.delete(id));
       this.refreshing.set(id, work);
