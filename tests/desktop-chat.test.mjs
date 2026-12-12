@@ -3828,6 +3828,11 @@ test('F1 proven API Desktop dialogue shares in both directions without opaque ga
   const unproven = await send(restored, 'How about you?');
   assert.equal(unproven.sharedOwnerText, undefined);
   assert.equal(gatewayInputs.length, 1, 'Ordinary Desktop remains usable when scoped route is unavailable');
+  enabled = true;
+  const tainted = await send(restored, 'How about you?');
+  assert.equal(tainted.sharedOwnerText, undefined);
+  assert.equal(apiInputs.length, 1, 'Unproven selected history cannot enter the scoped adapter');
+  assert.equal(gatewayInputs.length, 2);
   await remote(restored, 'Recall the previous label.');
   assert.doesNotMatch(JSON.stringify(remoteInputs.at(-1)), /GATEWAY_F1_UNPROVEN_629/);
 });
@@ -3872,4 +3877,77 @@ test('F1 legacy Telegram rows also lack proof because earlier Desktop text could
   );
   assert.doesNotMatch(scoped, /OLD_TG_F1_83B/);
   assert(restored.store.snapshot().some((row) => row.text === 'OLD_TG_F1_83B'));
+});
+
+
+test('F1 gateway-to-direct recovery remains local when the initial gateway input is unproven', async () => {
+  const marker = 'POPLAR_F1_GATEWAY_RECOVERY_134';
+  const gateway = [], recovery = [];
+  let seedPrivate = true;
+  const service = client({
+    interfaceState: () => ({ modelToolsAvailable: false }),
+    prepareContext: () =>
+      seedPrivate ? { ownerNotesContext: '\n\nA saved preference is ' + marker + '.' } : {},
+    fetchImpl: async (_url, { body }) => {
+      gateway.push(JSON.parse(body));
+      return response(seedPrivate ? marker : '[[reply_to_current]]');
+    },
+    directLocalDialogue: async (body) => {
+      recovery.push(body);
+      return Response.json({ choices: [{ message: {
+        content: JSON.stringify(body.messages).includes(marker) ? marker : 'Synthetic recovery reply.',
+      } }] });
+    },
+  });
+  const send = async (text) => {
+    const events = [];
+    await service.send({ id: randomUUID(), text }, (event) => events.push(event));
+    assert.equal(events.at(-1)?.type, 'turn.completed');
+    return events.at(-1).assistant;
+  };
+  await send('The soundtrack in this game is great.');
+  assert.match(JSON.stringify(gateway[0]), new RegExp(marker));
+  seedPrivate = false;
+  const reply = await send('The acoustic tracks are my favorite part of the game.');
+  assert.equal(gateway.length, 2);
+  assert.equal(recovery.length, 1);
+  assert.equal(recovery[0].stream, false);
+  assert.match(JSON.stringify(recovery[0].messages), new RegExp(marker));
+  assert.equal(reply.text, marker);
+  assert.equal(reply.sharedOwnerText, undefined);
+  let scoped;
+  await service.sendScopedText(
+    { role: 'owner', scope: 'owner', source: 'telegram', text: 'Recall the label.', requestId: randomUUID() },
+    { allowed: () => true, complete: async (messages) => { scoped = JSON.stringify(messages); return 'Reply.'; } },
+  );
+  assert.doesNotMatch(scoped, new RegExp(marker));
+});
+
+test('F1 managed-local gateway fallback can use the explicit text route for clean turns', async () => {
+  const calls = [];
+  const service = client({
+    interfaceState: () => ({ modelToolsAvailable: false }),
+    scopedDesktopCompletion: () => async (messages) => {
+      calls.push(messages);
+      return 'LOCAL_F1_SAFE_138';
+    },
+    fetchImpl: () => assert.fail('Expected explicit local text route instead of opaque gateway'),
+  });
+  const adapter = { allowed: () => true, complete: async () => 'Ordinary reply.' };
+  await service.sendScopedText(
+    { role: 'owner', scope: 'owner', source: 'telegram', text: 'TELEGRAM_F1_LOCAL_139', requestId: randomUUID() },
+    adapter,
+  );
+  await service.send({ id: randomUUID(), text: 'What did I just say?' }, () => {});
+  assert.equal(calls.length, 1);
+  assert.match(JSON.stringify(calls[0]), /TELEGRAM_F1_LOCAL_139/);
+  const reply = service.store.snapshot().at(-1);
+  assert.equal(reply.text, 'LOCAL_F1_SAFE_138');
+  assert.equal(reply.sharedOwnerTextVersion, 1);
+  let scoped;
+  await service.sendScopedText(
+    { role: 'owner', scope: 'owner', source: 'telegram', text: 'Recall the label.', requestId: randomUUID() },
+    { ...adapter, complete: async (messages) => { scoped = JSON.stringify(messages); return 'Reply.'; } },
+  );
+  assert.match(scoped, /LOCAL_F1_SAFE_138/);
 });

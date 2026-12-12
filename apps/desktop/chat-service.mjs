@@ -2190,44 +2190,45 @@ export class ChatService {
         !Object.values(state.conversationAbbreviations ?? {}).some(
           (entries) => Array.isArray(entries) && entries.length,
         );
-      const buildDirectPayload = (onHistoryPair) => lemonadeDialogue({
-            input: {
-              ...input,
-              text: clarification ? expandShortClarification(input.text) : input.text,
-              thinking: useConversationReasoning,
-            },
-            history: directSmallTalk ? [] : sharedDialogueHistory,
-            onHistoryPair,
-            persona: this.persona({ compactDialogue: compactPersona }),
-            languages: interfaceState.languages,
-            lexiconInstruction: lexicon.instruction,
-            avatarSelf,
-            avatarMood,
-            standalone: Boolean(directSmallTalk),
-            briefReply: briefLocalDialogue,
-            casual,
-            clarification,
-            ...(!this.npuDialogue &&
-            !directSmallTalk &&
-            !directFactual &&
-            !(briefLocalDialogue && casual) &&
-            this.avatarSprites.length > 0
-              ? { avatarInstruction: avatarInstructions(this.avatarSprites, { compact: true }) }
-              : {}),
-            observation,
-            referenceContext,
-            screenIdentity,
-            styleChangedAt,
-            webContext,
-          });
+      const buildDirectPayload = (onHistoryPair) =>
+        lemonadeDialogue({
+          input: {
+            ...input,
+            text: clarification ? expandShortClarification(input.text) : input.text,
+            thinking: useConversationReasoning,
+          },
+          history: directSmallTalk ? [] : sharedDialogueHistory,
+          onHistoryPair,
+          persona: this.persona({ compactDialogue: compactPersona }),
+          languages: interfaceState.languages,
+          lexiconInstruction: lexicon.instruction,
+          avatarSelf,
+          avatarMood,
+          standalone: Boolean(directSmallTalk),
+          briefReply: briefLocalDialogue,
+          casual,
+          clarification,
+          ...(!this.npuDialogue &&
+          !directSmallTalk &&
+          !directFactual &&
+          !(briefLocalDialogue && casual) &&
+          this.avatarSprites.length > 0
+            ? { avatarInstruction: avatarInstructions(this.avatarSprites, { compact: true }) }
+            : {}),
+          observation,
+          referenceContext,
+          screenIdentity,
+          styleChangedAt,
+          webContext,
+        });
       let directPayload = directDialogue ? buildDirectPayload(recordHistoryPair) : null;
       let scopedDesktop = false;
       // The gateway's hidden session/bootstrap state cannot certify the input
-      // of a Desktop response. For explicitly enabled ordinary owner text on
-      // an API profile, use the existing bounded stateless text adapter instead.
+      // of a Desktop response. For explicitly enabled ordinary owner text,
+      // use the existing bounded stateless text adapter on the selected provider.
       // Keep other Desktop routes intact, and do not retry an attempted call.
       if (
-        !directDialogue && this.externalInference && this.scopedDesktopCompletion &&
+        !directDialogue && this.scopedDesktopCompletion &&
         shareableCurrentInput && !thinking && !this.active.selectComputerTask
       ) {
         let candidateSafe = true;
@@ -2504,6 +2505,7 @@ export class ChatService {
       if (
         complete &&
         !assistant.text.trim() &&
+        !scopedDesktop &&
         this.directLocalDialogue &&
         !this.externalInference &&
         !this.npuDialogue &&

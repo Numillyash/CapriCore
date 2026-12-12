@@ -359,8 +359,8 @@
     },
     {
       "path": "apps/desktop/chat-service.mjs",
-      "bytes": 133670,
-      "sha256": "39fa79856b24d736174014fa75a2c4d479ef6f36550bdbf205947cd910231058"
+      "bytes": 133619,
+      "sha256": "47cce5e332314e050d8f519a20d5e3716814d36c2d7572ac9158671920f92358"
     },
     {
       "path": "apps/desktop/chatgpt-plan-auth.mjs",
@@ -1309,8 +1309,8 @@
     },
     {
       "path": "apps/desktop/main.mjs",
-      "bytes": 512807,
-      "sha256": "faa5e4772251c65f120191c531650bdfe65568d79932d280ea060f9e38dd2668"
+      "bytes": 513547,
+      "sha256": "ea3a931a3e9616d07310b20a55bc013b9dd629ea00813c7a4a6aa4ff04028963"
     },
     {
       "path": "apps/desktop/main/access-ipc.mjs",
@@ -7474,8 +7474,8 @@
     },
     {
       "path": "tests/desktop-chat.test.mjs",
-      "bytes": 165311,
-      "sha256": "25195656162beb56a38228c4f89a2c958a6812ddd3611abd605cbee62888248c"
+      "bytes": 168832,
+      "sha256": "70a0eee6e8bd039299ad47666f2b2fb30fd0888f3ddcafbc9280f7e4b10c44a0"
     },
     {
       "path": "tests/desktop-identity.test.mjs",
