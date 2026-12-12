@@ -230,6 +230,7 @@ export class TelegramService {
       throw Error('Memory unavailable.');
     },
     dialogueAllowed = () => false,
+    dialogueDenialReason = () => 'unavailable',
     executeDialogue = null,
     resetDialogue = null,
     onDialogueClosed = () => {},
@@ -246,6 +247,7 @@ export class TelegramService {
       memoryEnabled,
       executeMemory,
       dialogueAllowed,
+      dialogueDenialReason,
       executeDialogue,
       resetDialogue,
       onDialogueClosed,
@@ -1499,6 +1501,49 @@ export class TelegramService {
       /* Cleanup failure never retries a completed turn. */
     }
   }
+  dialogueFailureText(role, lang, reason, completed = false) {
+    const ru = lang === 'ru' || (typeof lang === 'string' && lang.startsWith('ru-'));
+    const say = (en, russian) => ru ? russian : en;
+    // Guests never receive provider names, owner settings or internal errors.
+    const generic = completed
+      ? say('Dialogue did not complete. Check CapriCore before retrying.',
+          'Диалог не завершён. Проверьте CapriCore перед повтором.')
+      : say('Text dialogue is disabled or unavailable. Check CapriCore Settings.',
+          'Текстовый диалог отключён или недоступен. Проверьте настройки CapriCore.');
+    if (role !== 'owner') return generic;
+    switch (reason) {
+      case 'permission-disabled':
+        return say('Text dialogue permission is disabled. Enable owner dialogue in CapriCore Settings.',
+          'Разрешение текстового диалога отключено. Включите диалог владельца в настройках CapriCore.');
+      case 'fresh-context':
+        return say('Disable Fresh Context in CapriCore Settings before using owner Telegram dialogue.',
+          'Отключите свежий контекст в настройках CapriCore для диалога владельца в Telegram.');
+      case 'provider-unsupported':
+        return say('The selected inference provider or profile does not support Telegram dialogue.',
+          'Выбранный провайдер или профиль не поддерживает диалог Telegram.');
+      case 'provider-not-ready':
+        return say('The selected inference provider is not ready. Check CapriCore Settings.',
+          'Выбранный провайдер не готов. Проверьте настройки CapriCore.');
+      case 'busy':
+        return say('CapriCore is busy. Try again when the active task finishes.',
+          'CapriCore занят. Повторите после завершения активной задачи.');
+      case 'chatgpt-consent':
+      case 'CAPRI_CHATGPT_CONSENT':
+        return say('ChatGPT access or plan permission is unavailable. Check your signed-in account in CapriCore Settings.',
+          'Доступ к ChatGPT или разрешение подписки недоступны. Проверьте аккаунт в настройках CapriCore.');
+      case 'CAPRI_CHATGPT_LIMIT':
+        return say('ChatGPT plan usage is limited or unavailable. Check Manage usage in ChatGPT before retrying.',
+          'Лимит использования ChatGPT достигнут или подписка временно недоступна. Проверьте Usage в ChatGPT.');
+      case 'CAPRI_CHATGPT_CONNECTION':
+        return say('The ChatGPT connection did not complete. Check the connection before retrying.',
+          'Запрос ChatGPT не завершён. Проверьте подключение перед повтором.');
+      case 'CAPRI_CHATGPT_RESPONSE':
+        return say('The ChatGPT response was incomplete or unsupported. No reply was accepted.',
+          'Ответ ChatGPT неполный или неподдерживаемый. Ответ не принят.');
+      default:
+        return generic;
+    }
+  }
   async runDialogue(job, config, signal) {
     if (!this.transportPermitted(job.role, config, signal)) return;
     let chunks,
@@ -1525,9 +1570,10 @@ export class TelegramService {
       if (result?.status !== 'complete') throw Error('Unconfirmed dialogue result.');
       chunks = dialogueChunks(result.text);
       if (typeof result.deliveryAllowed === 'function') deliveryAllowed = result.deliveryAllowed;
-    } catch {
+    } catch (error) {
       outcome = 'inference-failed';
-      chunks = [failureText()];
+      const reason = error?.reason === 'busy' ? 'busy' : error?.code;
+      chunks = [this.dialogueFailureText(job.role, this.language(config, job.role), reason, true)];
     }
     inferenceMs = Math.max(0, Math.round(performance.now() - started));
     const deliveryStarted = performance.now();
@@ -1625,10 +1671,7 @@ export class TelegramService {
       await this.send(
         config,
         role,
-        say(
-          'Text dialogue is disabled or unavailable. Check CapriCore Settings.',
-          'Текстовый диалог отключён или недоступен. Проверьте настройки CapriCore.',
-        ),
+        this.dialogueFailureText(role, lang, this.dialogueDenialReason(role, dialoguePermission(config, role))),
         signal,
       );
       return true;

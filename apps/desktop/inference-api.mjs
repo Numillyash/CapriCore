@@ -634,8 +634,23 @@ function scopedVisibleText(packet, key = '') {
  * handling. Native local dialogue uses the same validated, bounded buffered
  * completion contract, directly on the selected managed loopback endpoint.
  */
+export function scopedProviderDenial(api, role = 'owner') {
+  const config = api?.config;
+  if (!config || config.setupRequired) return 'provider-not-ready';
+  if (!['owner', 'guest'].includes(role)) return 'provider-unsupported';
+  if (config.authMode === 'chatgpt') {
+    // SIWC plan usage belongs to the signed-in user, never a paired guest.
+    if (role !== 'owner' || !config.enabled) return 'provider-unsupported';
+    if (api.chatgpt?.planAccessGranted?.(config.accountId) !== true) return 'chatgpt-consent';
+  }
+  if (config.enabled && isLemonadeNpuEndpoint(URL.parse(config.baseUrl), config.model))
+    return 'provider-unsupported';
+  return null;
+}
+
 export function scopedDialogueProvider({
   api,
+  role = 'owner',
   local,
   allowed,
   prepareLocal,
@@ -648,10 +663,11 @@ export function scopedDialogueProvider({
   const snapshot = JSON.stringify(config);
   const check = (signal) => {
     signal?.throwIfAborted();
-    if (allowed() !== true || api.config !== config || JSON.stringify(api.config) !== snapshot)
+    if (allowed() !== true || api.config !== config || JSON.stringify(api.config) !== snapshot ||
+        scopedProviderDenial(api, role))
       throw new Error('Scoped dialogue provider changed or unavailable.');
   };
-  if (config.setupRequired || config.authMode === 'chatgpt')
+  if (scopedProviderDenial(api, role))
     throw new Error('Scoped dialogue provider unavailable.');
   if (config.enabled) {
     if (
@@ -662,7 +678,10 @@ export function scopedDialogueProvider({
     return async (messages, signal) => {
       check(signal);
       validateScopedText(messages, temperature, timeoutMs);
-      const text = await api.completeScopedText(messages, { signal, timeoutMs, temperature });
+      const text = await api.completeScopedText(messages, {
+        signal, timeoutMs, temperature, role,
+        allowed: () => { check(signal); return true; },
+      });
       check(signal);
       return text;
     };
@@ -1369,9 +1388,11 @@ export class InferenceApi {
    * Authorization and history selection are the caller's responsibility.
    * Do not pass an arbitrary provider, model, tools or credential from a chat.
    */
-  async completeScopedText(messages, { signal, timeoutMs = 180000, temperature = 0.85 } = {}) {
+  async completeScopedText(messages, {
+    signal, timeoutMs = 180000, temperature = 0.85, role = 'owner', allowed = () => true,
+  } = {}) {
     const config = this.config;
-    if (!config.enabled || config.setupRequired || config.authMode === 'chatgpt')
+    if (!config.enabled || scopedProviderDenial(this, role) || typeof allowed !== 'function')
       throw new Error('Scoped API text profile unavailable.');
     validateScopedText(messages, temperature, timeoutMs);
     const payload = conversationReasoning(
@@ -1392,7 +1413,8 @@ export class InferenceApi {
     this.controllers.add(controller);
     const check = () => {
       effective.throwIfAborted();
-      if (this.config !== config || JSON.stringify(this.config) !== profileSnapshot)
+      if (this.config !== config || JSON.stringify(this.config) !== profileSnapshot ||
+          allowed() !== true || scopedProviderDenial(this, role))
         throw new Error('Scoped API profile changed.');
     };
     try {
@@ -1403,9 +1425,14 @@ export class InferenceApi {
       const packet = JSON.parse(await bounded(response.body, 2 * 1024 * 1024, effective));
       check();
       return scopedVisibleText(packet, key);
-    } catch {
-      // Never forward provider response bodies, credentials or parse exceptions.
-      throw new Error('Scoped API completion did not finish.');
+    } catch (error) {
+      // Keep only reviewed fixed codes; never forward upstream messages or bodies.
+      const failure = new Error('Scoped API completion did not finish.');
+      if (config.authMode === 'chatgpt' && error instanceof ChatGPTPlanError &&
+          ['CAPRI_CHATGPT_CONSENT', 'CAPRI_CHATGPT_LIMIT', 'CAPRI_CHATGPT_CONNECTION',
+            'CAPRI_CHATGPT_RESPONSE'].includes(error.code))
+        failure.code = error.code;
+      throw failure;
     } finally {
       controller.abort();
       this.controllers.delete(controller);

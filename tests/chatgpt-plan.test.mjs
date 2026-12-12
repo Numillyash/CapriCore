@@ -15,7 +15,7 @@ import {
   chatGPTCompletion,
   chatGPTResponsesRequest,
 } from '../apps/desktop/chatgpt-plan-completions.mjs';
-import { InferenceApi, apiSettings, scopedDialogueProvider } from '../apps/desktop/inference-api.mjs';
+import { InferenceApi, apiSettings, scopedDialogueProvider, scopedProviderDenial } from '../apps/desktop/inference-api.mjs';
 import { chatGPTModelCapabilities } from '../apps/desktop/chatgpt-plan-models.mjs';
 import { computerIntentClassifier } from '../apps/desktop/computer-planner.mjs';
 import { ChatService, sseData } from '../apps/desktop/chat-service.mjs';
@@ -1235,4 +1235,67 @@ test('F3 scoped provider accepts the selected ChatGPT account and rejects profil
   assert.equal(responseCount(), 1);
   assert.equal(api.controllers.size, 0);
   assert.equal(auth.controllers.size, 0);
+});
+
+test('F3 ChatGPT plan is owner-only and fails closed on provider errors, mid-flight revocation and incomplete output', async (t) => {
+  const { auth, root, requests, transport } = fixture(t);
+  const account = await auth.signIn();
+  let mode = 'ok', release, started;
+  auth.fetchImpl = async (url, init) => {
+    if (!url.endsWith('/responses')) return transport(url, init);
+    requests.push({ url, ...init });
+    if (mode === 'limit') return Response.json({ error: { message: 'PRIVATE_RATE_BODY' } }, { status: 429 });
+    if (mode === 'denied') return Response.json({ error: { message: 'PRIVATE_AUTH_BODY' } }, { status: 401 });
+    if (mode === 'partial') return sse([{ type: 'response.output_text.delta', delta: 'STALE' }]);
+    if (mode === 'tool') return sse([{ type: 'response.completed', response: {
+      status: 'completed', output: [{ type: 'function_call', name: 'shell', call_id: 'fc1', arguments: '{}' }],
+    } }]);
+    if (mode === 'wait') {
+      started();
+      await new Promise((resolve) => { release = resolve; });
+    }
+    return sse([{ type: 'response.output_text.delta', delta: 'Ready.' }, terminal()]);
+  };
+  const api = new InferenceApi({
+    root, storage, chatgpt: auth,
+    fetchImpl: async () => assert.fail('No alternate provider'),
+    config: apiSettings({
+      enabled: true, authMode: 'chatgpt', accountId: account.selectedId,
+      baseUrl: 'https://api.openai.com/v1', model: 'fixture-model',
+    }),
+  });
+  t.after(() => api.close());
+  const messages = [{ role: 'system', content: 'Synthetic' }, { role: 'user', content: 'Hello' }];
+  const count = () => requests.filter((request) => request.url.endsWith('/responses')).length;
+  assert.equal(scopedProviderDenial(api, 'owner'), null);
+  assert.equal(scopedProviderDenial(api, 'guest'), 'provider-unsupported');
+  assert.throws(() => scopedDialogueProvider({ api, role: 'guest', allowed: () => true }), /unavailable/);
+  await assert.rejects(api.completeScopedText(messages, { role: 'guest' }), /unavailable/);
+  assert.equal(count(), 0);
+  let allowed = true;
+  const complete = scopedDialogueProvider({ api, role: 'owner', allowed: () => allowed });
+  for (const [kind, code] of [
+    ['limit', 'CAPRI_CHATGPT_LIMIT'], ['denied', 'CAPRI_CHATGPT_CONSENT'],
+    ['partial', 'CAPRI_CHATGPT_RESPONSE'], ['tool', 'CAPRI_CHATGPT_RESPONSE'],
+  ]) {
+    mode = kind;
+    await assert.rejects(complete(messages), (error) => {
+      assert.equal(error.code, code);
+      assert(!error.message.includes('PRIVATE_'));
+      return true;
+    });
+  }
+  assert.equal(count(), 4);
+  mode = 'wait';
+  const entered = new Promise((resolve) => { started = resolve; });
+  const result = complete(messages);
+  await entered;
+  allowed = false;
+  release();
+  await assert.rejects(result);
+  assert.equal(count(), 5);
+  assert.equal(api.controllers.size, 0);
+  assert.equal(auth.controllers.size, 0);
+  await auth.signOut(account.selectedId);
+  assert.equal(scopedProviderDenial(api, 'owner'), 'chatgpt-consent');
 });

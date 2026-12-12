@@ -468,7 +468,23 @@ export class TelegramPanel {
       failed: 'Telegram connection failed. Check bot credentials and network.',
       stopped: 'Telegram is stopped. Enable the skill again to reconnect.',
     };
-    this.get('status').textContent = this.ui.text(messages[value.phase] ?? messages.failed);
+    const status = [this.ui.text(messages[value.phase] ?? messages.failed)];
+    if (value.phase === 'connected' && value.dialogueReasons) {
+      const reasons = {
+        'permission-disabled': 'Text dialogue permission is disabled.',
+        'fresh-context': 'Disable Fresh Context for owner dialogue.',
+        'provider-unsupported': 'Selected provider does not support this dialogue role.',
+        'provider-not-ready': 'Selected inference provider is not ready.',
+        'chatgpt-consent': 'ChatGPT account or plan permission is unavailable.',
+        unavailable: 'Text dialogue is temporarily unavailable.',
+      };
+      for (const role of ['owner', 'guest']) {
+        const reason = value.dialogueReasons[role];
+        status.push(this.ui.text(role === 'owner' ? 'Owner dialogue' : 'Guest dialogue') + ': ' +
+          this.ui.text(reason === null ? 'Available' : (reasons[reason] ?? reasons.unavailable)));
+      }
+    }
+    this.get('status').textContent = status.join(' ');
     this.renderMenuStatus(value.menuPhase);
     this.get('remove').disabled = this.networkDisabled || !value.configured;
     this.get('test').disabled = this.networkDisabled || value.phase !== 'connected';

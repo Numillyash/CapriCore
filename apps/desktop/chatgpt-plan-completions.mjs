@@ -289,7 +289,8 @@ export async function chatGPTCompletion(auth, payload, signal, accessToken) {
         response.status === 429
           ? 'ChatGPT usage limit reached. Open Manage usage.'
           : 'ChatGPT request could not complete. Check the account, model and plan usage permission.',
-        'CAPRI_CHATGPT_CONNECTION',
+        response.status === 429 ? 'CAPRI_CHATGPT_LIMIT' :
+          [401, 403].includes(response.status) ? 'CAPRI_CHATGPT_CONSENT' : 'CAPRI_CHATGPT_CONNECTION',
       );
     }
     const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();

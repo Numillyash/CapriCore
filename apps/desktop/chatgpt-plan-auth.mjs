@@ -157,6 +157,7 @@ export class ChatGPTPlanAuth {
     this.file = path.join(root, 'data/secrets/chatgpt-plan.json');
     this.loading = this.load();
     this.refreshing = new Map();
+    this.revoking = new Set();
     this.controllers = new Map();
     this.tail = Promise.resolve();
   }
@@ -473,10 +474,17 @@ export class ChatGPTPlanAuth {
   cancelSignIn() {
     this.signingIn?.abort();
   }
+  planAccessGranted(id) {
+    const credentials = this.store?.profiles.find((p) => p.id === id)?.credentials;
+    return Boolean(!this.loadError && !this.revoking.has(id) && credentials?.accessToken &&
+      credentials.scopes?.includes('chatgpt.tokens.use.direct') &&
+      credentials.scopes?.includes('resource.invoke'));
+  }
   async accessToken(id) {
     const profile = await this.profile(id),
       current = profile.credentials;
     if (
+      this.revoking.has(id) ||
       !current?.scopes.includes('chatgpt.tokens.use.direct') ||
       !current?.scopes.includes('resource.invoke')
     )
@@ -498,7 +506,7 @@ export class ChatGPTPlanAuth {
         const credentials = this.tokenSet(packet, current);
         await this.mutate((store) => {
           const target = store.profiles.find((p) => p.id === id);
-          if (target?.credentials?.refreshToken !== current.refreshToken)
+          if (this.revoking.has(id) || target?.credentials?.refreshToken !== current.refreshToken)
             throw problem('ChatGPT account changed. Try again.');
           target.credentials = credentials;
         });
@@ -522,6 +530,15 @@ export class ChatGPTPlanAuth {
   }
   async signOut(id) {
     const profile = await this.profile(id);
+    if (this.revoking.has(id)) throw problem('ChatGPT sign-out is already running.');
+    this.revoking.add(id);
+    try {
+      return await this.revokeProfile(id, profile);
+    } finally {
+      this.revoking.delete(id);
+    }
+  }
+  async revokeProfile(id, profile) {
     for (const [controller, accountId] of this.controllers)
       if (accountId === id) controller.abort();
     let revoked = !profile.credentials?.refreshToken;

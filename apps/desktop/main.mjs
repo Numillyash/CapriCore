@@ -1,5 +1,5 @@
 import {
-  InferenceApi, scopedDialogueProvider,
+  InferenceApi, scopedDialogueProvider, scopedProviderDenial,
   apiSettings,
   openRouterFreeReplyTimeoutMs,
   readApiSettings,
@@ -3431,17 +3431,31 @@ async function initializeDesktop() {
   // Stage P1b: the isolated guest route can use the normal selected
   // provider. Owner preview is explicitly enabled only in ordinary mode.
   // The isolated selected-API guest acceptance never opens owner dialogue.
-  function productionDialogueAllowed(role, permitted) {
-    if ((verification && (!telegramSelectedApiVerification || role !== 'guest')) ||
-        !['owner', 'guest'].includes(role) || permitted !== true ||
-        (role === 'owner' && (store.restoreFailed || store.clearing || store.gatewayResetPending ||
-          store.contextResetting || companionPreferences.value.freshContext === true)) ||
+  function productionDialogueReason(role, permitted) {
+    if (!['owner', 'guest'].includes(role) || permitted !== true || !skillEnabled('capri.telegram'))
+      return 'permission-disabled';
+    if (verification && (!telegramSelectedApiVerification || role !== 'guest'))
+      return 'provider-unsupported';
+    if (role === 'owner' && companionPreferences.value.freshContext === true) return 'fresh-context';
+    if ((role === 'owner' && (store.restoreFailed || store.clearing ||
+          store.gatewayResetPending || store.contextResetting)) ||
         sessionLocked || shuttingDown || quitting || maintenance || characterChanging ||
-        musicSuspended || backendState.phase !== 'ready' || sleepService.phase !== 'awake' ||
-        chatgpt.signingIn || !skillEnabled('capri.telegram') || npuDialogue ||
-        inferenceApi.config.setupRequired || inferenceApi.config.authMode === 'chatgpt' ||
-        rt.remote !== inferenceApi.config) return false;
-    return rt.remote.enabled || !settings.modelSetupRequired;
+        musicSuspended || sleepService.phase !== 'awake') return 'unavailable';
+    if (npuDialogue) return 'provider-unsupported';
+    const denial = scopedProviderDenial(inferenceApi, role);
+    if (denial) return denial;
+    if (chatgpt.signingIn) return 'chatgpt-consent';
+    if (backendState.phase !== 'ready' || rt.remote !== inferenceApi.config ||
+        (!rt.remote.enabled && settings.modelSetupRequired)) return 'provider-not-ready';
+    return null;
+  }
+  function productionDialogueAllowed(role, permitted) {
+    return productionDialogueReason(role, permitted) === null;
+  }
+  function telegramDialogueReason(role, permitted) {
+    return telegramQwen4Verification
+      ? (qwen4DialogueAllowed(role) ? null : 'unavailable')
+      : productionDialogueReason(role, permitted);
   }
   function telegramDialogueAllowed(role, permitted) {
     return telegramQwen4Verification ? qwen4DialogueAllowed(role) :
@@ -3473,6 +3487,7 @@ async function initializeDesktop() {
     }
     const complete = scopedDialogueProvider({
       api: pilot ? pilotInference : inferenceApi,
+      role: turn.role,
       ...(!pilot && !rt.remote.enabled ? {
         local: { url: rt.inferenceUrl, model: settings.model, contextTokens: settings.contextTokens },
         prepareLocal: (signal) => prepareLocalModel(
@@ -3545,6 +3560,7 @@ async function initializeDesktop() {
     storage: credentialStorage(safeStorage),
     enabled: () => (!verification || telegramLiveVerification) && skillEnabled('capri.telegram'),
     dialogueAllowed: telegramDialogueAllowed,
+    dialogueDenialReason: telegramDialogueReason,
     executeDialogue: (!verification || telegramQwen4Verification || telegramSelectedApiVerification)
       ? (turn) => runScopedDialogue({ ...turn, source: 'telegram' }, telegramQwen4Verification)
       : null,
@@ -10025,6 +10041,11 @@ async function initializeDesktop() {
     handle('capri:telegram-status', async (_value, { role }) => ({
       ...(await telegramSettings('snapshot', undefined, role)),
       networkDisabled: verification && !telegramLiveVerification,
+      ...(role === 'settings' && telegram.activeConfig && !sessionLocked && !shuttingDown
+        ? { dialogueReasons: Object.fromEntries(['owner', 'guest'].map((accountRole) => [
+            accountRole, telegramDialogueReason(accountRole, dialoguePermission(telegram.activeConfig, accountRole)),
+          ])) }
+        : {}),
       ...(telegramLiveVerification ? { diagnostics: telegram.diagnostics() } : {}),
     }));
     handle('capri:telegram-connection-details', (_value, { role }) => {
