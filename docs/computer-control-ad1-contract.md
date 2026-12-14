@@ -57,3 +57,14 @@ Operator reported blank guest desktop and no JSON files for a796234b91a529a72d8c
 
 ### Fixture IPC startup regression
 Operator report from c98841567b6220caf9eec92b8d24557db3d0e6eb: manual START.cmd bootstrap completed; runner failed fixture-frame, ownedFixtureClosed=true, no phases or idle, native hash matches. The prior fixture-frame code conflates stdout EOF and oversized frame, so exact cause is unproven. Revert fixture-only winexe change to previously handshaking console-subsystem exe; keep visible launch, manual bootstrap and 120s arming. Separate EOF/frame-limit, record spawn/exit status and stream byte counts (never raw stream text), add guest startup milestones and exception type/HResult without exception message. No production changes. Native execution pending.
+
+## AD-1.0 native component baseline accepted
+
+Operator supplied console report from 8e0d6e041f53bc9ff225b8ce2f7770c726e00a78; attachment SHA256 e153570d7f93fee98283fbde8891a737bdb207e4140cc01d6bd9be5c870a674b (not guest JSON hash). Exit0,4/4 phases,32/32 measured observes,80/80 measured native calls,4 warmups/10 calls,all taskbarAvailable true and not truncated, fixture exit0,stdout44204 bytes/stderr0, armed and visible. Native SHA256 matches pinned. Guest Win11 build22621,Node24.22.3,16 logical CPUs,4293865472 bytes RAM. Recomputed nearest-rank p50/p95 from rows:
+- small/2: observe2685.4675/2978.134ms, bridge1338.1244/1505.33ms.
+- small/3: observe4050.4787/4487.1074ms, bridge1386.5299/1510.3494ms.
+- medium/3: observe5360.9165/6221.6194ms, bridge1814.1342/2070.5479ms.
+- medium/2: observe3990.1069/4085.6717ms, bridge1994.4609/2074.8563ms.
+- Across32: median observe minus sum bridge2.4395ms,max5.5069ms, total measured phase wall131606.5708ms, Node CPU156ms (excludes helpers). Helper resolution p50 1.0026ms,max1.3695ms. Fixture GUI interval p95 idle31.49ms, loaded31.4981–31.5558ms,max35.3628ms; not physical Windows responsiveness. Fixture private memory from18.77MB idle start to87.54MB final, no leak claim. No per-helper CPU, no full Electron acceptance, no real adapter or input. Scoped native component baseline accepted; AD-1.0 full application evidence remains pending.
+
+Next AD-1.1a: isolated resident stock-UIA transport comparison, same logical two/three reads and fixture/taskbar/serialization semantics, strict owned fixed foreground (no activation), no arbitrary native action, bounded framing, exact request identity, permission/cancel, confirmed closure. Test infrastructure first, not production routing. Record cold and warm separately, separate transport and UIA optimization, then full Electron comparison and physical responsiveness. No production feature enablement before resolving 3 TODO gaps. Publication of first prototype attempt failed; no prototype files committed at time of this note. Do not run unverified commands or rerun AD-0.
