@@ -31,6 +31,12 @@ try {
     Copy-Item -LiteralPath $Node -Destination (Join-Path $in 'node.exe')
     Copy-Item -LiteralPath .\tools\verify\ad1-sandbox-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
+    @'
+@echo off
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1
+echo.
+pause
+'@ | Set-Content -LiteralPath (Join-Path $in 'START.cmd') -Encoding ASCII
     $inputXml = [System.Security.SecurityElement]::Escape($in)
     $outputXml = [System.Security.SecurityElement]::Escape($out)
     $wsb = Join-Path $run 'AD1-Legacy.wsb'
@@ -46,9 +52,9 @@ try {
     <MappedFolder><HostFolder>$inputXml</HostFolder><SandboxFolder>C:\AD1Input</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>$outputXml</HostFolder><SandboxFolder>C:\AD1Output</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
-  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1</Command></LogonCommand>
 </Configuration>
 "@ | Set-Content -LiteralPath $wsb -Encoding UTF8
     Write-Host "Report directory: $out"
+    Write-Host "Inside Sandbox: Explorer > This PC > C: > AD1Input > START.cmd (double-click)."
     Start-Process -FilePath $sandbox.Source -ArgumentList ('"' + $wsb + '"')
 } finally { Pop-Location }
