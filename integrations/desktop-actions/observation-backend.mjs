@@ -253,7 +253,7 @@ export class NativeObservationBackend{
       closing:Boolean(this.#closing),quarantined:this.#quarantined,
       inFlight:Boolean(this.#session?.active),probePresent:Boolean(this.#session?.probe),
       metadataPresent:Boolean(this.#session?.metadata),probeMode:this.#probeMode,
-      logicalPending:Boolean(this.#session?.logical),monitorReady:this.#session?.monitorGeneration!=null,
+      logicalPending:Boolean(this.#session?.logical),monitorReady:Boolean(this.#session?.metadata?.usable&&this.#session?.monitorGeneration!=null&&!this.#session?.invalid),
       callbackLagMs:this.#session?.lastCallbackLagMs??null,
       coordinator:this.#coordinator.status()};
   }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {NativeObservationBackend,parseEventForegroundProof} from '../integrations/desktop-actions/observation-backend.mjs';
+import {ResidentObservationTransport} from '../integrations/desktop-actions/observation-transport.mjs';
 import {ComputerControl} from '../apps/desktop/computer-control.mjs';
 const identity={windowId:'123',processId:String(process.pid)==='456'?'457':'456',startedAtTicks:'789'};
 const value={ok:true,...identity,untrustedTitle:'Fixture',executable:'C:/Fixture.exe',x:10,y:10,width:400,height:300,
@@ -59,7 +60,7 @@ test('actual ComputerControl binds two reads and final proof; no internal proof 
     assert.equal(v.readOnly,true);assert.equal(f.control.session.target,null);
     assert.deepEqual(f.workers.map(w=>[w.meta,w.requests]),[[true,5],[false,2]]);
     assert(!/foregroundEpoch|monitorGeneration|callbackLagMs/.test(JSON.stringify(v)));
-    assert.equal(f.backend.status().logicalPending,false);
+    assert.equal(f.backend.status().logicalPending,false);assert.equal(f.backend.status().monitorReady,true);
     await f.control.execute({action:'observe',vision:false});
     assert.deepEqual(f.workers.map(w=>w.requests),[10,4]);
   }finally{await f.control.stop();}
@@ -79,7 +80,7 @@ for(const [name,index,change] of [
     const f=fixture({proofs});try{
       await f.control.begin('Observe fixture');
       await assert.rejects(f.control.execute({action:'observe',vision:false}));
-      assert(f.backend.status().invalid);assert.equal(f.control.session.target,null);assert.equal(f.bridgeCalls(),0);
+      assert(f.backend.status().invalid);assert.equal(f.backend.status().monitorReady,false);assert.equal(f.control.session.target,null);assert.equal(f.bridgeCalls(),0);
       assert(f.workers.every(w=>w.closed));
     }finally{await f.control.stop();}
   });
@@ -149,4 +150,18 @@ test('unhealthy native event teardown prevents successor even after process clos
   await step(f,o,t,'first');await step(f,o,t,'second');await step(f,o,t,'publish');
   await assert.rejects(f.backend.end(o),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});
   assert(f.backend.status().quarantined);assert(f.workers.every(w=>w.closed));assert.throws(()=>f.backend.begin({}));
+});
+
+test('event metadata transport remains independent while separate UIA transport blocks',async()=>{
+  const make=cfg=>spawn(process.execPath,['-e',script,JSON.stringify(cfg)],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+  const m=new ResidentObservationTransport(make({value:proof,values:[proof,{...proof,foregroundEpoch:'2'}],modes:[]}));
+  const u=new ResidentObservationTransport(make({value,values:[],modes:['hang']}));
+  const ctrl=new AbortController();
+  const denied=assert.rejects(u.read({...opts,signal:ctrl.signal}));
+  try{
+    assert.equal(parseEventForegroundProof(await m.read(opts),String(process.pid)).foregroundEpoch,'0');
+    assert.equal(parseEventForegroundProof(await m.read(opts),String(process.pid)).foregroundEpoch,'2');
+    assert(m.usable&&u.usable);
+  }finally{ctrl.abort();await denied;await Promise.all([m.close(),u.close()]);}
+  assert(m.closed&&u.closed);
 });

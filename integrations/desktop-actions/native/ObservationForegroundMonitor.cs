@@ -34,6 +34,7 @@ internal sealed class ObservationForegroundMonitor : IDisposable {
     Action pending;
     Exception failure;
     bool stopped,disposed;
+    volatile bool stopRequested;
     static void Fatal(){TerminateProcess(GetCurrentProcess(),92);Environment.FailFast("Foreground monitor failed");}
     internal ObservationForegroundMonitor(){
         thread=new Thread(Pump);thread.IsBackground=true;thread.SetApartmentState(ApartmentState.STA);thread.Start();
@@ -59,7 +60,7 @@ internal sealed class ObservationForegroundMonitor : IDisposable {
             for(;;){
                 int result=GetMessage(out msg,IntPtr.Zero,0,0);
                 if(result<=0)Fatal();
-                if(msg.hwnd==IntPtr.Zero&&msg.message==Stop){stopped=true;break;}
+                if(msg.hwnd==IntPtr.Zero&&msg.message==Stop){if(!stopRequested)Fatal();stopped=true;break;}
                 if(msg.hwnd==IntPtr.Zero&&msg.message==Work){
                     Action action;
                     lock(gate){action=pending;pending=null;}
@@ -91,7 +92,7 @@ internal sealed class ObservationForegroundMonitor : IDisposable {
     internal string Generation {get{return generation;}}
     internal uint MaxCallbackLag {get{return maxLag;}}
     public void Dispose(){
-        if(disposed)return;disposed=true;
+        if(disposed)return;disposed=true;stopRequested=true;
         if(!PostThreadMessage(tid,Stop,UIntPtr.Zero,IntPtr.Zero)||!thread.Join(2000)||!stopped)Fatal();
         ready.Dispose();done.Dispose();
     }
