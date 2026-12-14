@@ -23,6 +23,10 @@ test('candidate keeps qualified optimized body, changes entry to guarded bounded
   assert(main.includes('while((line=ObservationReadSequence())!=null)'));
   assert(main.includes('var result=PilotOptimizedRead();'));
   assert(!main.includes('Execute('));
+  const proof=candidate.slice(candidate.indexOf('static void ObservationProbe('),candidate.indexOf(entry));
+  assert(proof.includes('GetForegroundWindow()')&&proof.includes('PilotWindow();'));
+  assert(!/AutomationElement|FocusApplication|PilotOptimizedRead|Computer\(/.test(proof));
+  assert(main.includes('if(args.Length==2&&args[0]=="--probe")'));
   assert(candidate.includes('line.Length>=10'));
 });
 test('native candidate builds, refuses malformed startup and detects altered executable',{skip:process.platform!=='win32'},()=>{
@@ -32,6 +36,8 @@ test('native candidate builds, refuses malformed startup and detects altered exe
     const exe=verifyResidentObservation(receipt);
     const result=spawnSync(exe,[],{windowsHide:true,timeout:5000,encoding:'utf8'});
     assert.equal(result.error,undefined);assert.equal(result.status,2);assert.equal(result.stdout,'');
+    const invalid=spawnSync(exe,['--probe','0'],{windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(invalid.error,undefined);assert.equal(invalid.status,2);assert.equal(invalid.stdout,'');
     appendFileSync(exe,'tampered');
     assert.throws(()=>verifyResidentObservation(receipt),/OBSERVATION_ARTIFACT_INTEGRITY/);
   }finally{rmSync(dir,{recursive:true,force:true});}

@@ -29,6 +29,7 @@ export class ResidentObservationTransport{
   #buffer='';
   #dead=false;
   #closed=false;
+  #exitCode=null;
   #killRequested=false;
   #closure;
   #closing=null;
@@ -37,8 +38,8 @@ export class ResidentObservationTransport{
     if(![timeoutMs,pollMs,closeTimeoutMs].every(n=>Number.isSafeInteger(n)&&n>0&&n<=60000))
       throw error('OBSERVATION_TRANSPORT_POLICY_INVALID');
     this.#child=child;this.#timeout=timeoutMs;this.#poll=pollMs;this.#closeTimeout=closeTimeoutMs;
-    this.#closure=new Promise(resolve=>child.once('close',()=>{
-      this.#closed=true;this.#fail('OBSERVATION_WORKER_CLOSED');resolve();
+    this.#closure=new Promise(resolve=>child.once('close',(code)=>{
+      this.#exitCode=code;this.#closed=true;this.#fail('OBSERVATION_WORKER_CLOSED');resolve();
     }));
     child.on('error',()=>this.#fail('OBSERVATION_WORKER_ERROR'));
     child.stdin.on('error',()=>this.#fail('OBSERVATION_STDIN_ERROR'));
@@ -49,6 +50,7 @@ export class ResidentObservationTransport{
     child.stdout.on('data',chunk=>this.#receive(chunk));
   }
   get closed(){return this.#closed;}
+  get exitCode(){return this.#exitCode;}
   #clear(p){
     clearTimeout(p.timer);clearInterval(p.poll);
     p.signal?.removeEventListener('abort',p.abort);
