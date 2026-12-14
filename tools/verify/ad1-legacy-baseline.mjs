@@ -16,6 +16,7 @@ import {applicationBridgeExecutable} from '../../integrations/desktop-actions/se
 import {ensureDesktopActions} from '../../integrations/desktop-actions/provision.mjs';
 import {distribution,summarizePhase} from './ad1-baseline-stats.mjs';
 import {residentPilotSource} from './ad1-resident-source.mjs';
+import {optimizedPilotSource} from './ad1-optimized-source.mjs';
 import {PilotTransport} from './ad1-resident-transport.mjs';
 import {compareNativePayload,summarizeParity} from './ad1-payload-parity.mjs';
 
@@ -24,12 +25,12 @@ const input='C:\\AD1Input',output='C:\\AD1Output';
 assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&
   existsSync(path.join(input,'source.zip'))&&existsSync(output),'Use the dedicated Sandbox launcher.');
 const mode=readFileSync(path.join(input,'mode.txt'),'utf8').trim();
-assert(['legacy','resident','parity'].includes(mode));
-const parityMode=mode==='parity',residentMode=mode!=='legacy',measured=parityMode?2:8;
+assert(['legacy','resident','parity','optimized-parity'].includes(mode));
+const optimizedMode=mode==='optimized-parity',parityMode=mode==='parity'||optimizedMode,residentMode=mode!=='legacy',measured=parityMode?2:8;
 const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
 const report={schema:1,sourceCommit,base:'a31d266f716d5cd1eab1d3f07ab8224b70f2618e',environment:'windows-sandbox',
-  scope:parityMode?'same-guest ordered native payload pairs, resident returned to actual ComputerControl; no raw payload persisted':mode==='legacy'?'actual ComputerControl and DesktopCatalog default one-shot bridge; no Electron, model, Vision or real adapter':'actual ComputerControl and isolated resident stock UIA; fixed foreground, no Electron/model/Vision/real adapter',
+  scope:optimizedMode?'same-guest stock-resident versus optimized-resident payload pairs; optimized returned to actual ComputerControl; no raw payload persisted':parityMode?'same-guest ordered native payload pairs, resident returned to actual ComputerControl; no raw payload persisted':mode==='legacy'?'actual ComputerControl and DesktopCatalog default one-shot bridge; no Electron, model, Vision or real adapter':'actual ComputerControl and isolated resident stock UIA; fixed foreground, no Electron/model/Vision/real adapter',
   mode,status:'incomplete',phases:[],idle:null,ownedFixtureClosed:false,
   ...(parityMode?{parityPairs:[],paritySummary:null}:{}),
   system:{node:process.version,release:os.release(),arch:os.arch(),logicalCpu:os.availableParallelism(),memory:os.totalmem()}};
@@ -37,7 +38,9 @@ const aborter=new AbortController(),signal=aborter.signal;
 let child,closed,childClosed=false,lines,catalog,control,escape,identity,activeRow=null,adapterMode=false,stage='setup';
 const check=(x,code)=>{if(!x)throw Object.assign(Error(code),{safeCode:code});};
 let deadline=Date.now()+360000;
-let resident=null,residentExe=null; const generations=report.residentGenerations=[];
+let resident=null,residentExe=null,reference=null,referenceExe=null;
+const generations=report.residentGenerations=[],referenceGenerations=[];
+if(optimizedMode){report.referenceGenerations=referenceGenerations;report.pairRoles={legacy:'resident-stock',resident:'resident-optimized'};}
 const alive=()=>!signal.aborted&&!childClosed&&Date.now()<deadline;
 async function within(p,ms){
   let timer;try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('fixture-timeout'),{safeCode:'fixture-timeout'})),ms);})]);}
@@ -93,14 +96,22 @@ try{
   if(residentMode){
     const source=residentPilotSource(readFileSync(path.join(root,'integrations/desktop-actions/native/DesktopActions.cs'),'utf8'));
     check(report.nativeSourceSha256==='01d95ec8e29e64aa0f398fbe1927a1ac32f52310388c92dcba07efadc5aa0993','stock-source-hash');
-    const file=path.join(folder,'ResidentPilot.cs');residentExe=path.join(folder,'ResidentPilot.exe');
-    writeFileSync(file,source);
-    report.residentSourceSha256=createHash('sha256').update(source).digest('hex');
-    execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
-      '/out:'+residentExe,'/r:System.Web.Extensions.dll','/r:Microsoft.CSharp.dll',
-      ...['UIAutomationClient','UIAutomationTypes','WindowsBase'].map(n=>'/r:'+path.join(framework,'WPF',n+'.dll')),file],
-      {windowsHide:true,stdio:'inherit',timeout:20000});
-    report.residentExeSha256=createHash('sha256').update(readFileSync(residentExe)).digest('hex');
+    const build=(name,body)=>{
+      const file=path.join(folder,name+'.cs'),exe=path.join(folder,name+'.exe');
+      writeFileSync(file,body);
+      execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
+        '/out:'+exe,'/r:System.Web.Extensions.dll','/r:Microsoft.CSharp.dll',
+        ...['UIAutomationClient','UIAutomationTypes','WindowsBase'].map(n=>'/r:'+path.join(framework,'WPF',n+'.dll')),file],
+        {windowsHide:true,stdio:'inherit',timeout:20000});
+      return {exe,sourceSha256:createHash('sha256').update(body).digest('hex'),exeSha256:createHash('sha256').update(readFileSync(exe)).digest('hex')};
+    };
+    if(optimizedMode){
+      const stock=build('StockResidentPilot',source);referenceExe=stock.exe;
+      report.referenceSourceSha256=stock.sourceSha256;report.referenceExeSha256=stock.exeSha256;
+      check(report.referenceSourceSha256==='a69fb3d8eea7683f788b32d3ab4aec1b28121876899a8c97bdfedf22b3f7c72e','stock-resident-source-hash');
+    }
+    const candidate=build('ResidentPilot',optimizedMode?optimizedPilotSource(source):source);
+    residentExe=candidate.exe;report.residentSourceSha256=candidate.sourceSha256;report.residentExeSha256=candidate.exeSha256;
   }
   stage='fixture';
   const diagnostics=report.fixtureTransport={spawned:false,exitCode:null,signal:null,stdoutBytes:0,stderrBytes:0,spawnError:false,stdinError:false};
@@ -134,24 +145,32 @@ try{
   writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'measurement',armed:true})+'\n');
   stage='host';
   catalog=new DesktopCatalog({root,state:path.join(folder,'state'),filePermissions:{},fullAccess:alive,accessAllowed:alive,currentTurn:()=> 'ad1-owner'});
-  async function retireResident(){
-    if(!resident)return;
-    const t=resident,row=generations.at(-1),start=performance.now();
+  async function retireWorker(t,rows){
+    const row=rows.at(-1),start=performance.now();
     await t.close();row.closeMs=performance.now()-start;row.closed=t.closed;row.exitCode=t.exitCode;
     row.clean=!t.killed&&!t.unexpectedOutput;
-    resident=null;
     check(row.closed&&row.exitCode===0&&row.clean,'resident-closure');
   }
-  async function openResident(){
-    await proof();check(!resident,'resident-overlap');
+  async function retireResident(){
+    if(resident){await retireWorker(resident,generations);resident=null;}
+    if(reference){await retireWorker(reference,referenceGenerations);reference=null;}
+  }
+  async function openWorker(exe,hash,rows){
+    await proof();
     const start=performance.now();
-    check(createHash('sha256').update(readFileSync(residentExe)).digest('hex')===report.residentExeSha256,'resident-integrity');
+    check(createHash('sha256').update(readFileSync(exe)).digest('hex')===hash,'resident-integrity');
     const windows=process.env.SystemRoot??'C:\\Windows';
-    const p=spawn(residentExe,[identity.hwnd,identity.pid,identity.born,String(process.pid)],{
+    const p=spawn(exe,[identity.hwnd,identity.pid,identity.born,String(process.pid)],{
       windowsHide:true,stdio:['pipe','pipe','pipe'],env:{SystemRoot:windows,WINDIR:windows,PATH:path.join(windows,'System32'),
         TEMP:path.join(root,'.runtime/tmp'),TMP:path.join(root,'.runtime/tmp')}});
-    resident=new PilotTransport(p,{stillAllowed:alive});
-    generations.push({generation:generations.length+1,reads:0,openDispatchMs:performance.now()-start,closed:false,exitCode:null});
+    const transport=new PilotTransport(p,{stillAllowed:alive});
+    rows.push({generation:rows.length+1,reads:0,openDispatchMs:performance.now()-start,closed:false,exitCode:null});
+    return transport;
+  }
+  async function openResident(){
+    check(!resident&&!reference,'resident-overlap');
+    if(optimizedMode)reference=await openWorker(referenceExe,report.referenceExeSha256,referenceGenerations);
+    resident=await openWorker(residentExe,report.residentExeSha256,generations);
   }
   escape=new NativeEscapeStop({root,durationMs:240000});
   control=new ComputerControl({
@@ -160,7 +179,12 @@ try{
       check(activeRow&&command.action==='computer_state'&&Object.keys(command).length===1,'unexpected-native-command');
       await proof();const t=performance.now();let value;
       try{
-        const legacy=()=>catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},{...options,stillAllowed:alive});
+        const legacy=async()=>{
+          if(optimizedMode){
+            check(reference,'reference-not-open');const v=await reference.read(options);referenceGenerations.at(-1).reads++;return v;
+          }
+          return catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},{...options,stillAllowed:alive});
+        };
         const readResident=async()=>{check(resident,'resident-not-open');const v=await resident.read(options);generations.at(-1).reads++;return v;};
         const exactIdentity=v=>check(v?.ok===true&&v.windowId===identity.hwnd&&v.processId===identity.pid&&v.startedAtTicks===identity.born,'native-identity');
         if(parityMode){
@@ -215,6 +239,7 @@ try{
   report.failedStage=stage;process.exitCode=1;console.error('Baseline stopped: '+stage+' / '+report.reason);
 }finally{
   if(resident){try{await resident.close();const row=generations.at(-1);row.closed=resident.closed;row.exitCode=resident.exitCode;row.clean=!resident.killed&&!resident.unexpectedOutput;}catch{report.residentCleanupFailed=true;}}
+  if(reference){try{await reference.close();const row=referenceGenerations.at(-1);row.closed=reference.closed;row.exitCode=reference.exitCode;row.clean=!reference.killed&&!reference.unexpectedOutput;}catch{report.referenceCleanupFailed=true;}}
   try{await control?.stop();}catch{report.status='cleanup-failed';process.exitCode=1;}
   try{escape?.stop();await catalog?.close();}catch{report.status='cleanup-failed';process.exitCode=1;}
   if(child){try{if(!childClosed)child.stdin.end('stop\n');await within(closed,3000);}
@@ -228,8 +253,19 @@ try{
     }catch{report.fixtureStartupInvalid=true;}
   }
   if(parityMode)report.paritySummary=summarizeParity(report.parityPairs);
+  if(optimizedMode){
+    const phases=['small-2','small-3','medium-3','medium-2'];
+    report.optimizationTiming=Object.fromEntries(phases.map(phase=>{
+      const pairs=report.parityPairs.filter(p=>p.phase===phase);
+      const warm=pairs.slice(1);
+      return [phase,{cold:pairs.length?{stockMs:pairs[0].legacyMs,optimizedMs:pairs[0].residentMs}:null,
+        stockMs:distribution(warm.map(p=>p.legacyMs)),optimizedMs:distribution(warm.map(p=>p.residentMs)),
+        speedup:distribution(warm.map(p=>p.legacyMs/p.residentMs)),optimizedFaster:warm.filter(p=>p.residentMs<p.legacyMs).length}];
+    }));
+  }
   if(report.status==='collected'&&childClosed&&report.phases.length===4&&report.phases.every(p=>p.summary?.qualified)&&
     (!residentMode||generations.length===4&&generations.every((g,i)=>g.closed&&g.exitCode===0&&g.clean&&g.reads===(measured+1)*report.phases[i].readsPerObserve))&&
+    (!optimizedMode||referenceGenerations.length===4&&referenceGenerations.every((g,i)=>g.closed&&g.exitCode===0&&g.clean&&g.reads===(measured+1)*report.phases[i].readsPerObserve))&&
     (!parityMode||report.paritySummary.pairs===30)){
     if(parityMode&&report.paritySummary.exact!==30){report.status='completed-with-findings';process.exitCode=2;}
     else report.status='pass';
