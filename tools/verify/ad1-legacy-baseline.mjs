@@ -37,7 +37,8 @@ async function within(p,ms){
 }
 async function line(ms=3000){
   const next=await within(lines.next(),ms);
-  check(!next.done&&next.value.length<=4096,'fixture-frame');
+  check(!next.done,'fixture-eof');
+  check(next.value.length<=4096,'fixture-frame-limit');
   try{return JSON.parse(next.value);}catch{throw Object.assign(Error('fixture-json'),{safeCode:'fixture-json'});}
 }
 async function request(command){
@@ -78,12 +79,18 @@ try{
   report.helperResolutionMs=distribution(resolveTimes);
   const folder=path.join(root,'.runtime/ad1-baseline');mkdirSync(folder,{recursive:true});
   const exe=path.join(folder,'AD1ObservationFixture.exe');
-  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:winexe','/platform:x64','/optimize+',
+  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll',
     '/out:'+exe,path.join(root,'tools/verify/native/AD1ObservationFixture.cs')],{windowsHide:true,stdio:'inherit',timeout:20000});
-  stage='fixture';child=spawn(exe,[],{windowsHide:false,stdio:['pipe','pipe','pipe']});
-  child.on('error',()=>aborter.abort(Error('fixture-spawn')));child.stdin.on('error',()=>aborter.abort(Error('fixture-stdin')));child.stderr.resume();
-  closed=new Promise(resolve=>child.once('close',()=>{childClosed=true;resolve();}));
+  stage='fixture';
+  const diagnostics=report.fixtureTransport={spawned:false,exitCode:null,signal:null,stdoutBytes:0,stderrBytes:0,spawnError:false,stdinError:false};
+  child=spawn(exe,[],{windowsHide:false,stdio:['pipe','pipe','pipe']});
+  child.on('spawn',()=>{diagnostics.spawned=true;});
+  child.on('error',()=>{diagnostics.spawnError=true;aborter.abort(Error('fixture-spawn'));});
+  child.stdin.on('error',()=>{diagnostics.stdinError=true;aborter.abort(Error('fixture-stdin'));});
+  child.stdout.on('data',chunk=>{diagnostics.stdoutBytes+=Buffer.byteLength(chunk);});
+  child.stderr.on('data',chunk=>{diagnostics.stderrBytes+=Buffer.byteLength(chunk);});
+  closed=new Promise(resolve=>child.once('close',(code,signal)=>{diagnostics.exitCode=code;diagnostics.signal=signal;childClosed=true;resolve();}));
   lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
   const hello=await line(10000);
   check(hello.kind==='hello'&&hello.pid===String(child.pid)&&/^[1-9]\d*$/.test(hello.hwnd)&&/^[1-9]\d*$/.test(hello.born),'fixture-identity');
@@ -154,6 +161,13 @@ try{
   if(child){try{if(!childClosed)child.stdin.end('stop\n');await within(closed,3000);}
     catch{try{child.kill();await within(closed,3000);}catch{}}}
   report.ownedFixtureClosed=childClosed;
+  if(child&&existsSync(path.join(output,'fixture-startup.json'))){
+    try{const p=JSON.parse(readFileSync(path.join(output,'fixture-startup.json'),'utf8'));
+      if(typeof p.stage==='string'&&/^[a-z-]{1,40}$/.test(p.stage)&&typeof p.failed==='boolean'&&
+        (p.errorType===null||typeof p.errorType==='string'&&/^[A-Za-z0-9_.+]{1,160}$/.test(p.errorType))&&
+        (p.hresult===null||Number.isSafeInteger(p.hresult)))report.fixtureStartup={stage:p.stage,failed:p.failed,errorType:p.errorType,hresult:p.hresult};
+    }catch{report.fixtureStartupInvalid=true;}
+  }
   if(report.status==='collected'&&childClosed&&report.phases.length===4&&report.phases.every(p=>p.summary?.qualified))report.status='pass';
   else process.exitCode=1;
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status,reason:report.reason??null})+'\n');console.log('Report: '+report.status);

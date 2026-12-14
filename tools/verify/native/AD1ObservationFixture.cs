@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -64,23 +65,39 @@ class AD1ObservationFixture {
             }
         }catch{}finally{stopping=true;try{form.BeginInvoke(new Action(()=>form.Close()));}catch{}}
     }
+    static string startupStage="main-entered";
+    static void Startup(string stage,Exception error=null){
+        startupStage=stage;
+        try{
+            File.WriteAllText(@"C:\AD1Output\fixture-startup.json",json.Serialize(new{
+                stage=stage,failed=error!=null,errorType=error==null?null:error.GetType().FullName,
+                hresult=error==null?(int?)null:error.HResult}),new System.Text.UTF8Encoding(false));
+        }catch{}
+    }
     [STAThread] static void Main(){
+        Startup("main-entered");
+        try{Run();}
+        catch(Exception error){Startup(startupStage,error);Environment.ExitCode=1;}
+    }
+    static void Run(){
         Console.InputEncoding=new System.Text.UTF8Encoding(false);Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+        Startup("console-ready");
         using(var p=Process.GetCurrentProcess()){pid=p.Id;born=p.StartTime.ToUniversalTime().Ticks.ToString();}
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         Application.EnableVisualStyles();
         form=new Form{Text="AD1 isolated observation fixture",Width=680,Height=440,ShowInTaskbar=true,WindowState=FormWindowState.Normal,StartPosition=FormStartPosition.CenterScreen};
         var start=new Button{Left=12,Top=12,Width=620,Height=38,Text="START READ-ONLY BASELINE (Escape cancels)"};
-        content=new Panel{Left=12,Top=62,Width=640,Height=340};form.Controls.Add(start);form.Controls.Add(content);Layout("small");
+        content=new Panel{Left=12,Top=62,Width=640,Height=340};form.Controls.Add(start);form.Controls.Add(content);Layout("small");Startup("form-created");
         var timer=new System.Windows.Forms.Timer{Interval=16};
         timer.Tick+=(s,e)=>{lock(gate){double now=clock.Elapsed.TotalMilliseconds;if(previous>0&&heartbeat.Count<10000)heartbeat.Add(now-previous);previous=now;}};
         var expiry=new System.Windows.Forms.Timer{Interval=420000};expiry.Tick+=(s,e)=>form.Close();
         form.Shown+=(s,e)=>{
-            hwnd=form.Handle;timer.Start();expiry.Start();
+            hwnd=form.Handle;Startup("shown");timer.Start();expiry.Start();
             new Thread(Commands){IsBackground=true}.Start();
             new Thread(()=>{while(!stopping){if(armed&&!Foreground())lost=true;Thread.Sleep(10);}}){IsBackground=true}.Start();
-            Send(new{kind="hello",hwnd=hwnd.ToInt64().ToString(),pid=pid.ToString(),born=born});
+            Send(new{kind="hello",hwnd=hwnd.ToInt64().ToString(),pid=pid.ToString(),born=born});Startup("hello-sent");
         };
-        start.Click+=(s,e)=>{if(armed||!Foreground())return;start.Text="RUNNING - keep this window focused; Escape cancels";Reset();armed=true;};
+        start.Click+=(s,e)=>{if(armed||!Foreground())return;start.Text="RUNNING - keep this window focused; Escape cancels";Reset();armed=true;Startup("armed");};
         form.FormClosed+=(s,e)=>{stopping=true;timer.Stop();expiry.Stop();};Application.Run(form);
     }
 }
