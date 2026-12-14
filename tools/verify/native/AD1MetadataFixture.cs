@@ -13,6 +13,10 @@ using System.Collections.Generic;
 using System.Reflection;
 class AD1MetadataFixture {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool DuplicateHandle(IntPtr sourceProcess,IntPtr source,IntPtr targetProcess,out IntPtr target,uint access,bool inherit,uint options);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     static Form a,b;
     static IntPtr ha,hb;
     static volatile bool armed,lost,stopping;
@@ -86,7 +90,10 @@ class AD1MetadataFixture {
     static int Parent(string[] args){
         using(var self=Process.GetCurrentProcess())
         using(var worker=Launch(args[1],"--metadata "+self.Id,true)){
-            Console.WriteLine(worker.Id);Console.Out.Flush();
+            // Controller duplicates the pipe write handle before killing us.
+            // That prevents ordinary stdin EOF from winning the parent guard race.
+            var stream=(FileStream)worker.StandardInput.BaseStream;
+            Console.WriteLine(worker.Id+" "+stream.SafeFileHandle.DangerousGetHandle().ToInt64());Console.Out.Flush();
             worker.StandardInput.Write("1\n");worker.StandardInput.Flush();
             string line=Line(worker);
             if(!line.StartsWith("1 ",StringComparison.Ordinal))return 2;
@@ -102,17 +109,27 @@ class AD1MetadataFixture {
     }
     static int ParentTest(string[] args){
         Process parent=null,worker=null;
+        IntPtr pipe=IntPtr.Zero,source=IntPtr.Zero;
         try{
             string cmd="parent "+Quote(args[1])+" "+args[2]+" "+args[3]+" "+args[4];
             parent=Launch(Assembly.GetExecutingAssembly().Location,cmd,false);
-            worker=Process.GetProcessById(Int32.Parse(Line(parent),CultureInfo.InvariantCulture));
+            var hello=Line(parent).Split(' ');
+            if(hello.Length!=2)throw new Exception("Invalid parent handshake");
+            worker=Process.GetProcessById(Int32.Parse(hello[0],CultureInfo.InvariantCulture));
             var handle=worker.Handle; // exact process handle retained before death
+            source=OpenProcess(0x0040,false,(uint)parent.Id); // PROCESS_DUP_HANDLE
+            if(source==IntPtr.Zero||!DuplicateHandle(source,new IntPtr(Int64.Parse(hello[1],CultureInfo.InvariantCulture)),
+                GetCurrentProcess(),out pipe,0,false,2)||pipe==IntPtr.Zero)throw new Exception("Pipe ownership unavailable");
             if(Line(parent)!="armed"||worker.HasExited)throw new Exception("Metadata guard not armed");
             parent.Kill();
             if(!parent.WaitForExit(5000)||!worker.WaitForExit(5000)||worker.ExitCode!=91)
                 throw new Exception("Metadata parent death not confirmed");
             Console.WriteLine("metadata-parent-death-pass");return 0;
-        }catch{return 1;}finally{Kill(parent);Kill(worker);}
+        }catch{return 1;}finally{
+            Kill(parent);Kill(worker);
+            if(pipe!=IntPtr.Zero)CloseHandle(pipe);
+            if(source!=IntPtr.Zero)CloseHandle(source);
+        }
     }
     [STAThread] static int Main(string[] args){
         try{
