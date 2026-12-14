@@ -46,6 +46,7 @@ import { LocalModelLoad } from './local-model-load.mjs';
 import { openLocalModelFolder } from './local-model-folder.mjs';
 import { isLemonadeNpuEndpoint, isLocalApiEndpoint } from './renderer/inference-endpoint.mjs';
 import { ComputerControl, CURSOR_PRANK_PREVIEW_SECONDS } from './computer-control.mjs';
+import { selectObservationBackend } from './observation-backend-mode.mjs';
 import { WebSearch } from './web-search.mjs';
 import { takeKeenableKey } from '../../packages/runtime/src/host/environment.mjs';
 import { webSearchToolSelector } from './web-search-tool.mjs';
@@ -7575,7 +7576,12 @@ async function initializeDesktop() {
   });
   let controlBorder = null;
   const nativeEscape = process.platform === 'win32' ? new NativeEscapeStop({ root }) : null;
+  const observationBackend = selectObservationBackend({
+    mode: process.env.CAPRI_OBSERVATION_BACKEND,
+    root,
+  });
   const computerControl = new ComputerControl({
+    observationBackend,
     allowed: () => fullComputerAccess.enabled && applicationAccess.enabled,
     calculateInWindowAllowed: () => skillEnabled('capri.calculator'),
     visionAvailable: () => screenVisionAvailable,
