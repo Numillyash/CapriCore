@@ -10,6 +10,8 @@ using System.Windows.Forms;
 using System.Web.Script.Serialization;
 class AD1ObservationFixture {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr handle);
     static readonly object gate=new object();
     static readonly Stopwatch clock=Stopwatch.StartNew();
     static readonly JavaScriptSerializer json=new JavaScriptSerializer();
@@ -18,7 +20,8 @@ class AD1ObservationFixture {
     static int pid;static string born;static double previous;
     static readonly List<double> heartbeat=new List<double>();
     static void Send(object v){lock(gate){Console.WriteLine(json.Serialize(v));Console.Out.Flush();}}
-    static bool Foreground(){return hwnd!=IntPtr.Zero&&GetForegroundWindow()==hwnd;}
+    static bool Visible(){return hwnd!=IntPtr.Zero&&IsWindowVisible(hwnd)&&!IsIconic(hwnd);}
+    static bool Foreground(){return Visible()&&GetForegroundWindow()==hwnd;}
     static void Layout(string size){
         content.SuspendLayout();
         var old=content.Controls.Cast<Control>().ToArray();content.Controls.Clear();foreach(var c in old)c.Dispose();
@@ -48,7 +51,7 @@ class AD1ObservationFixture {
                 if(line=="stop")break;
                 if(line=="check"){
                     bool current=Foreground();if(armed&&!current)lost=true;
-                    Send(new{kind="state",armed=armed,lost=lost,foreground=current,hwnd=hwnd.ToInt64().ToString(),pid=pid.ToString(),born=born});
+                    Send(new{kind="state",armed=armed,lost=lost,visible=Visible(),foreground=current,hwnd=hwnd.ToInt64().ToString(),pid=pid.ToString(),born=born});
                 }else if(line=="small"||line=="medium"||line=="reset"||line=="stats"){
                     if(!armed||lost||!Foreground()){lost=true;Send(new{kind="denied"});continue;}
                     string cmd=line;
@@ -65,12 +68,12 @@ class AD1ObservationFixture {
         Console.InputEncoding=new System.Text.UTF8Encoding(false);Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         using(var p=Process.GetCurrentProcess()){pid=p.Id;born=p.StartTime.ToUniversalTime().Ticks.ToString();}
         Application.EnableVisualStyles();
-        form=new Form{Text="AD1 isolated observation fixture",Width=680,Height=440,StartPosition=FormStartPosition.CenterScreen};
+        form=new Form{Text="AD1 isolated observation fixture",Width=680,Height=440,ShowInTaskbar=true,WindowState=FormWindowState.Normal,StartPosition=FormStartPosition.CenterScreen};
         var start=new Button{Left=12,Top=12,Width=620,Height=38,Text="START READ-ONLY BASELINE (Escape cancels)"};
         content=new Panel{Left=12,Top=62,Width=640,Height=340};form.Controls.Add(start);form.Controls.Add(content);Layout("small");
         var timer=new System.Windows.Forms.Timer{Interval=16};
         timer.Tick+=(s,e)=>{lock(gate){double now=clock.Elapsed.TotalMilliseconds;if(previous>0&&heartbeat.Count<10000)heartbeat.Add(now-previous);previous=now;}};
-        var expiry=new System.Windows.Forms.Timer{Interval=300000};expiry.Tick+=(s,e)=>form.Close();
+        var expiry=new System.Windows.Forms.Timer{Interval=420000};expiry.Tick+=(s,e)=>form.Close();
         form.Shown+=(s,e)=>{
             hwnd=form.Handle;timer.Start();expiry.Start();
             new Thread(Commands){IsBackground=true}.Start();

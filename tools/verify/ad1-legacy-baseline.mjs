@@ -29,7 +29,7 @@ const report={schema:1,sourceCommit,base:'a31d266f716d5cd1eab1d3f07ab8224b70f261
 const aborter=new AbortController(),signal=aborter.signal;
 let child,closed,childClosed=false,lines,catalog,control,escape,identity,activeRow=null,adapterMode=false,stage='setup';
 const check=(x,code)=>{if(!x)throw Object.assign(Error(code),{safeCode:code});};
-const deadline=Date.now()+240000;
+let deadline=Date.now()+360000;
 const alive=()=>!signal.aborted&&!childClosed&&Date.now()<deadline;
 async function within(p,ms){
   let timer;try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('fixture-timeout'),{safeCode:'fixture-timeout'})),ms);})]);}
@@ -45,7 +45,7 @@ async function request(command){
 }
 async function proof(){
   signal.throwIfAborted();const p=await request('check');
-  check(p.kind==='state'&&p.armed===true&&p.foreground===true&&p.lost===false&&
+  check(p.kind==='state'&&p.armed===true&&p.visible===true&&p.foreground===true&&p.lost===false&&
     p.hwnd===identity.hwnd&&p.pid===identity.pid&&p.born===identity.born,'foreground-lost');
 }
 async function ack(command){
@@ -78,19 +78,33 @@ try{
   report.helperResolutionMs=distribution(resolveTimes);
   const folder=path.join(root,'.runtime/ad1-baseline');mkdirSync(folder,{recursive:true});
   const exe=path.join(folder,'AD1ObservationFixture.exe');
-  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
+  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:winexe','/platform:x64','/optimize+',
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll',
     '/out:'+exe,path.join(root,'tools/verify/native/AD1ObservationFixture.cs')],{windowsHide:true,stdio:'inherit',timeout:20000});
-  stage='fixture';child=spawn(exe,[],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+  stage='fixture';child=spawn(exe,[],{windowsHide:false,stdio:['pipe','pipe','pipe']});
   child.on('error',()=>aborter.abort(Error('fixture-spawn')));child.stdin.on('error',()=>aborter.abort(Error('fixture-stdin')));child.stderr.resume();
   closed=new Promise(resolve=>child.once('close',()=>{childClosed=true;resolve();}));
   lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
   const hello=await line(10000);
   check(hello.kind==='hello'&&hello.pid===String(child.pid)&&/^[1-9]\d*$/.test(hello.hwnd)&&/^[1-9]\d*$/.test(hello.born),'fixture-identity');
   identity=hello;console.log('Click START READ-ONLY BASELINE in the synthetic window. Keep it focused.');
-  const armEnd=Date.now()+45000;
-  for(;;){const p=await request('check');check(p.kind==='state'&&!p.lost,'fixture-arm');if(p.armed){await proof();break;}
-    check(Date.now()<armEnd,'fixture-arm-timeout');await delay(150);}
+  const armEnd=Date.now()+120000;
+  const arm=report.fixtureArm={polls:0,visibleSeen:false,foregroundSeen:false,armed:false};
+  const progress=()=>writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'fixture-arm',...arm},null,2)+'\n');
+  progress();
+  for(;;){
+    const p=await request('check');
+    check(p.kind==='state'&&typeof p.visible==='boolean'&&typeof p.foreground==='boolean'&&
+      typeof p.armed==='boolean'&&p.lost===false&&p.hwnd===identity.hwnd&&p.pid===identity.pid&&p.born===identity.born,'fixture-arm');
+    const changed=(!arm.visibleSeen&&p.visible)||(!arm.foregroundSeen&&p.foreground);
+    arm.polls++;arm.visibleSeen||=p.visible;arm.foregroundSeen||=p.foreground;
+    if(changed)progress();
+    if(p.armed){await proof();arm.armed=true;progress();break;}
+    check(Date.now()<armEnd,arm.visibleSeen?'fixture-arm-timeout':'fixture-not-visible');
+    await delay(150);
+  }
+  deadline=Date.now()+240000;
+  writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'measurement',armed:true})+'\n');
   stage='host';
   catalog=new DesktopCatalog({root,state:path.join(folder,'state'),filePermissions:{},fullAccess:alive,accessAllowed:alive,currentTurn:()=> 'ad1-owner'});
   escape=new NativeEscapeStop({root,durationMs:240000});
@@ -142,5 +156,5 @@ try{
   report.ownedFixtureClosed=childClosed;
   if(report.status==='collected'&&childClosed&&report.phases.length===4&&report.phases.every(p=>p.summary?.qualified))report.status='pass';
   else process.exitCode=1;
-  writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');console.log('Report: '+report.status);
+  writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status,reason:report.reason??null})+'\n');console.log('Report: '+report.status);
 }
