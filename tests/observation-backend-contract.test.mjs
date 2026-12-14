@@ -209,17 +209,15 @@ test('owner turn change before second result denies observation publication', as
     });
 });
 
-// Desired security contracts, deliberately TODO on unmodified 1.4.3.
-// Do not treat the current gaps as desirable behavior; promote these to required
-// passing tests before the candidate can be enabled for an owner session.
-test('third state must independently verify processId', { todo: 'AD-1: legacy third check omits PID' }, async () => {
+// Previously reproduced AD-1.0 gaps: required for every backend.
+test('third state must independently verify processId', async () => {
   await withSession({ adapter: async () => ({ kind: 'fixture' }),
     reads: [snapshot(), snapshot(), snapshot({ processId: '457' })] }, async (control) => {
     await assert.rejects(observe(control), changed);
     assert.equal(control.session.target, null);
   });
 });
-test('revocation during adapter must prevent publication after final state', { todo: 'AD-1: final authorization gate missing' }, async () => {
+test('revocation during adapter must prevent publication after final state', async () => {
   await withSession({ adapter: async (_value, _signal, state) => {
     state.allowed = false;
     return { kind: 'fixture' };
@@ -228,7 +226,7 @@ test('revocation during adapter must prevent publication after final state', { t
     assert(!control.session?.target);
   });
 });
-test('abort during third read must prevent publication', { todo: 'AD-1: final cancellation gate missing' }, async () => {
+test('abort during third read must prevent publication', async () => {
   const owner = new AbortController();
   await withSession({ adapter: async () => ({ kind: 'fixture' }), duringRead: (index) => {
     if (index === 2) owner.abort(new Error('fixture cancellation'));
@@ -237,3 +235,60 @@ test('abort during third read must prevent publication', { todo: 'AD-1: final ca
     assert(!control.session?.target);
   });
 });
+
+test('revocation during a nonempty adapter prevents dispatch of the third read', async () => {
+  await withSession({ adapter: async (_value, _signal, state) => {
+    state.allowed = false;
+    return { kind: 'fixture' };
+  } }, async (control, state) => {
+    await assert.rejects(observe(control), /Computer control is stopped/);
+    assert.equal(state.calls.length, 2);
+    assert.equal(control.session, null);
+  });
+});
+
+for (const kind of ['revoke', 'owner-change', 'abort']) {
+  test('empty adapter cannot bypass final ' + kind + ' check', async () => {
+    const owner = new AbortController();
+    await withSession({ adapter: async (_value, _signal, state) => {
+      if (kind === 'revoke') state.allowed = false;
+      if (kind === 'owner-change') state.turn = 'owner-2';
+      if (kind === 'abort') owner.abort(new Error('fixture cancellation'));
+      return null;
+    } }, async (control, state) => {
+      await assert.rejects(observe(control, owner.signal),
+        kind === 'abort' ? /fixture cancellation/ : /Computer control is stopped/);
+      assert.equal(state.calls.length, 2);
+      assert(!control.session?.target);
+    });
+  });
+}
+for (const kind of ['revoke', 'owner-change']) {
+  test('third read cannot publish after ' + kind, async () => {
+    await withSession({ adapter: async () => ({ kind: 'fixture' }),
+      duringRead: (index, state) => {
+        if (index === 2) {
+          if (kind === 'revoke') state.allowed = false;
+          else state.turn = 'owner-2';
+        }
+      } }, async (control, state) => {
+      await assert.rejects(observe(control), /Computer control is stopped/);
+      assert.equal(state.calls.length, 3);
+      assert.equal(control.session, null);
+    });
+  });
+}
+for (const [name, live] of [
+  ['window resize', snapshot({ width: 401 })],
+  ['display move', snapshot({ displayBounds: { ...display, x: -1920 } })],
+  ['missing display bounds', snapshot({ displayBounds: undefined })],
+]) {
+  test('third read denies stale geometry after adapter: ' + name, async () => {
+    await withSession({ adapter: async () => ({ kind: 'fixture' }), vision: true,
+      reads: [snapshot(), snapshot(), live] }, async (control, state) => {
+      await assert.rejects(control.execute({ action: 'observe' }), changed);
+      assert.equal(state.calls.length, 3);
+      assert.equal(control.session.target, null);
+    });
+  });
+}

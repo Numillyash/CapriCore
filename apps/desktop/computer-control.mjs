@@ -570,12 +570,28 @@ export class ComputerControl {
         image = scene = null;
         visionStatus = 'unavailable';
       }
-      if (this.requireSession() !== session) throw new Error('Computer control session changed.');
+      const requireObservationSession = () => {
+        combined.throwIfAborted();
+        if (this.requireSession() !== session) throw new Error('Computer control session changed.');
+      };
+      requireObservationSession();
       const application = await this.applicationAdapter?.observe(after, combined);
+      // An adapter may await external work even when it returns no result.
+      requireObservationSession();
       if (application) {
         const live = await this.bridge({ action: 'computer_state' }, { signal: combined });
-        if (live.windowId !== after.windowId || live.startedAtTicks !== after.startedAtTicks)
-          throw Object.assign(Error('The foreground changed during application observation.'), {
+        requireObservationSession();
+        if (
+          live.windowId !== after.windowId ||
+          live.processId !== after.processId ||
+          live.startedAtTicks !== after.startedAtTicks ||
+          boundsKeys.some(
+            (key) =>
+              live[key] !== after[key] ||
+              live.displayBounds?.[key] !== after.displayBounds?.[key],
+          )
+        )
+          throw Object.assign(Error('The foreground or its geometry changed during application observation.'), {
             code: 'COMPUTER_OBSERVATION_CHANGED',
           });
       }
@@ -815,6 +831,7 @@ export class ComputerControl {
           });
         }
       }
+      requireObservationSession();
       session.target = { ...after, observationId, at: this.now(), targets, application };
       return {
         ok: true,
