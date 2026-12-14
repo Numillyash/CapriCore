@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
-import childProcess,{spawn,execFileSync} from 'node:child_process';
+import childProcess,{spawn,execFileSync,spawnSync} from 'node:child_process';
 import {syncBuiltinESMExports} from 'node:module';
 import {createInterface} from 'node:readline';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
@@ -249,14 +249,24 @@ try{
     '/out:'+exe,path.join(root,'tools/verify/native/AD1ObservationFixture.cs')],{windowsHide:true,stdio:'inherit',timeout:20000});
   stage='sampler-build';
   const samplerExe=path.join(folder,'AD1ProcessSampler.exe');
-  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
-    '/r:System.Web.Extensions.dll','/out:'+samplerExe,path.join(root,'tools/verify/native/AD1ProcessSampler.cs')],{windowsHide:true,stdio:'pipe',timeout:20000});
+  // Build diagnostics are from our fixed test source and disposable guest paths,
+  // never from foreground/UI payloads. Keep compiler output bounded and separate.
+  const build=spawnSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
+    '/r:System.Web.Extensions.dll','/out:'+samplerExe,path.join(root,'tools/verify/native/AD1ProcessSampler.cs')],{windowsHide:true,encoding:'utf8',timeout:20000,maxBuffer:65536});
+  const compilerText=((build.stdout??'')+'\n'+(build.stderr??'')).slice(0,8192);
+  report.samplerBuild={exitCode:build.status,signal:build.signal??null,
+    errorCode:typeof build.error?.code==='string'?build.error.code:null,
+    diagnostics:[...new Set(compilerText.match(/\bCS\d{4}\b/g)??[])]};
+  writeFileSync(path.join(output,'sampler-build.txt'),compilerText);
+  check(!build.error&&build.status===0&&existsSync(samplerExe),'sampler-compile-failed');
+  stage='sampler-start';
   sampler=nativeSpawn(samplerExe,[],{windowsHide:true,stdio:['pipe','pipe','pipe']});
   sampler.on('error',()=>{samplerBroken=true;aborter.abort(Error('sampler-spawn'));});
   sampler.stdin.on('error',()=>{samplerBroken=true;aborter.abort(Error('sampler-stdin'));});
   sampler.stderr.on('data',()=>{samplerBroken=true;aborter.abort(Error('sampler-stderr'));});
   samplerClosure=new Promise(resolve=>sampler.once('close',code=>{samplerClosed=true;samplerExit=code;resolve();}));
   samplerLines=createInterface({input:sampler.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
+  stage='sampler-ready';
   const ready=await samplerLine();check(ready.kind==='ready'&&ready.intervalMs===50,'sampler-ready');
   stage='fixture';
   const diagnostics=report.fixtureTransport={spawned:false,exitCode:null,signal:null,stdoutBytes:0,stderrBytes:0,spawnError:false,stdinError:false};

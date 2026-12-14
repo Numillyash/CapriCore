@@ -86,9 +86,9 @@ class AD1ProcessSampler {
                 if(line.Length>80||parts.Length!=3||parts[0]!="add"||
                     !Int32.TryParse(parts[1],out id)||id<=0||!UInt32.TryParse(parts[2],out pid)||pid==0)return 2;
                 lock(gate){
-                    if(samples.Count>=96||samples.Exists(s=>s.id==id))return 2;
-                    var s=new Sample{id=id,handle=OpenProcess(0x00100410,false,pid)};
-                    samples.Add(s);s.Take();
+                    if(samples.Count>=96||samples.Exists(existing=>existing.id==id))return 2;
+                    var entry=new Sample{id=id,handle=OpenProcess(0x00100410,false,pid)};
+                    samples.Add(entry);entry.Take();
                 }
             }
             return 0;
