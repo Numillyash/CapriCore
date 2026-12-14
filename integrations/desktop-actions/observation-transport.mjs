@@ -33,10 +33,13 @@ export class ResidentObservationTransport{
   #killRequested=false;
   #closure;
   #closing=null;
-  constructor(child,{timeoutMs=12000,pollMs=100,closeTimeoutMs=3000}={}){
+  #onFatal;
+  constructor(child,{timeoutMs=12000,pollMs=100,closeTimeoutMs=3000,onFatal=()=>{}}={}){
     // Validate configuration before attaching; factory must validate before spawn.
     if(![timeoutMs,pollMs,closeTimeoutMs].every(n=>Number.isSafeInteger(n)&&n>0&&n<=60000))
       throw error('OBSERVATION_TRANSPORT_POLICY_INVALID');
+    if(typeof onFatal!=='function')throw error('OBSERVATION_TRANSPORT_POLICY_INVALID');
+    this.#onFatal=onFatal;
     this.#child=child;this.#timeout=timeoutMs;this.#poll=pollMs;this.#closeTimeout=closeTimeoutMs;
     this.#closure=new Promise(resolve=>child.once('close',(code)=>{
       this.#exitCode=code;this.#closed=true;this.#fail('OBSERVATION_WORKER_CLOSED');resolve();
@@ -50,6 +53,7 @@ export class ResidentObservationTransport{
     child.stdout.on('data',chunk=>this.#receive(chunk));
   }
   get closed(){return this.#closed;}
+  get usable(){return !this.#dead&&!this.#closed;}
   get exitCode(){return this.#exitCode;}
   #clear(p){
     clearTimeout(p.timer);clearInterval(p.poll);
@@ -63,10 +67,12 @@ export class ResidentObservationTransport{
     }
   }
   #fail(code){
+    const notify=!this.#dead;
     this.#dead=true;this.#buffer='';
     const p=this.#pending;
     if(p){this.#clear(p);p.reject(error(code));}
     this.#kill();
+    if(notify){try{this.#onFatal(code);}catch{}}
   }
   #receive(chunk){
     if(this.#dead)return;

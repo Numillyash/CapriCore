@@ -68,5 +68,23 @@ export function residentObservationSource(stock){
   s=one(s,'    [STAThread] static void Main(string[] args){',"\n    // Metadata-only proof; no UIA, no focus change, no title or control text.\n    static void ObservationProbe(string host){\n        uint pid;\n        if(!UInt32.TryParse(host,out pilotHost)||pilotHost==0||\n            pilotHost==(uint)Process.GetCurrentProcess().Id){Environment.ExitCode=2;return;}\n        try{\n            long hostBorn;\n            using(var owner=Process.GetProcessById((int)pilotHost))\n                hostBorn=owner.StartTime.ToUniversalTime().Ticks;\n            ObservationParentGuard.Arm(pilotHost,hostBorn);\n            if(ObservationReadSequence()!=\"1\")throw new InvalidOperationException(\"Invalid proof request\");\n            pilotHwnd=GetForegroundWindow();\n            if(pilotHwnd==IntPtr.Zero)throw new InvalidOperationException(\"No foreground\");\n            GetWindowThreadProcessId(pilotHwnd,out pid);pilotPid=pid;\n            if(!ComputerProcessAllowed(pid,pilotHost))throw new InvalidOperationException(\"Foreground unavailable\");\n            using(var target=Process.GetProcessById((int)pid))\n                pilotBorn=target.StartTime.ToUniversalTime().Ticks;\n            PilotWindow();\n            var json=new JavaScriptSerializer(){MaxJsonLength=65536,RecursionLimit=12};\n            var proof=D(\"ok\",true,\"kind\",\"foreground-proof\",\"windowId\",pilotHwnd.ToInt64().ToString(),\n                \"processId\",pilotPid.ToString(),\"startedAtTicks\",pilotBorn.ToString(),\n                \"hostStartedAtTicks\",hostBorn.ToString(),\"untrustedControls\",new object[0]);\n            PilotWindow();\n            Console.WriteLine(\"1 \"+json.Serialize(proof));Console.Out.Flush();\n            if(ObservationReadSequence()!=null)throw new InvalidOperationException(\"Unexpected proof request\");\n        }catch{Environment.ExitCode=1;}\n    }\n    [STAThread] static void Main(string[] args){");
   s=one(s,'        Console.OutputEncoding=new UTF8Encoding(false);',
     '        Console.OutputEncoding=new UTF8Encoding(false);\n        if(args.Length==2&&args[0]=="--probe"){ObservationProbe(args[1]);return;}');
+  // Preserve the historical one-shot path, add a separate metadata process
+  // with the identical proof body and bounded sequence protocol.
+  s=one(s,'static void ObservationProbe(string host){','static void ObservationProbe(string host,bool resident=false){');
+  s=one(s,'            if(ObservationReadSequence()!="1")throw new InvalidOperationException("Invalid proof request");',
+    '            long seq=0;string line;\n'+
+    '            while((line=ObservationReadSequence())!=null){\n'+
+    '            long next;\n'+
+    '            if(!Int64.TryParse(line,out next)||next!=seq+1||line!=next.ToString(System.Globalization.CultureInfo.InvariantCulture))throw new InvalidOperationException("Invalid proof request");\n'+
+    '            seq=next;');
+  s=one(s,'Console.WriteLine("1 "+json.Serialize(proof));Console.Out.Flush();',
+    'Console.WriteLine(seq.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+json.Serialize(proof));Console.Out.Flush();');
+  s=one(s,'            if(ObservationReadSequence()!=null)throw new InvalidOperationException("Unexpected proof request");',
+    '            if(!resident){if(ObservationReadSequence()!=null)throw new InvalidOperationException("Unexpected proof request");return;}\n'+
+    '            }\n'+
+    '            if(!resident)throw new InvalidOperationException("Missing proof request");');
+  s=one(s,'if(args.Length==2&&args[0]=="--probe"){ObservationProbe(args[1]);return;}',
+    'if(args.Length==2&&args[0]=="--probe"){ObservationProbe(args[1]);return;}\n'+
+    '        if(args.Length==2&&args[0]=="--metadata"){ObservationProbe(args[1],true);return;}');
   return s;
 }

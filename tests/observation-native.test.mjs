@@ -28,6 +28,11 @@ test('candidate keeps qualified optimized body, changes entry to guarded bounded
   assert(!/AutomationElement|FocusApplication|PilotOptimizedRead|Computer\(/.test(proof));
   assert(main.includes('if(args.Length==2&&args[0]=="--probe")'));
   assert(candidate.includes('line.Length>=10'));
+  assert(main.includes('if(args.Length==2&&args[0]=="--metadata")'));
+  assert(proof.includes('while((line=ObservationReadSequence())!=null)'));
+  assert(proof.includes('next!=seq+1'));
+  assert(proof.indexOf('ObservationParentGuard.Arm')<proof.indexOf('while((line=ObservationReadSequence())!=null)'));
+  assert(proof.indexOf('GetForegroundWindow()')>proof.indexOf('while((line=ObservationReadSequence())!=null)'));
 });
 test('native candidate builds, refuses malformed startup and detects altered executable',{skip:process.platform!=='win32'},()=>{
   const dir=mkdtempSync(path.join(os.tmpdir(),'capri-observation-build-'));
@@ -38,6 +43,11 @@ test('native candidate builds, refuses malformed startup and detects altered exe
     assert.equal(result.error,undefined);assert.equal(result.status,2);assert.equal(result.stdout,'');
     const invalid=spawnSync(exe,['--probe','0'],{windowsHide:true,timeout:5000,encoding:'utf8'});
     assert.equal(invalid.error,undefined);assert.equal(invalid.status,2);assert.equal(invalid.stdout,'');
+    const metadataInvalid=spawnSync(exe,['--metadata','0'],{windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(metadataInvalid.error,undefined);assert.equal(metadataInvalid.status,2);assert.equal(metadataInvalid.stdout,'');
+    // No real desktop read: invalid first sequence is rejected before GetForegroundWindow.
+    const malformed=spawnSync(exe,['--metadata',String(process.pid)],{input:'2\n',windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(malformed.error,undefined);assert.equal(malformed.status,1);assert.equal(malformed.stdout,'');
     appendFileSync(exe,'tampered');
     assert.throws(()=>verifyResidentObservation(receipt),/OBSERVATION_ARTIFACT_INTEGRITY/);
   }finally{rmSync(dir,{recursive:true,force:true});}

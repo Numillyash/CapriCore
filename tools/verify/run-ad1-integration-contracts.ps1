@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# AD-1.2g regression gate; no GUI, real native input or model.
+# AD-1.2j regression gate; no GUI, real native input or model.
 param([string]$Node = 'node')
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
@@ -30,11 +30,12 @@ try {
         'tests/observation-transport.test.mjs',
         'tests/observation-native.test.mjs',
         'tests/observation-backend.test.mjs',
-        'tests/observation-opt-in.test.mjs'
+        'tests/observation-opt-in.test.mjs',
+        'tests/observation-metadata.test.mjs'
     )
     & $Node --test --test-concurrency=1 @tests
-    if ($LASTEXITCODE -ne 0) { throw 'AD-1.2g regression failed' }
-    Write-Host 'AD-1.2g FOCUSED REGRESSION PASS (require zero TODO)' -ForegroundColor Green
+    if ($LASTEXITCODE -ne 0) { throw 'AD-1.2j regression failed' }
+    Write-Host 'AD-1.2j FOCUSED REGRESSION PASS (require zero TODO)' -ForegroundColor Green
 } finally {
     Pop-Location
 }

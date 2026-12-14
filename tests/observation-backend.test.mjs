@@ -19,7 +19,7 @@ function fixture({proofs=[],modes=[],tamperAt=-1}={}){
   const launches=[],children=[];
   let i=0,checks=0;
   const receipt={directory:path.resolve('.'),executable:'trusted-test-exe'};
-  const backend=new NativeObservationBackend({receipt,policy,
+  const backend=new NativeObservationBackend({receipt,policy,probeMode:'one-shot',
     verifyArtifact:r=>{
       assert.equal(r.executable,receipt.executable);
       if(checks++===tamperAt)throw Error('artifact rejected');
