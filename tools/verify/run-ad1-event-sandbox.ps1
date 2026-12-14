@@ -10,7 +10,7 @@ try {
     $sandbox = Get-Command WindowsSandbox.exe -ErrorAction SilentlyContinue
     if (-not $sandbox) { throw 'Windows Sandbox is unavailable. Do not run native baseline on regular desktop.' }
     if (-not (Test-Path -LiteralPath $Node -PathType Leaf)) { throw 'Node executable missing' }
-    $base = '56a97ad9256d7fb652208dd4d38a3d4882ffa082'
+    $base = 'c862a8d4b55d97dbd88d68f2ae2706aa75b27508'
     $head = (git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source' }
     git merge-base --is-ancestor $base $head
