@@ -17,18 +17,21 @@ import {ensureDesktopActions} from '../../integrations/desktop-actions/provision
 import {distribution,summarizePhase} from './ad1-baseline-stats.mjs';
 import {residentPilotSource} from './ad1-resident-source.mjs';
 import {PilotTransport} from './ad1-resident-transport.mjs';
+import {compareNativePayload,summarizeParity} from './ad1-payload-parity.mjs';
 
 const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const input='C:\\AD1Input',output='C:\\AD1Output';
 assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&
   existsSync(path.join(input,'source.zip'))&&existsSync(output),'Use the dedicated Sandbox launcher.');
 const mode=readFileSync(path.join(input,'mode.txt'),'utf8').trim();
-assert(['legacy','resident'].includes(mode));
+assert(['legacy','resident','parity'].includes(mode));
+const parityMode=mode==='parity',residentMode=mode!=='legacy',measured=parityMode?2:8;
 const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
 const report={schema:1,sourceCommit,base:'a31d266f716d5cd1eab1d3f07ab8224b70f2618e',environment:'windows-sandbox',
-  scope:mode==='legacy'?'actual ComputerControl and DesktopCatalog default one-shot bridge; no Electron, model, Vision or real adapter':'actual ComputerControl and isolated resident stock UIA; fixed foreground, no Electron/model/Vision/real adapter',
+  scope:parityMode?'same-guest ordered native payload pairs, resident returned to actual ComputerControl; no raw payload persisted':mode==='legacy'?'actual ComputerControl and DesktopCatalog default one-shot bridge; no Electron, model, Vision or real adapter':'actual ComputerControl and isolated resident stock UIA; fixed foreground, no Electron/model/Vision/real adapter',
   mode,status:'incomplete',phases:[],idle:null,ownedFixtureClosed:false,
+  ...(parityMode?{parityPairs:[],paritySummary:null}:{}),
   system:{node:process.version,release:os.release(),arch:os.arch(),logicalCpu:os.availableParallelism(),memory:os.totalmem()}};
 const aborter=new AbortController(),signal=aborter.signal;
 let child,closed,childClosed=false,lines,catalog,control,escape,identity,activeRow=null,adapterMode=false,stage='setup';
@@ -87,7 +90,7 @@ try{
   execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll',
     '/out:'+exe,path.join(root,'tools/verify/native/AD1ObservationFixture.cs')],{windowsHide:true,stdio:'inherit',timeout:20000});
-  if(mode==='resident'){
+  if(residentMode){
     const source=residentPilotSource(readFileSync(path.join(root,'integrations/desktop-actions/native/DesktopActions.cs'),'utf8'));
     check(report.nativeSourceSha256==='01d95ec8e29e64aa0f398fbe1927a1ac32f52310388c92dcba07efadc5aa0993','stock-source-hash');
     const file=path.join(folder,'ResidentPilot.cs');residentExe=path.join(folder,'ResidentPilot.exe');
@@ -157,9 +160,18 @@ try{
       check(activeRow&&command.action==='computer_state'&&Object.keys(command).length===1,'unexpected-native-command');
       await proof();const t=performance.now();let value;
       try{
-        if(mode==='resident'){
-          check(resident,'resident-not-open');value=await resident.read(options);generations.at(-1).reads++;
-        }else value=await catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},{...options,stillAllowed:alive});
+        const legacy=()=>catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},{...options,stillAllowed:alive});
+        const readResident=async()=>{check(resident,'resident-not-open');const v=await resident.read(options);generations.at(-1).reads++;return v;};
+        const exactIdentity=v=>check(v?.ok===true&&v.windowId===identity.hwnd&&v.processId===identity.pid&&v.startedAtTicks===identity.born,'native-identity');
+        if(parityMode){
+          const order=report.parityPairs.length%2===0?'legacy-first':'resident-first';
+          let a,b,legacyMs,residentMs;
+          const pairRead=async(fn)=>{await proof();const start=performance.now(),v=await fn(),ms=performance.now()-start;await proof();exactIdentity(v);return [v,ms];};
+          if(order==='legacy-first'){[a,legacyMs]=await pairRead(legacy);[b,residentMs]=await pairRead(readResident);}
+          else{[b,residentMs]=await pairRead(readResident);[a,legacyMs]=await pairRead(legacy);}
+          report.parityPairs.push({phase:stage,order,legacyMs,residentMs,comparison:compareNativePayload(a,b)});
+          value=b;
+        }else value=residentMode?await readResident():await legacy();
       }
       finally{activeRow.bridgeMs.push(performance.now()-t);}
       await proof();
@@ -179,21 +191,21 @@ try{
     for(const count of size==='small'?[2,3]:[3,2]){
       stage=size+'-'+count;adapterMode=count===3;
       const phase={size,readsPerObserve:count,warmup:row(),rows:[],summary:null};report.phases.push(phase);
-      if(mode==='resident'){
+      if(residentMode){
         const cold=performance.now();await openResident();await observe(count,phase.warmup);
         phase.coldObserveWithOpenMs=performance.now()-cold;
       }else await observe(count,phase.warmup);
       await ack('reset');
       const start=await resources(),cpu=process.cpuUsage(),wall=performance.now();
-      try{for(let i=0;i<8;i++){const r=row();phase.rows.push(r);await observe(count,r);}}
+      try{for(let i=0;i<measured;i++){const r=row();phase.rows.push(r);await observe(count,r);}}
       finally{
-        phase.summary=summarizePhase(phase.rows,count,8);
+        phase.summary=summarizePhase(phase.rows,count,measured);
         phase.nodeCpuMs=Object.values(process.cpuUsage(cpu)).reduce((a,b)=>a+b,0)/1000;
         phase.wallMs=performance.now()-wall;phase.fixtureStart=start;
         if(alive())phase.fixtureEnd=await resources();
       }
       check(phase.summary.qualified,'phase-coverage');
-      if(mode==='resident')await retireResident();
+      if(residentMode)await retireResident();
       console.log(stage+' complete');
     }
   }
@@ -215,8 +227,12 @@ try{
         (p.hresult===null||Number.isSafeInteger(p.hresult)))report.fixtureStartup={stage:p.stage,failed:p.failed,errorType:p.errorType,hresult:p.hresult};
     }catch{report.fixtureStartupInvalid=true;}
   }
+  if(parityMode)report.paritySummary=summarizeParity(report.parityPairs);
   if(report.status==='collected'&&childClosed&&report.phases.length===4&&report.phases.every(p=>p.summary?.qualified)&&
-    (mode==='legacy'||generations.length===4&&generations.every((g,i)=>g.closed&&g.exitCode===0&&g.clean&&g.reads===9*report.phases[i].readsPerObserve)))report.status='pass';
-  else process.exitCode=1;
+    (!residentMode||generations.length===4&&generations.every((g,i)=>g.closed&&g.exitCode===0&&g.clean&&g.reads===(measured+1)*report.phases[i].readsPerObserve))&&
+    (!parityMode||report.paritySummary.pairs===30)){
+    if(parityMode&&report.paritySummary.exact!==30){report.status='completed-with-findings';process.exitCode=2;}
+    else report.status='pass';
+  }else process.exitCode=1;
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status,reason:report.reason??null})+'\n');console.log('Report: '+report.status);
 }

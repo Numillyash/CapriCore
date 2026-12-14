@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Node,
     [string]$OutputRoot = 'M:\AI\CapriAD1Baseline',
-    [ValidateSet('legacy','resident')][string]$Mode = 'legacy'
+    [ValidateSet('legacy','resident','parity')][string]$Mode = 'legacy'
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
