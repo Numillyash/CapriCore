@@ -15,12 +15,17 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source' }
     git merge-base --is-ancestor $base $head
     if ($LASTEXITCODE -ne 0) { throw 'Wrong integration base' }
-    $changed = @(git diff --name-only $base $head)
-    if ($LASTEXITCODE -ne 0 -or ($changed | Where-Object { $_ -notmatch '^(docs/computer-control-ad1-contract\.md|tools/verify/(run-ad1-live-sandbox\.ps1|ad1-live-guest\.ps1|ad1-live-integration\.mjs)) })) {
+    $changed = @(git diff --name-only --no-renames $base $head)
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect source changes' }
+    $allowedChanges = @(
+        'docs/computer-control-ad1-contract.md',
+        'tools/verify/run-ad1-live-sandbox.ps1',
+        'tools/verify/ad1-live-guest.ps1',
+        'tools/verify/ad1-live-integration.mjs'
+    )
+    $unexpected = @($changed | Where-Object { $_ -cnotin $allowedChanges })
+    if ($unexpected.Count -ne 0) {
         throw 'Unexpected source drift from accepted AD-1.2g'
-    }
- })) {
-        throw 'Production source changed; this is not Legacy baseline'
     }
     $dirty = git status --porcelain
     if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Worktree must be clean' }
