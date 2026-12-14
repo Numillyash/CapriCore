@@ -15,21 +15,26 @@ import {NativeEscapeStop} from '../../apps/desktop/native-escape-stop.mjs';
 import {applicationBridgeExecutable} from '../../integrations/desktop-actions/service.mjs';
 import {ensureDesktopActions} from '../../integrations/desktop-actions/provision.mjs';
 import {distribution,summarizePhase} from './ad1-baseline-stats.mjs';
+import {residentPilotSource} from './ad1-resident-source.mjs';
+import {PilotTransport} from './ad1-resident-transport.mjs';
 
 const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const input='C:\\AD1Input',output='C:\\AD1Output';
 assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&
   existsSync(path.join(input,'source.zip'))&&existsSync(output),'Use the dedicated Sandbox launcher.');
+const mode=readFileSync(path.join(input,'mode.txt'),'utf8').trim();
+assert(['legacy','resident'].includes(mode));
 const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
 const report={schema:1,sourceCommit,base:'a31d266f716d5cd1eab1d3f07ab8224b70f2618e',environment:'windows-sandbox',
-  scope:'actual ComputerControl and DesktopCatalog default one-shot bridge; no Electron, model, Vision or real adapter',
-  status:'incomplete',phases:[],idle:null,ownedFixtureClosed:false,
+  scope:mode==='legacy'?'actual ComputerControl and DesktopCatalog default one-shot bridge; no Electron, model, Vision or real adapter':'actual ComputerControl and isolated resident stock UIA; fixed foreground, no Electron/model/Vision/real adapter',
+  mode,status:'incomplete',phases:[],idle:null,ownedFixtureClosed:false,
   system:{node:process.version,release:os.release(),arch:os.arch(),logicalCpu:os.availableParallelism(),memory:os.totalmem()}};
 const aborter=new AbortController(),signal=aborter.signal;
 let child,closed,childClosed=false,lines,catalog,control,escape,identity,activeRow=null,adapterMode=false,stage='setup';
 const check=(x,code)=>{if(!x)throw Object.assign(Error(code),{safeCode:code});};
 let deadline=Date.now()+360000;
+let resident=null,residentExe=null; const generations=report.residentGenerations=[];
 const alive=()=>!signal.aborted&&!childClosed&&Date.now()<deadline;
 async function within(p,ms){
   let timer;try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('fixture-timeout'),{safeCode:'fixture-timeout'})),ms);})]);}
@@ -82,6 +87,18 @@ try{
   execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll',
     '/out:'+exe,path.join(root,'tools/verify/native/AD1ObservationFixture.cs')],{windowsHide:true,stdio:'inherit',timeout:20000});
+  if(mode==='resident'){
+    const source=residentPilotSource(readFileSync(path.join(root,'integrations/desktop-actions/native/DesktopActions.cs'),'utf8'));
+    check(report.nativeSourceSha256==='01d95ec8e29e64aa0f398fbe1927a1ac32f52310388c92dcba07efadc5aa0993','stock-source-hash');
+    const file=path.join(folder,'ResidentPilot.cs');residentExe=path.join(folder,'ResidentPilot.exe');
+    writeFileSync(file,source);
+    report.residentSourceSha256=createHash('sha256').update(source).digest('hex');
+    execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/optimize+',
+      '/out:'+residentExe,'/r:System.Web.Extensions.dll','/r:Microsoft.CSharp.dll',
+      ...['UIAutomationClient','UIAutomationTypes','WindowsBase'].map(n=>'/r:'+path.join(framework,'WPF',n+'.dll')),file],
+      {windowsHide:true,stdio:'inherit',timeout:20000});
+    report.residentExeSha256=createHash('sha256').update(readFileSync(residentExe)).digest('hex');
+  }
   stage='fixture';
   const diagnostics=report.fixtureTransport={spawned:false,exitCode:null,signal:null,stdoutBytes:0,stderrBytes:0,spawnError:false,stdinError:false};
   child=spawn(exe,[],{windowsHide:false,stdio:['pipe','pipe','pipe']});
@@ -114,13 +131,36 @@ try{
   writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'measurement',armed:true})+'\n');
   stage='host';
   catalog=new DesktopCatalog({root,state:path.join(folder,'state'),filePermissions:{},fullAccess:alive,accessAllowed:alive,currentTurn:()=> 'ad1-owner'});
+  async function retireResident(){
+    if(!resident)return;
+    const t=resident,row=generations.at(-1),start=performance.now();
+    await t.close();row.closeMs=performance.now()-start;row.closed=t.closed;row.exitCode=t.exitCode;
+    row.clean=!t.killed&&!t.unexpectedOutput;
+    resident=null;
+    check(row.closed&&row.exitCode===0&&row.clean,'resident-closure');
+  }
+  async function openResident(){
+    await proof();check(!resident,'resident-overlap');
+    const start=performance.now();
+    check(createHash('sha256').update(readFileSync(residentExe)).digest('hex')===report.residentExeSha256,'resident-integrity');
+    const windows=process.env.SystemRoot??'C:\\Windows';
+    const p=spawn(residentExe,[identity.hwnd,identity.pid,identity.born,String(process.pid)],{
+      windowsHide:true,stdio:['pipe','pipe','pipe'],env:{SystemRoot:windows,WINDIR:windows,PATH:path.join(windows,'System32'),
+        TEMP:path.join(root,'.runtime/tmp'),TMP:path.join(root,'.runtime/tmp')}});
+    resident=new PilotTransport(p,{stillAllowed:alive});
+    generations.push({generation:generations.length+1,reads:0,openDispatchMs:performance.now()-start,closed:false,exitCode:null});
+  }
   escape=new NativeEscapeStop({root,durationMs:240000});
   control=new ComputerControl({
     allowed:alive,canStart:alive,currentTurn:()=> 'ad1-owner',visionAvailable:()=>false,
     bridge:async(command,options)=>{
       check(activeRow&&command.action==='computer_state'&&Object.keys(command).length===1,'unexpected-native-command');
       await proof();const t=performance.now();let value;
-      try{value=await catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},{...options,stillAllowed:alive});}
+      try{
+        if(mode==='resident'){
+          check(resident,'resident-not-open');value=await resident.read(options);generations.at(-1).reads++;
+        }else value=await catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},{...options,stillAllowed:alive});
+      }
       finally{activeRow.bridgeMs.push(performance.now()-t);}
       await proof();
       check(value?.ok===true&&value.windowId===identity.hwnd&&value.processId===identity.pid&&value.startedAtTicks===identity.born,'native-identity');
@@ -139,7 +179,11 @@ try{
     for(const count of size==='small'?[2,3]:[3,2]){
       stage=size+'-'+count;adapterMode=count===3;
       const phase={size,readsPerObserve:count,warmup:row(),rows:[],summary:null};report.phases.push(phase);
-      await observe(count,phase.warmup);await ack('reset');
+      if(mode==='resident'){
+        const cold=performance.now();await openResident();await observe(count,phase.warmup);
+        phase.coldObserveWithOpenMs=performance.now()-cold;
+      }else await observe(count,phase.warmup);
+      await ack('reset');
       const start=await resources(),cpu=process.cpuUsage(),wall=performance.now();
       try{for(let i=0;i<8;i++){const r=row();phase.rows.push(r);await observe(count,r);}}
       finally{
@@ -148,7 +192,9 @@ try{
         phase.wallMs=performance.now()-wall;phase.fixtureStart=start;
         if(alive())phase.fixtureEnd=await resources();
       }
-      check(phase.summary.qualified,'phase-coverage');console.log(stage+' complete');
+      check(phase.summary.qualified,'phase-coverage');
+      if(mode==='resident')await retireResident();
+      console.log(stage+' complete');
     }
   }
   await proof();report.status='collected';
@@ -156,6 +202,7 @@ try{
   report.reason=typeof e.safeCode==='string'?e.safeCode:signal.aborted?'cancelled':'stage-failed';
   report.failedStage=stage;process.exitCode=1;console.error('Baseline stopped: '+stage+' / '+report.reason);
 }finally{
+  if(resident){try{await resident.close();const row=generations.at(-1);row.closed=resident.closed;row.exitCode=resident.exitCode;row.clean=!resident.killed&&!resident.unexpectedOutput;}catch{report.residentCleanupFailed=true;}}
   try{await control?.stop();}catch{report.status='cleanup-failed';process.exitCode=1;}
   try{escape?.stop();await catalog?.close();}catch{report.status='cleanup-failed';process.exitCode=1;}
   if(child){try{if(!childClosed)child.stdin.end('stop\n');await within(closed,3000);}
@@ -168,7 +215,8 @@ try{
         (p.hresult===null||Number.isSafeInteger(p.hresult)))report.fixtureStartup={stage:p.stage,failed:p.failed,errorType:p.errorType,hresult:p.hresult};
     }catch{report.fixtureStartupInvalid=true;}
   }
-  if(report.status==='collected'&&childClosed&&report.phases.length===4&&report.phases.every(p=>p.summary?.qualified))report.status='pass';
+  if(report.status==='collected'&&childClosed&&report.phases.length===4&&report.phases.every(p=>p.summary?.qualified)&&
+    (mode==='legacy'||generations.length===4&&generations.every((g,i)=>g.closed&&g.exitCode===0&&g.clean&&g.reads===9*report.phases[i].readsPerObserve)))report.status='pass';
   else process.exitCode=1;
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status,reason:report.reason??null})+'\n');console.log('Report: '+report.status);
 }

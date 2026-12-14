@@ -2,7 +2,8 @@
 # Launch only a disposable isolated Windows desktop. Never enable Windows features.
 param(
     [Parameter(Mandatory=$true)][string]$Node,
-    [string]$OutputRoot = 'M:\AI\CapriAD1Baseline'
+    [string]$OutputRoot = 'M:\AI\CapriAD1Baseline',
+    [ValidateSet('legacy','resident')][string]$Mode = 'legacy'
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
@@ -21,7 +22,7 @@ try {
     }
     $dirty = git status --porcelain
     if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Worktree must be clean' }
-    $run = Join-Path $OutputRoot ('legacy-' + [Guid]::NewGuid().ToString('N'))
+    $run = Join-Path $OutputRoot ($Mode + '-' + [Guid]::NewGuid().ToString('N'))
     $in = Join-Path $run 'input'
     $out = Join-Path $run 'output'
     New-Item -ItemType Directory -Path $in,$out | Out-Null
@@ -31,6 +32,7 @@ try {
     Copy-Item -LiteralPath $Node -Destination (Join-Path $in 'node.exe')
     Copy-Item -LiteralPath .\tools\verify\ad1-sandbox-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $in 'mode.txt') -Value $Mode -Encoding ASCII
     @'
 @echo off
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1
