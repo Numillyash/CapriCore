@@ -87,7 +87,7 @@ class AD1MetadataFixture {
         using(var self=Process.GetCurrentProcess())
         using(var worker=Launch(args[1],"--metadata "+self.Id,true)){
             Console.WriteLine(worker.Id);Console.Out.Flush();
-            worker.StandardInput.WriteLine("1");worker.StandardInput.Flush();
+            worker.StandardInput.Write("1\n");worker.StandardInput.Flush();
             string line=Line(worker);
             if(!line.StartsWith("1 ",StringComparison.Ordinal))return 2;
             var proof=json.Deserialize<Dictionary<string,object>>(line.Substring(2));
@@ -95,7 +95,7 @@ class AD1MetadataFixture {
                 !Object.Equals(proof["windowId"],args[2])||!Object.Equals(proof["processId"],args[3])||
                 !Object.Equals(proof["startedAtTicks"],args[4])||
                 !Object.Equals(proof["hostStartedAtTicks"],self.StartTime.ToUniversalTime().Ticks.ToString())||
-                !(proof["untrustedControls"] is object[])||((object[])proof["untrustedControls"]).Length!=0)return 3;
+                !(proof["untrustedControls"] is System.Collections.IList)||((System.Collections.IList)proof["untrustedControls"]).Count!=0)return 3;
             Console.WriteLine("armed");Console.Out.Flush();
             Thread.Sleep(20000);return 4;
         }
