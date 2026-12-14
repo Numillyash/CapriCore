@@ -31,7 +31,7 @@ rl.on('line',id=>{
 function fixture({proofs=[],metadataModes=[],uiaModes=[],timeoutMs=1500,unconfirmed=false}={}){
   const launches=[];
   const receipt={directory:path.resolve('.'),executable:'trusted-test-exe'};
-  const b=new NativeObservationBackend({receipt,policy,transportOptions:{timeoutMs,pollMs:10,closeTimeoutMs:unconfirmed?100:1000},
+  const b=new NativeObservationBackend({receipt,policy,probeMode:'resident',transportOptions:{timeoutMs,pollMs:10,closeTimeoutMs:unconfirmed?100:1000},
     verifyArtifact:r=>r.executable,
     spawnChild:(exe,args)=>{
       assert.equal(exe,receipt.executable);

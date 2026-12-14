@@ -26,6 +26,18 @@ export function parseForegroundProof(value,hostPid,hostBorn=null){
   return {identity:Object.freeze(Object.fromEntries(keys.map(k=>[k,value[k]]))),hostBorn:value.hostStartedAtTicks};
 }
 
+// Separate strict schema; never relax the historical proof parser.
+export function parseEventForegroundProof(value,hostPid,hostBorn=null){
+  if(!value||typeof value!=='object')throw error('OBSERVATION_EVENT_PROOF_INVALID');
+  const {monitorReady,monitorGeneration,foregroundEpoch,callbackLagMs,...legacy}=value;
+  if(monitorReady!==true||typeof monitorGeneration!=='string'||!/^[a-f0-9]{32}$/u.test(monitorGeneration)||
+    typeof foregroundEpoch!=='string'||!/^(0|[1-9]\d{0,18})$/u.test(foregroundEpoch)||
+    BigInt(foregroundEpoch)>9223372036854775807n||
+    !Number.isInteger(callbackLagMs)||callbackLagMs<0||callbackLagMs>60000)
+    throw error('OBSERVATION_EVENT_PROOF_INVALID');
+  return {...parseForegroundProof(legacy,hostPid,hostBorn),monitorGeneration,foregroundEpoch,callbackLagMs};
+}
+
 export class NativeObservationBackend{
   #receipt;
   #spawn;
@@ -38,11 +50,11 @@ export class NativeObservationBackend{
   #quarantined=false;
   #probeMode;
   #transportOptions;
-  constructor({receipt,policy,probeMode='resident',spawnChild=spawn,verifyArtifact=verifyResidentObservation,transportOptions={}}){
+  constructor({receipt,policy,probeMode='resident-epoch',spawnChild=spawn,verifyArtifact=verifyResidentObservation,transportOptions={}}){
     if(!receipt||typeof receipt.directory!=='string'||!path.isAbsolute(receipt.directory)||
       typeof spawnChild!=='function'||typeof verifyArtifact!=='function')
       throw error('OBSERVATION_FACTORY_INVALID');
-    if(!['resident','one-shot'].includes(probeMode))throw error('OBSERVATION_PROBE_MODE_INVALID');
+    if(!['resident-epoch','resident','one-shot'].includes(probeMode))throw error('OBSERVATION_PROBE_MODE_INVALID');
     const {timeoutMs=12000,pollMs=100,closeTimeoutMs=3000}=transportOptions;
     if(![timeoutMs,pollMs,closeTimeoutMs].every(n=>Number.isSafeInteger(n)&&n>0&&n<=60000))throw error('OBSERVATION_TRANSPORT_POLICY_INVALID');
     this.#probeMode=probeMode;this.#transportOptions={timeoutMs,pollMs,closeTimeoutMs};
@@ -54,6 +66,7 @@ export class NativeObservationBackend{
       return this.#launch([identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn]);
     }});
   }
+  get requiresObservationEpoch(){return this.#probeMode==='resident-epoch';}
   #launch(args,onFatal){
     const exe=this.#verify(this.#receipt);
     const windows=process.env.SystemRoot??'C:\\Windows';
@@ -69,7 +82,7 @@ export class NativeObservationBackend{
     if(this.#session||this.#closing||this.#quarantined)
       throw error('OBSERVATION_SESSION_UNAVAILABLE');
     this.#coordinator.begin(owner);
-    this.#session={owner,controller:new AbortController(),active:null,probe:null,metadata:null,metadataRetiring:false,retirement:null,stopping:false,invalid:false};
+    this.#session={owner,controller:new AbortController(),active:null,probe:null,metadata:null,metadataRetiring:false,retirement:null,stopping:false,invalid:false,logical:null,monitorGeneration:null,lastEpoch:null,lastCallbackLagMs:0};
   }
   #metadataFault(s){
     if(this.#session!==s||s.stopping||s.metadataRetiring||s.invalid)return;
@@ -81,17 +94,29 @@ export class NativeObservationBackend{
   async #metadataProof(s,options){
     options.signal.throwIfAborted();
     if(!allowed(options.stillAllowed)||s.metadataRetiring)throw error('OBSERVATION_SESSION_UNAVAILABLE');
-    if(!s.metadata)s.metadata=this.#launch(['--metadata',this.#hostPid],()=>this.#metadataFault(s));
+    if(!s.metadata)s.metadata=this.#launch([this.requiresObservationEpoch?'--metadata-event':'--metadata',this.#hostPid],()=>this.#metadataFault(s));
     if(!s.metadata.usable)throw error('OBSERVATION_METADATA_LOST');
     const value=await s.metadata.read(options);
     options.signal.throwIfAborted();
     if(!s.metadata?.usable||!allowed(options.stillAllowed))throw error('OBSERVATION_CANCELLED');
-    const proof=parseForegroundProof(value,this.#hostPid,this.#hostBorn);
+    const proof=this.requiresObservationEpoch?parseEventForegroundProof(value,this.#hostPid,this.#hostBorn):parseForegroundProof(value,this.#hostPid,this.#hostBorn);
     this.#hostBorn=proof.hostBorn;
+    if(this.requiresObservationEpoch){
+      const epoch=BigInt(proof.foregroundEpoch);
+      if(s.monitorGeneration!==null&&(s.monitorGeneration!==proof.monitorGeneration||epoch<s.lastEpoch||proof.callbackLagMs<s.lastCallbackLagMs))
+        throw error('OBSERVATION_MONITOR_GENERATION_CHANGED');
+      s.monitorGeneration=proof.monitorGeneration;s.lastEpoch=epoch;s.lastCallbackLagMs=proof.callbackLagMs;
+      const logical=s.logical;
+      if(!logical)throw error('OBSERVATION_LOGICAL_SCOPE_INVALID');
+      if(!logical.proof)logical.proof=proof;
+      else if(logical.proof.monitorGeneration!==proof.monitorGeneration||
+        logical.proof.foregroundEpoch!==proof.foregroundEpoch||!same(logical.proof.identity,proof.identity))
+        throw error('OBSERVATION_FOREGROUND_CHANGED');
+    }
     return proof.identity;
   }
   async #probe(s,options){
-    if(this.#probeMode==='resident')return this.#metadataProof(s,options);
+    if(this.#probeMode!=='one-shot')return this.#metadataProof(s,options);
     options.signal.throwIfAborted();
     if(!allowed(options.stillAllowed)||s.probe)throw error('OBSERVATION_SESSION_UNAVAILABLE');
     const transport=this.#launch(['--probe',this.#hostPid]);
@@ -123,8 +148,9 @@ export class NativeObservationBackend{
       // merely because UIA cleanup failed (or vice versa).
       const closeMetadata=async()=>{
         if(!s.metadata)return;
+        const clean=this.requiresObservationEpoch&&!s.invalid&&!s.active&&s.metadata.usable;
         await s.metadata.close();
-        if(!s.metadata.closed)throw error('OBSERVATION_CLOSE_UNCONFIRMED');
+        if(!s.metadata.closed||(clean&&s.metadata.exitCode!==0))throw error('OBSERVATION_CLOSE_UNCONFIRMED');
         s.metadata=null;
       };
       const results=await Promise.allSettled([this.#coordinator.end(s.owner),closeMetadata()]);
@@ -137,10 +163,13 @@ export class NativeObservationBackend{
   }
   async #invalidate(s){
     s.invalid=true;
-    if(this.#probeMode==='resident')s.controller.abort(error('OBSERVATION_SESSION_INVALID'));
+    if(this.#probeMode!=='one-shot')s.controller.abort(error('OBSERVATION_SESSION_INVALID'));
     await this.#retire(s);
   }
-  async #run(s,options){
+  async #run(s,options,phase){
+    if(this.requiresObservationEpoch&&phase==='publish'){
+      await this.#probe(s,options);return true;
+    }
     let before;
     try{before=await this.#probe(s,options);}
     catch(e){await this.#invalidate(s);throw e;}
@@ -149,7 +178,7 @@ export class NativeObservationBackend{
       value=await this.#coordinator.read(s.owner,{...options,identity:before});
     }catch(e){
       if(this.#coordinator.status().lifecycle?.quarantined)this.#quarantined=true;
-      if(this.#probeMode==='resident')await this.#invalidate(s);
+      if(this.#probeMode!=='one-shot')await this.#invalidate(s);
       throw e;
     }
     try{
@@ -160,26 +189,43 @@ export class NativeObservationBackend{
       return value;
     }catch(e){await this.#invalidate(s);throw e;}
   }
-  async read(owner,{signal,stillAllowed}={}){
+  async read(owner,{signal,stillAllowed,observation}={}){
     const s=this.#session;
     if(!s||s.owner!==owner||s.invalid||s.stopping||this.#quarantined||!allowed(stillAllowed))
       throw error('OBSERVATION_SESSION_UNAVAILABLE');
     if(s.active)throw error('OBSERVATION_BUSY');
     signal?.throwIfAborted();
+    let phase;
+    if(this.requiresObservationEpoch){
+      const token=observation?.token;phase=observation?.phase;
+      if(typeof token!=='object'||token===null||
+        (s.logical?(s.logical.token!==token||s.logical.next!==phase):phase!=='first')){
+        await this.#invalidate(s);throw error('OBSERVATION_LOGICAL_SCOPE_INVALID');
+      }
+      if(!s.logical)s.logical={token,next:'first',proof:null};
+    }
     const combined=AbortSignal.any([s.controller.signal,...(signal?[signal]:[])]);
     const guard=()=>this.#session===s&&!s.invalid&&!s.stopping&&!this.#quarantined&&!combined.aborted&&
       (!s.metadata||s.metadata.usable)&&allowed(stillAllowed);
-    const p=this.#run(s,{signal:combined,stillAllowed:guard});
+    const p=this.#run(s,{signal:combined,stillAllowed:guard},phase);
     s.active=p;
     try{
       const value=await p;
       combined.throwIfAborted();
       if(!guard())throw error('OBSERVATION_CANCELLED');
+      if(this.requiresObservationEpoch){
+        if(phase==='publish')s.logical=null;
+        else s.logical.next=phase==='first'?'second':'publish';
+      }
       return value;
     }catch(e){
-      if(this.#probeMode==='resident')await this.#invalidate(s);
+      if(this.#probeMode!=='one-shot')await this.#invalidate(s);
       throw e;
     }finally{if(s.active===p)s.active=null;}
+  }
+  async abandonObservation(owner){
+    const s=this.#session;
+    if(this.requiresObservationEpoch&&s?.owner===owner&&s.logical&&!s.stopping)await this.#invalidate(s);
   }
   end(owner){
     const s=this.#session;
@@ -207,6 +253,8 @@ export class NativeObservationBackend{
       closing:Boolean(this.#closing),quarantined:this.#quarantined,
       inFlight:Boolean(this.#session?.active),probePresent:Boolean(this.#session?.probe),
       metadataPresent:Boolean(this.#session?.metadata),probeMode:this.#probeMode,
+      logicalPending:Boolean(this.#session?.logical),monitorReady:this.#session?.monitorGeneration!=null,
+      callbackLagMs:this.#session?.lastCallbackLagMs??null,
       coordinator:this.#coordinator.status()};
   }
 }

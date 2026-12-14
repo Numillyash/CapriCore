@@ -29,6 +29,7 @@ test('candidate keeps qualified optimized body, changes entry to guarded bounded
   assert(main.includes('if(args.Length==2&&args[0]=="--probe")'));
   assert(candidate.includes('line.Length>=10'));
   assert(main.includes('if(args.Length==2&&args[0]=="--metadata")'));
+  assert(main.includes('if(args.Length==2&&args[0]=="--metadata-event")'));
   assert(proof.includes('while((line=ObservationReadSequence())!=null)'));
   assert(proof.includes('next!=seq+1'));
   assert(proof.indexOf('ObservationParentGuard.Arm')<proof.indexOf('while((line=ObservationReadSequence())!=null)'));
@@ -48,6 +49,10 @@ test('native candidate builds, refuses malformed startup and detects altered exe
     // No real desktop read: invalid first sequence is rejected before GetForegroundWindow.
     const malformed=spawnSync(exe,['--metadata',String(process.pid)],{input:'2\n',windowsHide:true,timeout:5000,encoding:'utf8'});
     assert.equal(malformed.error,undefined);assert.equal(malformed.status,1);assert.equal(malformed.stdout,'');
+    const eventInvalid=spawnSync(exe,['--metadata-event','0'],{windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(eventInvalid.error,undefined);assert.equal(eventInvalid.status,2);assert.equal(eventInvalid.stdout,'');
+    const eventMalformed=spawnSync(exe,['--metadata-event',String(process.pid)],{input:'2\n',windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(eventMalformed.error,undefined);assert.equal(eventMalformed.status,1);assert.equal(eventMalformed.stdout,'');
     appendFileSync(exe,'tampered');
     assert.throws(()=>verifyResidentObservation(receipt),/OBSERVATION_ARTIFACT_INTEGRITY/);
   }finally{rmSync(dir,{recursive:true,force:true});}

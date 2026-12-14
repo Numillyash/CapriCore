@@ -86,5 +86,57 @@ export function residentObservationSource(stock){
   s=one(s,'if(args.Length==2&&args[0]=="--probe"){ObservationProbe(args[1]);return;}',
     'if(args.Length==2&&args[0]=="--probe"){ObservationProbe(args[1]);return;}\n'+
     '        if(args.Length==2&&args[0]=="--metadata"){ObservationProbe(args[1],true);return;}');
+  // New event-guarded lane; the historical --probe and --metadata modes
+  // keep their exact proof body and wire format.
+  s=one(s,'    [STAThread] static void Main(string[] args){',eventMetadata+'    [STAThread] static void Main(string[] args){');
+  s=one(s,'if(args.Length==2&&args[0]=="--metadata"){ObservationProbe(args[1],true);return;}',
+    'if(args.Length==2&&args[0]=="--metadata"){ObservationProbe(args[1],true);return;}\n        if(args.Length==2&&args[0]=="--metadata-event"){ObservationEventProof(args[1]);return;}');
   return s;
 }
+
+const eventMetadata=String.raw`
+    static void ObservationEventProof(string host){
+        if(!UInt32.TryParse(host,out pilotHost)||pilotHost==0||
+            pilotHost==(uint)Process.GetCurrentProcess().Id){Environment.ExitCode=2;return;}
+        try{
+            long hostBorn;
+            using(var owner=Process.GetProcessById((int)pilotHost))
+                hostBorn=owner.StartTime.ToUniversalTime().Ticks;
+            ObservationParentGuard.Arm(pilotHost,hostBorn);
+            long seq=0;string line;
+            // Do not install a hook for malformed startup input.
+            line=ObservationReadSequence();
+            if(line==null||line!="1")throw new InvalidOperationException("Invalid proof request");
+            using(var monitor=new ObservationForegroundMonitor()){
+                var json=new JavaScriptSerializer(){MaxJsonLength=65536,RecursionLimit=12};
+                do{
+                    long next;
+                    if(!Int64.TryParse(line,out next)||next!=seq+1||line!=next.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        throw new InvalidOperationException("Invalid proof request");
+                    seq=next;long epoch=-1;uint lag=0;
+                    monitor.Invoke(delegate(){
+                        pilotHwnd=GetForegroundWindow();
+                        epoch=monitor.Check(pilotHwnd);
+                        GetWindowThreadProcessId(pilotHwnd,out pilotPid);
+                        if(!ComputerProcessAllowed(pilotPid,pilotHost))throw new InvalidOperationException("Foreground unavailable");
+                        using(var target=Process.GetProcessById((int)pilotPid))
+                            pilotBorn=target.StartTime.ToUniversalTime().Ticks;
+                        PilotWindow();
+                        if(monitor.Check(pilotHwnd)!=epoch)throw new InvalidOperationException("Foreground changed");
+                    });
+                    monitor.Invoke(delegate(){
+                        PilotWindow();
+                        if(monitor.Check(pilotHwnd)!=epoch)throw new InvalidOperationException("Foreground changed");
+                        lag=monitor.MaxCallbackLag;
+                    });
+                    var proof=D("ok",true,"kind","foreground-proof","windowId",pilotHwnd.ToInt64().ToString(),
+                        "processId",pilotPid.ToString(),"startedAtTicks",pilotBorn.ToString(),
+                        "hostStartedAtTicks",hostBorn.ToString(),"untrustedControls",new object[0],
+                        "monitorReady",true,"monitorGeneration",monitor.Generation,
+                        "foregroundEpoch",epoch.ToString(System.Globalization.CultureInfo.InvariantCulture),"callbackLagMs",lag);
+                    Console.WriteLine(seq.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+json.Serialize(proof));Console.Out.Flush();
+                }while((line=ObservationReadSequence())!=null);
+            }
+        }catch{Environment.ExitCode=1;}
+    }
+`;
