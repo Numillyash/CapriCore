@@ -14,6 +14,7 @@ const policy={maxAgeMs:30000,maxReads:10,faultBaseMs:10,maxBackoffMs:40,historyL
 const script=String.raw`
 const rl=require('node:readline').createInterface({input:process.stdin});
 const cfg=JSON.parse(process.argv[1]);
+rl.on('close',()=>process.exit(cfg.closeCode??0));
 rl.on('line',id=>{
   const index=Number(id)-1;const mode=cfg.modes[index];
   if(mode==='hang')return;
@@ -21,7 +22,7 @@ rl.on('line',id=>{
   process.stdout.write((mode==='wrong'?String(Number(id)+1):mode==='repeat'?'1':id)+' '+JSON.stringify(cfg.values[index]??cfg.value)+'\n');
 });
 `;
-function fixture({proofs=[],modes=[],uiaModes=[],afterFirst,timeoutMs=1500}={}){
+function fixture({proofs=[],modes=[],uiaModes=[],afterFirst,timeoutMs=1500,closeCode=0}={}){
   const workers=[];let bridgeCalls=0,permitted=true,escape;
   const backend=new NativeObservationBackend({receipt:{directory:path.resolve('.'),executable:'stub'},policy,
     transportOptions:{timeoutMs,pollMs:10,closeTimeoutMs:1000},verifyArtifact:r=>r.executable,
@@ -29,7 +30,7 @@ function fixture({proofs=[],modes=[],uiaModes=[],afterFirst,timeoutMs=1500}={}){
       const meta=args[0]==='--metadata-event';
       if(meta)assert.deepEqual(args,['--metadata-event',String(process.pid)]);
       const child=spawn(process.execPath,['-e',script,JSON.stringify(meta?
-        {value:proof,values:proofs,modes}:{value,values:[],modes:uiaModes})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+        {value:proof,values:proofs,modes,closeCode}:{value,values:[],modes:uiaModes})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
       const row={meta,child,requests:0,closed:false};workers.push(row);
       const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{row.requests++;return write(...a);};
       child.once('close',()=>row.closed=true);return child;
@@ -141,4 +142,11 @@ test('confirmed closure permits new owner and new logical scope',async()=>{
   try{await step(f,n,u,'first');await step(f,n,u,'second');assert(await step(f,n,u,'publish'));}
   finally{await f.backend.end(n);}
   assert(f.workers.every(w=>w.closed));
+});
+
+test('unhealthy native event teardown prevents successor even after process closure',async()=>{
+  const f=fixture({closeCode:92}),o={},t={};f.backend.begin(o);
+  await step(f,o,t,'first');await step(f,o,t,'second');await step(f,o,t,'publish');
+  await assert.rejects(f.backend.end(o),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});
+  assert(f.backend.status().quarantined);assert(f.workers.every(w=>w.closed));assert.throws(()=>f.backend.begin({}));
 });
