@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,mkdtempSync,rmSync,appendFileSync} from 'node:fs';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
+import {residentObservationSource} from '../integrations/desktop-actions/observation-source.mjs';
+import {residentPilotSource} from '../tools/verify/ad1-resident-source.mjs';
+import {optimizedPilotSource} from '../tools/verify/ad1-optimized-source.mjs';
+import {buildResidentObservation,verifyResidentObservation,observationCompiler} from '../integrations/desktop-actions/observation-provision.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const stock=readFileSync(path.join(root,'integrations/desktop-actions/native/DesktopActions.cs'),'utf8');
+test('candidate keeps qualified optimized body, changes entry to guarded bounded protocol',()=>{
+  const candidate=residentObservationSource(stock),pilot=optimizedPilotSource(residentPilotSource(stock));
+  const entry='    [STAThread] static void Main(string[] args){';
+  assert(candidate.startsWith(pilot.slice(0,pilot.indexOf(entry))));
+  const main=candidate.slice(candidate.indexOf(entry));
+  assert(main.includes('args.Length!=5'));
+  assert(main.indexOf('ObservationParentGuard.Arm')>=0);
+  assert(main.indexOf('ObservationParentGuard.Arm')<main.indexOf('PilotWindow();'));
+  assert(main.includes('while((line=ObservationReadSequence())!=null)'));
+  assert(main.includes('var result=PilotOptimizedRead();'));
+  assert(!main.includes('Execute('));
+  assert(candidate.includes('line.Length>=10'));
+});
+test('native candidate builds, refuses malformed startup and detects altered executable',{skip:process.platform!=='win32'},()=>{
+  const dir=mkdtempSync(path.join(os.tmpdir(),'capri-observation-build-'));
+  try{
+    const receipt=buildResidentObservation(root,dir);
+    const exe=verifyResidentObservation(receipt);
+    const result=spawnSync(exe,[],{windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(result.error,undefined);assert.equal(result.status,2);assert.equal(result.stdout,'');
+    appendFileSync(exe,'tampered');
+    assert.throws(()=>verifyResidentObservation(receipt),/OBSERVATION_ARTIFACT_INTEGRITY/);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('native guard rejects wrong creation time and kills blocked worker after real parent death',{skip:process.platform!=='win32'},()=>{
+  const dir=mkdtempSync(path.join(os.tmpdir(),'capri-observation-parent-'));
+  try{
+    const exe=path.join(dir,'GuardTest.exe');
+    const {csc}=observationCompiler();
+    execFileSync(csc,['/nologo','/target:exe','/platform:x64','/out:'+exe,
+      path.join(root,'integrations/desktop-actions/native/ObservationParentGuard.cs'),
+      path.join(root,'tools/verify/native/ObservationGuardTest.cs')],{windowsHide:true,timeout:20000});
+    const result=execFileSync(exe,['selftest'],{windowsHide:true,timeout:35000,encoding:'utf8'});
+    assert.equal(result.trim(),'parent-guard-selftest-pass');
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
