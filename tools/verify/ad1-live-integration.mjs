@@ -19,6 +19,8 @@ import {compareNativePayload} from './ad1-payload-parity.mjs';
 
 import {distribution} from './ad1-baseline-stats.mjs';
 import {selectObservationBackend} from '../../apps/desktop/observation-backend-mode.mjs';
+import {NativeObservationBackend} from '../../integrations/desktop-actions/observation-backend.mjs';
+import {verifyResidentObservation} from '../../integrations/desktop-actions/observation-provision.mjs';
 const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const input='C:\\AD1Input',output='C:\\AD1Output';
 assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&
@@ -27,7 +29,7 @@ const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
 const report={schema:1,sourceCommit,acceptedIntegrationBase:'a37e83eb09ec87ed32af0e12079f9bc531faaab8',environment:'windows-sandbox',
   scope:'actual ComputerControl and production opt-in composition; stable owned fixture only; no Electron, model, adapter, Vision or input',
-  status:'incomplete',phases:[],idle:null,pairs:[],ownedFixtureClosed:false,
+  status:'incomplete',phases:[],idle:null,pairs:[],brackets:[],ownedFixtureClosed:false,
   system:{node:process.version,release:os.release(),arch:os.arch(),logicalCpu:os.availableParallelism(),memory:os.totalmem()}};
 const aborter=new AbortController(),signal=aborter.signal;
 let child,closed,childClosed=false,lines,catalog,control,escape,identity,activeRow=null,stage='setup',backend,ownerTurn='ad1-owner-0';
@@ -61,6 +63,72 @@ async function resources(){
   return Object.fromEntries(keys.map(k=>[k,p[k]]));
 }
 const snapshots=new Map();
+let readTelemetry=null;
+// Trusted test instrumentation; actual spawn and artifact verification are unchanged.
+// No payload, process ID, command line or path enters telemetry.
+function timedSpawn(exe,args,options){
+  const t=readTelemetry;
+  check(t,'spawn-outside-candidate-read');
+  const start=performance.now();
+  const child=spawn(exe,args,options);
+  if(args[0]==='--probe'){
+    const sample={dispatchMs:performance.now()-start,closeMs:null,exitCode:null};
+    t.probes.push(sample);
+    child.once('close',code=>{sample.closeMs=performance.now()-start;sample.exitCode=code;});
+  }else t.workerStarts++;
+  return child;
+}
+function timedVerify(receipt){
+  const t=readTelemetry;
+  check(t,'verify-outside-candidate-read');
+  const start=performance.now();
+  try{return verifyResidentObservation(receipt);}
+  finally{t.verifyMs.push(performance.now()-start);}
+}
+async function timedCandidate(owner,options){
+  check(activeRow&&!readTelemetry,'candidate-telemetry-overlap');
+  const t={probes:[],verifyMs:[],workerStarts:0,totalMs:null,residualMs:null};
+  (activeRow.candidateTiming??=[]).push(t);
+  readTelemetry=t;
+  const start=performance.now();
+  try{
+    const value=await backend.read(owner,options);
+    check(t.probes.length===2&&t.probes.every(p=>Number.isFinite(p.closeMs)&&p.exitCode===0)&&
+      t.verifyMs.length===2+t.workerStarts&&t.workerStarts<=1,'candidate-telemetry-coverage');
+    return value;
+  }finally{
+    t.totalMs=performance.now()-start;
+    if(t.probes.length===2&&t.probes.every(p=>Number.isFinite(p.closeMs))){
+      t.residualMs=t.totalMs-t.probes.reduce((n,p)=>n+p.closeMs,0)-t.verifyMs.reduce((n,ms)=>n+ms,0);
+    }
+    readTelemetry=null;
+  }
+}
+function timingSummary(rows){
+  const reads=rows.flatMap(r=>r.candidateTiming??[]);
+  return {reads:reads.length,probes:reads.reduce((n,r)=>n+r.probes.length,0),
+    beforeProbeMs:distribution(reads.map(r=>r.probes[0].closeMs)),
+    afterProbeMs:distribution(reads.map(r=>r.probes[1].closeMs)),
+    probeSumMs:distribution(reads.map(r=>r.probes.reduce((n,p)=>n+p.closeMs,0))),
+    verifySumMs:distribution(reads.map(r=>r.verifyMs.reduce((n,ms)=>n+ms,0))),
+    residualMs:distribution(reads.map(r=>r.residualMs)),
+    workerStarts:reads.reduce((n,r)=>n+r.workerStarts,0)};
+}
+async function referenceSnapshot(size){
+  check(!activeRow&&control.session?.ready,'reference-session');
+  const r=row();r.size=size;activeRow=r;
+  const owner=control.session;
+  try{
+    return await checkedRead(()=>catalog.bridge(root,{action:'computer_state',ignoreProcessId:String(process.pid)},
+      {signal,stillAllowed:()=>alive()&&control.session===owner&&owner.ready===true}));
+  }finally{delete r.snapshot;activeRow=null;}
+}
+function bracketComparison(before,candidate,after){
+  const a=compareNativePayload(before,candidate),b=compareNativePayload(after,candidate),ref=compareNativePayload(before,after);
+  return {before:a,after:b,reference:ref,
+    classification:a.exact&&b.exact?'both-exact':a.exact||b.exact?'one-reference-exact':
+      !ref.exact?'reference-also-changed':'neither-reference-exact'};
+}
 const row=()=>({ok:false,readMs:[],observeMs:null,controls:null,taskbars:null,truncated:null});
 async function checkedRead(fn){
   check(activeRow&&alive(),'unexpected-read');
@@ -143,9 +211,10 @@ try{
   stage='host';
   catalog=new DesktopCatalog({root,state:path.join(folder,'state'),filePermissions:{},fullAccess:alive,accessAllowed:alive,currentTurn:()=> 'ad1-owner'});
   stage='candidate-build';
-  // Actual production selection and artifact provisioning; no replacement worker factory.
+  // Actual production selection and provisioning, with transparent timing wrappers.
   const buildAt=performance.now();
-  backend=selectObservationBackend({mode:'resident-read-only',root});
+  backend=selectObservationBackend({mode:'resident-read-only',root,
+    make:options=>new NativeObservationBackend({...options,spawnChild:timedSpawn,verifyArtifact:timedVerify})});
   report.candidateBuildMs=performance.now()-buildAt;
   escape=new NativeEscapeStop({root,durationMs:240000});
   stage='idle';await ack('reset');const idleStart=await resources();await delay(5000,undefined,{signal});await proof();
@@ -159,7 +228,7 @@ try{
       const candidate=mode==='resident-read-only';
       const measuredBackend=candidate?{
         begin:o=>backend.begin(o),
-        read:(o,opts)=>checkedRead(()=>backend.read(o,opts)),
+        read:(o,opts)=>checkedRead(()=>timedCandidate(o,opts)),
         end:o=>backend.end(o)
       }:null;
       control=new ComputerControl({
@@ -189,6 +258,21 @@ try{
           check(status.active&&!status.invalid&&!status.quarantined&&!status.inFlight&&!status.probePresent&&
             lifecycle?.counts.accepted===10&&lifecycle.counts.faults===0,'backend-lifecycle');
           phase.lifecycle={counts:lifecycle.counts,generation:lifecycle.generation,workerPresent:lifecycle.workerPresent};
+          phase.candidateTiming=timingSummary(phase.rows);
+          check(phase.candidateTiming.reads===8&&phase.candidateTiming.probes===16,'timing-coverage');
+          // Additional sequential reference/candidate/reference samples, excluded
+          // from phase performance. All reference reads are fixture-owned and
+          // never delivered to ComputerControl or used as an action capability.
+          for(let index=0;index<2;index++){
+            const item={size,index,candidate:row(),comparison:null};report.brackets.push(item);
+            const before=await referenceSnapshot(size);
+            const middle=await observe(size,mode,item.candidate);
+            const after=await referenceSnapshot(size);
+            item.comparison=bracketComparison(before,middle,after);
+          }
+          const end=backend.status(),life=end.coordinator.lifecycle;
+          check(end.active&&!end.invalid&&!end.quarantined&&!end.inFlight&&!end.probePresent&&
+            life?.counts.accepted===14&&life.counts.faults===0,'bracket-lifecycle');
         }
         const previous=snapshots.get(size);
         if(previous){
@@ -224,8 +308,8 @@ try{
     catch{try{child.kill();await within(closed,3000);}catch{}}}
   report.ownedFixtureClosed=childClosed;
   const covered=report.status==='collected'&&childClosed&&report.backendClosed&&!report.cleanupFailed&&
-    report.phases.length===4&&report.phases.every(p=>p.closed&&p.warmup.ok&&p.rows.length===4&&p.rows.every(r=>r.ok)&&p.summary?.reads===8)&&report.pairs.length===8;
-  if(covered){report.status=report.pairs.every(p=>p.comparison.exact)?'pass':'completed-with-findings';process.exitCode=report.status==='pass'?0:2;}
+    report.phases.length===4&&report.phases.every(p=>p.closed&&p.warmup.ok&&p.rows.length===4&&p.rows.every(r=>r.ok)&&p.summary?.reads===8)&&report.pairs.length===8&&report.brackets.length===4&&report.brackets.every(b=>b.candidate.ok&&b.comparison);
+  if(covered){report.status=report.pairs.every(p=>p.comparison.exact)&&report.brackets.every(b=>b.comparison.classification==='both-exact')?'pass':'completed-with-findings';process.exitCode=report.status==='pass'?0:2;}
   else{report.status='incomplete';process.exitCode=1;}
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
   writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status,reason:report.reason??null})+'\n');
