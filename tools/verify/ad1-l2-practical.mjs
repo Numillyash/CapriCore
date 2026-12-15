@@ -84,7 +84,11 @@ async function flushResources(phase){
 }
 function spawnMeasured(file,args,opts){
   check(activePhase&&!samplerBroken&&!samplerClosed,'spawn-outside-phase');
-  const at=stamp(),child=nativeSpawn(file,args,opts),kind=args[0]==='--metadata-event'?'metadata':['--l2','--l2-edit','--l2-resident','--l2-edit-resident'].includes(args[0])?'l2':'l3';
+  const kind=args[0]==='--metadata-event'?'metadata':['--l2','--l2-edit','--l2-resident','--l2-edit-resident'].includes(args[0])?'l2':'l3';
+  const offset=args[0]==='--l3-evidence'||kind==='l2'?1:0;
+  check(kind==='metadata'||(args[offset]===identity.a&&args[offset+1]===identity.pid&&args[offset+2]===identity.born),'worker-owner');
+  check(kind!=='l2'||activePhase.mode==='l2'&&args[0]==='--l2-edit-resident','worker-mode');
+  const at=stamp(),child=nativeSpawn(file,args,opts);
   const record={kind,...(kind==='l2'?{type:args[0].includes('-edit')?'edit':'button',mode:args[0].endsWith('-resident')?'resident':'one-shot'}:{}),
     replyTimesMs:[],sequences:[],dispatchMs:stamp()-at,requests:0,closed:false,exitCode:null};records.push(record);
   let dispatchAt=null,stopAt=null;
@@ -109,11 +113,14 @@ function spawnMeasured(file,args,opts){
         record.sequences.push(seq);record.replyTimesMs.push(stamp()-dispatchAt);dispatchAt=null;
         if(kind==='metadata'){
           const p=parseEventForegroundProof(value,String(process.pid));
+          if(p.identity.windowId!==identity.a||p.identity.processId!==identity.pid||p.identity.startedAtTicks!==identity.born)throw Error('proof-owner');
           if(frames.length>=128)throw Error('proof-limit');
           frames.push({generation:p.monitorGeneration,epoch:BigInt(p.foregroundEpoch)});
         }else if(kind==='l3'){
-          if(!Array.isArray(value.l2Evidence))throw Error('evidence-missing');
-          evidenceCount=value.l2Evidence.length;evidenceIds=new Set(value.l2Evidence.map(e=>e.runtimeId));
+          if(activePhase.mode==='l2'){
+            if(!Array.isArray(value.l2Evidence))throw Error('evidence-missing');
+            evidenceCount=value.l2Evidence.length;evidenceIds=new Set(value.l2Evidence.map(e=>e.runtimeId));
+          }else if(Object.hasOwn(value,'l2Evidence'))throw Error('unexpected-evidence');
         }
       }catch{telemetryBad=true;}
     }
@@ -201,6 +208,10 @@ const counts=[1,2,4,8];
 const permutations=[['legacy','l3','l2'],['l3','l2','legacy'],['l2','legacy','l3'],['legacy','l2','l3']];
 const blocks=counts.map((n,i)=>({id:i+1,n,order:permutations[i]})).concat([...counts].reverse().map((n,i)=>({id:i+5,n,order:[...permutations[3-i]].reverse()})));
 const recoveryBlock={id:9,n:2,order:['l3','legacy','l2'],recovery:true};
+function sanitizeProcesses(phase){
+  phase.processes=phase.processes.map(p=>({kind:p.kind,resourceComplete:p.resourceComplete===true,cpuMs:p.cpuMs??null,
+      privateBytes:p.privateBytes??p.resources?.sampledPeakPrivateBytes??null,workingSetBytes:p.workingSetBytes??p.resources?.sampledPeakWorkingSetBytes??null}));
+}
 async function runPhase(block,mode,original,reset){
   stage='block-'+block.id+'-'+mode;
   records=[];frames=[];rawSecond=null;evidenceCount=null;evidenceIds=new Set();telemetryBad=false;legacyClosures=[];
@@ -211,13 +222,14 @@ async function runPhase(block,mode,original,reset){
   assertTruth(before,await inspect(before),original,true);
   activePhase=phase;
   registerProcess('host',process.pid);registerProcess('fixture',fixture.pid);registerProcess('sampler',sampler.pid);
-  backend=mode==='legacy'?null:new NativeObservationBackend({receipt,policy,enableTargetedRead:mode==='l2',targetedMode:'resident',spawnChild:spawnMeasured});
+  backend=mode==='legacy'?null:new NativeObservationBackend({receipt,policy,enableTargetedRead:mode==='l2',targetedMode:mode==='l2'?'resident':'one-shot',spawnChild:spawnMeasured});
   const validateRaw=v=>{
     check(v?.ok===true&&v.windowId===identity.a&&v.processId===identity.pid&&v.startedAtTicks===identity.born&&Array.isArray(v.untrustedControls),'native-identity');
     rawSecond=v;return v;
   };
   const facade=backend?{requiresObservationEpoch:true,begin:o=>{owner=o;backend.begin(o);},end:o=>backend.end(o),
     abandonObservation:o=>backend.abandonObservation(o),read:async(o,opts)=>{
+      if(opts.observation.phase!=='publish')await proof('A');
       const v=await backend.read(o,opts);
       if(opts.observation.phase!=='publish'){check(!Object.hasOwn(v,'l2Evidence'),'private-evidence-leak');validateRaw(v);}
       return v;
@@ -287,14 +299,14 @@ async function runPhase(block,mode,original,reset){
     }
     phase.operationWallMs=stamp()-started;
   }finally{
-    const stopAt=stamp();await endControl();phase.stopMs=stamp()-stopAt;
+    const stopAt=stamp();let closeError=null;
+    try{await endControl();}catch(e){closeError=e;report.cleanupFailed=true;}
+    phase.stopMs=stamp()-stopAt;
     phase.sessionWallMs=stamp()-started;phase.nodeCpuMs=Object.values(process.cpuUsage(cpu)).reduce((n,v)=>n+v,0)/1000;
     phase.workers=records.map(w=>({kind:w.kind,requests:w.requests,closed:w.closed,exitCode:w.exitCode,dispatchMs:w.dispatchMs,
       lifetimeMs:w.lifetimeMs??0,shutdownMs:w.shutdownMs??0,replyTimesMs:w.replyTimesMs}));
-    await flushResources(phase);activePhase=null;
-    // Keep only numeric sampler projection and fixed role, no PIDs or payloads.
-    phase.processes=phase.processes.map(p=>({kind:p.kind,resourceComplete:p.resourceComplete,cpuMs:p.cpuMs,
-      privateBytes:p.resources?.sampledPeakPrivateBytes??null,workingSetBytes:p.resources?.sampledPeakWorkingSetBytes??null}));
+    try{await flushResources(phase);}catch(e){closeError??=e;}
+    finally{activePhase=null;sanitizeProcesses(phase);}
     const count=k=>records.filter(r=>r.kind===k).length,requests=k=>records.filter(r=>r.kind===k).reduce((n,r)=>n+r.requests,0);
     const observes=mode==='l2'?(block.recovery?2:1):block.n+1;
     const targeted=mode==='l2'?(block.recovery?3:block.n+1):0;
@@ -303,7 +315,8 @@ async function runPhase(block,mode,original,reset){
         count('legacy')===0&&requests('l3')===observes*2&&requests('metadata')===observes*5+targeted*3&&frames.length===observes*5+targeted*3&&
         frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch)&&requests('l2')===targeted&&count('l2')===(mode==='l2'?(block.recovery?2:1):0))&&
       phase.rows.length===block.n;
-    phase.closed=records.every(w=>w.closed);
+    phase.closed=records.every(w=>w.closed)&&!report.cleanupFailed;
+    if(closeError)throw closeError;
   }
   const after=checkedState(await request('check'));
   check(after.target===reset.target,'target-handle-changed');assertTruth(after,await inspect(after),original,true);
@@ -411,9 +424,10 @@ try{
   report.fixtureClosed=fixtureClosed;report.fixtureExit=fixtureExit;
   const complete=report.status==='collected'&&report.phases.length===27&&
     report.phases.every(p=>p.closed&&p.protocolComplete&&p.providerTruth)&&fixtureClosed&&fixtureExit===0&&samplerClosed&&samplerExit===0&&!samplerBroken&&!report.cleanupFailed;
+  for(const phase of report.phases)sanitizeProcesses(phase);
   const rows=report.phases.flatMap(p=>p.rows);
   report.findings={falseAccept:rows.filter(r=>r.verdict==='false-accept').length,falseReject:rows.filter(r=>r.verdict==='false-reject').length,
-    unknown:rows.filter(r=>r.verdict==='unknown').length,resourceMissing:report.phases.reduce((n,p)=>n+(p.resourceCoverage?.total??0)-(p.resourceCoverage?.complete??0),0)};
+    unknown:rows.filter(r=>r.verdict==='unknown').length,resourceMissing:report.phases.reduce((n,p)=>n+(p.resourceCoverage?.total??p.processes.length)-(p.resourceCoverage?.complete??0),0)};
   const steady=report.phases.filter(p=>!p.recovery);
   report.status=complete?(report.findings.falseAccept===0&&report.findings.falseReject===0&&report.findings.resourceMissing===0&&steady.every(p=>p.rows.every(r=>r.verdict==='correct'))&&report.phases.filter(p=>p.recovery).every(p=>p.rows.every(r=>r.verdict==='correct'||r.truth==='readonly'&&r.verdict==='unknown'))?'pass':'completed-with-findings'):'incomplete';
   process.exitCode=report.status==='pass'?0:report.status==='completed-with-findings'?2:1;
