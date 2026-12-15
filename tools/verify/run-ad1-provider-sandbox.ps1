@@ -5,6 +5,7 @@ param(
     [string]$OutputRoot = 'M:\AI\CapriAD1Providers',
     [ValidateSet('all','edge','code')][string]$Provider = 'all',
     [switch]$IdentityStudy,
+    [switch]$L3Diagnostics,
     [switch]$NoPublish,
     [ValidateRange(60,3600)][int]$PublishTimeoutSeconds = 900
 )
@@ -103,12 +104,13 @@ try {
     $nodeTimer.Stop()
     @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
         archiveBytes = (Get-Item -LiteralPath $archive).Length
-        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy } |
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-provider-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $in 'provider.txt') -Value $Provider -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $in 'identity-study.txt') -Value $(if ($IdentityStudy) {'yes'} else {'no'}) -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $in 'l3-diagnostics.txt') -Value $(if ($L3Diagnostics) {'yes'} else {'no'}) -Encoding ASCII
     @'
 @echo off
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1

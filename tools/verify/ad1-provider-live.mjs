@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {createHash} from 'node:crypto';
 import {createInterface} from 'node:readline';
 import {createInterface as createPrompt} from 'node:readline/promises';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
@@ -24,8 +25,10 @@ const requestedProvider=readFileSync(path.join(input,'provider.txt'),'utf8').tri
 assert(['all','code','edge'].includes(requestedProvider),'Invalid provider scope');
 const studyFlag=readFileSync(path.join(input,'identity-study.txt'),'utf8').trim();assert(['yes','no'].includes(studyFlag));
 const identityStudy=studyFlag==='yes';
+const diagFlag=readFileSync(path.join(input,'l3-diagnostics.txt'),'utf8').trim();assert(['yes','no'].includes(diagFlag));
+const l3Diagnostics=diagFlag==='yes';
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -72,6 +75,92 @@ function checkedMetadata(value,hostPid,expected){
     assert.throws(()=>checkedMetadata(proof,'111',{...expected,[key]:'999'}),{safeCode:'metadata-owner'});
   assert.throws(()=>checkedMetadata({...proof,monitorReady:false},'111',expected),{code:'OBSERVATION_EVENT_PROOF_INVALID'});
 }
+
+const l3DiagnosticStages=['startup','before-read','root','walk-budget','walk-children','walk-limit','walk-parent','walk-runtime','element-rectangle','element-type','element-properties','element-pattern','element-ancestry','element-value','element-projection','surface','projection','read-incomplete','evidence','after-read','serialize','write'];
+const l3DiagnosticErrors=['budget','limit','element-not-available','invalid-operation','com-error','access-denied','other'];
+function instrumentL3(source){
+  const one=(s,a,b)=>{assert(s.split(a).length===2,'diagnostic anchor');return s.replace(a,()=>b);};
+  const mark=(stage,code)=>'PilotDiagStage="'+stage+'";'+code;
+  source=one(source,'    static bool pilotReadFailed;',String.raw`    static bool pilotReadFailed;
+    static string PilotDiagStage="startup",PilotDiagFirstStage=null,PilotDiagFirstError=null;
+    static void PilotDiagRemember(string category){
+        if(PilotDiagFirstStage==null){PilotDiagFirstStage=PilotDiagStage;PilotDiagFirstError=category;}
+    }
+    static string PilotDiagCategory(Exception e){
+        return e is ElementNotAvailableException?"element-not-available":
+            e is InvalidOperationException?"invalid-operation":
+            e is System.Runtime.InteropServices.COMException?"com-error":
+            e is UnauthorizedAccessException?"access-denied":"other";
+    }
+    static void PilotDiagReport(Exception e){
+        PilotDiagRemember(PilotDiagCategory(e));
+        Console.Error.WriteLine("AD1_L3_DIAG "+PilotDiagFirstStage+" "+PilotDiagFirstError);
+        Console.Error.Flush();
+    }`);
+  source=one(source,'        pilotReadFailed=false;', '        PilotDiagFirstStage=null;PilotDiagFirstError=null;PilotDiagStage="root";\n        pilotReadFailed=false;');
+  source=one(source,'        PilotCheck(root!=null);','        PilotDiagStage="root";PilotCheck(root!=null);');
+  source=one(source,'            PilotCheck(timer.ElapsedMilliseconds<timeoutMs);\n            var parent=queue.Dequeue();var children=PilotChildren(parent);\n            PilotCheck(children!=null&&children.Count<=limit-count&&timer.ElapsedMilliseconds<timeoutMs);',String.raw`            PilotDiagStage="walk-budget";if(timer.ElapsedMilliseconds>=timeoutMs)PilotDiagRemember("budget");
+            PilotCheck(timer.ElapsedMilliseconds<timeoutMs);
+            var parent=queue.Dequeue();PilotDiagStage="walk-children";var children=PilotChildren(parent);
+            if(children!=null&&children.Count>limit-count){PilotDiagStage="walk-limit";PilotDiagRemember("limit");}
+            else if(timer.ElapsedMilliseconds>=timeoutMs){PilotDiagStage="walk-budget";PilotDiagRemember("budget");}
+            PilotCheck(children!=null&&children.Count<=limit-count&&timer.ElapsedMilliseconds<timeoutMs);`);
+  source=one(source,'                PilotCheck(timer.ElapsedMilliseconds<timeoutMs);\n                PilotCheck(!pilotParents.ContainsKey(child));','                PilotDiagStage="walk-budget";if(timer.ElapsedMilliseconds>=timeoutMs)PilotDiagRemember("budget");\n                PilotCheck(timer.ElapsedMilliseconds<timeoutMs);\n                PilotDiagStage="walk-parent";PilotCheck(!pilotParents.ContainsKey(child));');
+  source=one(source,'        PilotCheck(timer.ElapsedMilliseconds<timeoutMs);\n    }\n    static AutomationElement PilotLocalParent','        PilotDiagStage="walk-budget";if(timer.ElapsedMilliseconds>=timeoutMs)PilotDiagRemember("budget");\n        PilotCheck(timer.ElapsedMilliseconds<timeoutMs);\n    }\n    static AutomationElement PilotLocalParent');
+  const start=source.indexOf('    static AutomationElementCollection PilotChildren('),end=source.indexOf('    static object PilotOptimizedRead()',start);
+  assert(start>=0&&end>start,'diagnostic helpers');
+  let helpers=source.slice(start,end);
+  helpers=helpers.replaceAll('catch{pilotReadFailed=true;throw;}','catch(Exception e){PilotDiagRemember(PilotDiagCategory(e));pilotReadFailed=true;throw;}');
+  source=source.slice(0,start)+helpers+source.slice(end);
+  source=one(source,'            PilotCheck(!pilotReadFailed);','            PilotDiagStage="read-incomplete";PilotCheck(!pilotReadFailed);');
+  const a=source.indexOf('static IEnumerable<AutomationElement> ObservedElements('),b=source.indexOf('static bool CommonDialogFilename(',a);
+  let walk=source.slice(a,b);
+  walk=one(walk,'{string id=RuntimeId(item);if(id.Length==0||seen.Add(id))yield return item;}','{PilotDiagStage="walk-runtime";string id=RuntimeId(item);if(id.Length==0||seen.Add(id))yield return item;}');
+  source=source.slice(0,a)+walk+source.slice(b);
+  const x=source.indexOf('if(action=="computer_state") {'),y=source.indexOf('var list=q.ContainsKey("keys")',x);
+  assert(x>=0&&y>x,'diagnostic read body');
+  let body=source.slice(x,y);
+  for(const [stage,code] of [
+    ['root','var window=PilotWindow();'],
+    ['element-rectangle','var current=item.Current;var box=PilotRectangle(item);'],
+    ['element-properties','if(current.IsPassword||current.IsOffscreen'],
+    ['element-type','var pilotType=PilotType(item);'],
+    ['element-pattern','bool editable=Editable(item);'],
+    ['element-ancestry','bool inPage=PilotInWebDocument(item,pageCache);'],
+    ['element-value','string value=documentAddress??'],
+    ['element-projection','var control=D("id",RuntimeId(item)'],
+    ['surface','var surfaces=Taskbars(window);'],
+    ['projection','var selectedControls=ObservationBudget(']
+  ])body=one(body,code,mark(stage,code));
+  body=one(body,'catch(ElementNotAvailableException){pilotReadFailed=true;} }','catch(ElementNotAvailableException e){PilotDiagRemember(PilotDiagCategory(e));pilotReadFailed=true;} }');
+  body=one(body,'catch(InvalidOperationException){pilotReadFailed=true;} catch(ElementNotAvailableException){pilotReadFailed=true;}','catch(InvalidOperationException e){PilotDiagRemember(PilotDiagCategory(e));pilotReadFailed=true;} catch(ElementNotAvailableException e){PilotDiagRemember(PilotDiagCategory(e));pilotReadFailed=true;}');
+  source=source.slice(0,x)+body+source.slice(y);
+  const m=source.lastIndexOf('[STAThread] static void Main(string[] args){');
+  assert(m>=0,'diagnostic entry');let main=source.slice(m);
+  main=one(main,'                seq=next;\n                PilotWindow();','                seq=next;\n                PilotDiagStage="before-read";PilotDiagFirstStage=null;PilotDiagFirstError=null;\n                PilotWindow();');
+  main=one(main,'                if(evidence)result=ObservationL2.Attach(result);','                PilotDiagStage="evidence";if(evidence)result=ObservationL2.Attach(result);');
+  main=one(main,'                PilotWindow();\n                Console.WriteLine(seq.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+json.Serialize(result));\n                Console.Out.Flush();','                PilotDiagStage="after-read";PilotWindow();\n                PilotDiagStage="serialize";var frame=seq.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+json.Serialize(result);\n                PilotDiagStage="write";Console.WriteLine(frame);Console.Out.Flush();');
+  main=one(main,'        }catch{Environment.ExitCode=1;}','        }catch(Exception e){if(!l2)PilotDiagReport(e);Environment.ExitCode=1;}');
+  return source.slice(0,m)+main;
+}
+function parseL3Diagnostic(line){
+  const match=/^AD1_L3_DIAG ([a-z-]+) ([a-z-]+)$/.exec(line);
+  return match&&l3DiagnosticStages.includes(match[1])&&l3DiagnosticErrors.includes(match[2])?{stage:match[1],error:match[2]}:null;
+}
+async function diagnosticReceipt(original,csc,references){
+  const source=path.join(original.directory,'ResidentObservation.cs');
+  const generated=instrumentL3(readFileSync(source,'utf8'));
+  // Separate directory/artifact; keep the original candidate intact.
+  const directory=path.join(path.dirname(original.directory),'l3-diagnostic');mkdirSync(directory);
+  const filenames=['ResidentObservation.cs','ObservationParentGuard.cs','ObservationForegroundMonitor.cs','ObservationL2.cs'];
+  writeFileSync(path.join(directory,filenames[0]),generated);
+  for(const name of filenames.slice(1))writeFileSync(path.join(directory,name),readFileSync(path.join(original.directory,name)));
+  const executable=path.join(directory,'Capri.ResidentObservation.exe');
+  await exec(csc,['/nologo','/target:exe','/platform:x64','/optimize+','/out:'+executable,...references,...filenames.map(n=>path.join(directory,n))],{windowsHide:true,timeout:20000,maxBuffer:65536});
+  const hash=v=>createHash('sha256').update(v).digest('hex');
+  return Object.freeze({...original,directory,executable,sourceSha256:hash(generated),executableSha256:hash(readFileSync(executable))});
+}
+
 function spawnMeasured(file,args,opts){
   const metadata=args[0]==='--metadata-event';
   check(allowed(),'spawn-not-armed');
@@ -80,7 +169,11 @@ function spawnMeasured(file,args,opts){
   if(!(metadata||(args[0]==='--l3-evidence'&&args[1]===identity.windowId&&args[2]===identity.processId&&args[3]===identity.startedAtTicks))){forbiddenDispatches++;throw Object.assign(Error('forbidden-worker'),{safeCode:'forbidden-worker'});}
   const child=spawn(file,args,opts),record={kind:metadata?'metadata':'l3',requests:0,replies:0,closed:false,exitCode:null};records.push(record);
   const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{record.requests++;return write(...a);};
-  child.once('close',code=>{record.closed=true;record.exitCode=code;});
+  let diagnosticText='',diagnosticInvalid=false;
+  if(l3Diagnostics&&!metadata)child.stderr.on('data',chunk=>{if(diagnosticText.length+chunk.length>256){diagnosticInvalid=true;return;}diagnosticText+=chunk.toString('utf8');});
+  child.once('close',code=>{record.closed=true;record.exitCode=code;
+    if(l3Diagnostics&&!metadata&&diagnosticText){const d=diagnosticInvalid?null:parseL3Diagnostic(diagnosticText.replace(/\r?\n$/,''));if(d)record.l3Failure=d;else record.diagnosticRejected=true;}
+  });
   let buffered='';
   child.stdout.on('data',chunk=>{
     buffered+=typeof chunk==='string'?chunk:chunk.toString('utf8');
@@ -284,6 +377,7 @@ try{
   let candidateError=false;try{receipt=buildResidentObservation(root,path.join(folder,'candidate'));}catch{candidateError=true;}
   const results=await builds;report.buildMs=performance.now()-at;report.buildResults={candidate:!candidateError,stock:results[0].status,guard:results[1].status};
   check(!candidateError&&results.every(r=>r.status==='fulfilled'),'parallel-build-failed');
+  if(l3Diagnostics){report.originalCandidateSha256=receipt.executableSha256;const diagAt=performance.now();receipt=await diagnosticReceipt(receipt,csc,references);report.diagnosticBuildMs=performance.now()-diagAt;}
   report.candidateSha256=receipt.executableSha256;
   mkdirSync('C:\\AD1\\fixture\\AD1-Synthetic-Workspace',{recursive:true});mkdirSync('C:\\AD1\\code-profile\\User',{recursive:true});
   writeFileSync('C:\\AD1\\fixture\\index.html','<!doctype html><meta charset="utf-8"><title>AD1 Synthetic Provider</title><h1>AD1 Synthetic Provider</h1><button id="sample-button">Fixture button</button><label>Fixture input <input id="sample-input" value="synthetic"></label><label>Read only <input readonly value="synthetic"></label><label>Secret fixture <input type="password" value="dummy"></label>');
