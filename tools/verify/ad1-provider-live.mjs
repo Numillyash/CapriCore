@@ -6,6 +6,7 @@ import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash,randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
+import {identitySnapshot,makeBaseline,classifyVirtual,evaluateMutation,mutationPlan} from './ad1-virtual-identity.mjs';
 import {createInterface} from 'node:readline';
 import {createInterface as createPrompt} from 'node:readline/promises';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
@@ -39,7 +40,7 @@ const dynamicFlag=readFileSync(path.join(input,'dynamic-study.txt'),'utf8').trim
 const dynamicStudy=dynamicFlag==='yes';assert(!dynamicStudy||(requestedProvider==='edge'&&identityStudy&&!reliabilityStudy&&!l3Diagnostics));
 let activeDiagnostics=l3Diagnostics;
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,originalStartupStudy,dynamicStudy,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,originalStartupStudy,dynamicStudy,...(dynamicStudy?{dynamicMethodology:2}:{}),cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -274,16 +275,18 @@ async function collectStudy(row,first){
     const next=index===0?initial:studySnapshot(await command('inspect-identity',10000));
     await proof();
     const compared=studyCompare(initial,next,selected);
-    row.identitySamples.push({attempt:index+1,elapsedMs:index===0?first.elapsedMs:performance.now()-at,
+    row.identitySamples.push({attempt:index+1,sampleRole:index===0?'baseline':'repeat',elapsedMs:index===0?first.elapsedMs:performance.now()-at,
       traversalComplete:next.s.traversalComplete,visited:next.s.visited,staleElements:next.s.staleElements,staleBranches:next.s.staleBranches,
       duplicateRuntimeIds:[...next.multiplicity.values()].filter(n=>n>1).length,
       sameRoot:initial.s.rootRuntime===next.s.rootRuntime,...compared});
   }
-  row.identityStudyComplete=row.identitySamples.length===3&&row.identitySamples.every(s=>s.traversalComplete&&s.sameRoot&&s.stable===s.selected&&s.selected>0);
+  const valid=s=>s.traversalComplete&&s.sameRoot&&s.stable===s.selected&&s.selected>0;
+  row.identityRepeatCount=row.identitySamples.filter(s=>s.sampleRole==='repeat').length;
+  row.identityRepeatPasses=row.identitySamples.filter(s=>s.sampleRole==='repeat'&&valid(s)).length;
+  row.identityStudyComplete=row.identitySamples.length===3&&valid(row.identitySamples[0])&&row.identityRepeatCount===2&&row.identityRepeatPasses===2;
 }
 
 
-const mutationPlan=['stable','move','rename','duplicate','reparent','replace','remove'];
 // Fixed synthetic DOM; no user input, no remote access, no arbitrary code or commands.
 function fixtureHtml(nonce){
   return '<!doctype html><meta charset="utf-8"><title>AD1 Synthetic Provider</title>'+
@@ -294,30 +297,43 @@ function fixtureHtml(nonce){
 }
 async function browserFixture(nonce){
   const a=document.getElementById('a'),b=document.getElementById('b');
-  const original=document.getElementById('sample-button');let target=original,duplicate=null,last=0;
+  const template=document.getElementById('sample-button').cloneNode(true);
+  let target=document.getElementById('sample-button'),original=target,last=0;
+  let before=null;
+  const rectOf=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+  const capture=()=>({markup:target.outerHTML,parent:target.parentElement,rect:rectOf(target)});
+  before=capture();
   async function poll(){
     try{
       const response=await fetch('/state/'+nonce,{cache:'no-store'}),s=await response.json();
       if(s.seq===last+1){
-        switch(s.operation){
-          case 'stable':break;
-          case 'move':target.style.marginLeft='100px';break;
-          case 'rename':target.textContent='AD1 Virtual Renamed';break;
-          case 'duplicate':duplicate=target.cloneNode(true);duplicate.removeAttribute('id');a.appendChild(duplicate);break;
-          case 'reparent':duplicate.remove();duplicate=null;b.appendChild(target);break;
-          case 'replace':{const replacement=target.cloneNode(true);target.replaceWith(replacement);target=replacement;break;}
-          case 'remove':target.remove();break;
-          default:return;
+        if(s.operation==='reset'){
+          a.replaceChildren();b.replaceChildren();
+          target=template.cloneNode(true);a.appendChild(target);original=target;before=capture();
+        }else{
+          before=capture();
+          switch(s.operation){
+            case 'stable':break;
+            case 'move':target.style.marginLeft='100px';break;
+            case 'rename':target.textContent='AD1 Virtual Renamed';break;
+            case 'duplicate':{const duplicate=target.cloneNode(true);duplicate.removeAttribute('id');a.appendChild(duplicate);break;}
+            case 'reparent':b.appendChild(target);break;
+            case 'replace':{const replacement=target.cloneNode(true);target.replaceWith(replacement);target=replacement;break;}
+            case 'remove':target.remove();break;
+            default:return;
+          }
         }
         last=s.seq;
       }
       if(s.seq===last){
-        const nodes=[...document.querySelectorAll('button')],rect=target.getBoundingClientRect();
+        const nodes=[...document.querySelectorAll('button')],rect=rectOf(target);
         await fetch('/ack/'+nonce,{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({seq:last,attached:target.isConnected,originalAttached:original.isConnected,
             sameInstance:target===original,count:nodes.length,parent:target.parentElement?.id??'none',
             renamed:target.textContent==='AD1 Virtual Renamed',moved:target.style.marginLeft==='100px',
-            visible:target.isConnected&&rect.width>0&&rect.height>0})});
+            visible:target.isConnected&&rect[2]>0&&rect[3]>0,
+            markupSame:target.outerHTML===before.markup,parentSame:target.parentElement===before.parent,
+            geometrySame:rect.every((v,i)=>Math.abs(v-before.rect[i])<=0.5)})});
       }
     }catch{}
     setTimeout(poll,100);
@@ -357,54 +373,71 @@ async function startFixtureServer(){
   }};
 }
 function expectedDom(operation,ack){
-  const removed=operation==='remove',replaced=['replace','remove'].includes(operation);
-  return ack.attached===!removed&&ack.originalAttached===!replaced&&ack.sameInstance===!replaced&&
+  const removed=operation==='remove',replaced=operation==='replace';
+  return ack.attached===!removed&&ack.originalAttached===!(removed||replaced)&&ack.sameInstance===!replaced&&
     ack.count===(removed?0:operation==='duplicate'?2:1)&&
-    ack.parent===(removed?'none':['reparent','replace'].includes(operation)?'b':'a')&&
-    ack.renamed===!['stable','move'].includes(operation)&&ack.moved===(operation!=='stable')&&ack.visible===!removed;
+    ack.parent===(removed?'none':operation==='reparent'?'b':'a')&&
+    ack.renamed===(operation==='rename')&&ack.moved===(operation==='move')&&ack.visible===!removed&&
+    ack.markupSame===!['move','rename'].includes(operation)&&
+    ack.parentSame===!['reparent','remove'].includes(operation)&&
+    (!['reset','stable','replace'].includes(operation)||ack.geometrySame===true)&&
+    (operation!=='move'||ack.geometrySame===false);
 }
-function virtualProjection(snapshot,baseline,operation){
-  const items=snapshot.s.items.filter(i=>i.fixture==='target'||i.fixture==='renamed');
-  const originalCount=snapshot.multiplicity.get(baseline.runtime)??0;
-  const same=items.filter(i=>i.runtime===baseline.runtime);
-  const x=same.length===1?same[0]:null;
-  const identitySame=!!x&&originalCount===1&&x.chain===baseline.chain&&
-    ['type','samePid','nativeHandle','automationIdPresent','supported','password'].every(k=>x[k]===baseline[k]);
-  const complete=snapshot.s.traversalComplete&&snapshot.s.rootRuntime===baseline.chain.split('/')[1];
-  const geometryChanged=!!x&&(Math.abs(x.left-baseline.left)>10||Math.abs(x.top-baseline.top)>10);
-  const markerCorrect=items.every(i=>i.fixture===(['stable','move'].includes(operation)?'target':'renamed'));
-  const structureCorrect=complete&&markerCorrect&&items.length===(operation==='remove'?0:operation==='duplicate'?2:1)&&
-    items.every(i=>i.samePid&&!i.nativeHandle&&i.supported&&!i.password&&i.enabled&&!i.offscreen&&snapshot.multiplicity.get(i.runtime)===1);
-  // A deliberately conservative experimental decision, not a production binding.
-  const projectedMatch=structureCorrect&&items.length===1&&identitySame;
-  return {traversalComplete:complete,fixtureCount:items.length,originalCount,identitySame,geometryChanged,structureCorrect,projectedMatch};
+function markerItems(s){return s.items.filter(i=>i.fixture==='target'||i.fixture==='renamed');}
+function fixtureCoverage(operation,s){
+  if(s.kind!=='inspect'||!s.traversalComplete)return false;
+  const items=markerItems(s);
+  return items.length===(operation==='remove'?0:operation==='duplicate'?2:1)&&
+    items.every(i=>i.fixture===(operation==='rename'?'renamed':'target')&&i.samePid&&!i.nativeHandle&&i.supported&&!i.password&&i.enabled&&!i.offscreen&&i.geometryValid);
+}
+async function freshDynamic(){
+  await proof();const startedAt=performance.now();
+  const raw=await command('inspect-dynamic',10000);
+  await proof();const completedAt=performance.now();
+  if(raw.kind!=='inspect-error')studySnapshot(raw);
+  return {raw,view:identitySnapshot(raw,startedAt,completedAt)};
 }
 let fixture;
 async function collectDynamic(row,first){
-  const baseline=studySnapshot(first);
-  const candidates=baseline.s.items.filter(i=>i.fixture==='target');
+  const initial=studySnapshot(first);
+  const candidates=initial.s.items.filter(i=>i.fixture==='target');
   const selected=rawSecond.untrustedControls.filter(c=>c.type==='ControlType.Button'&&c.untrustedName==='AD1 Virtual Target'&&c.pageContent===true&&!Object.hasOwn(c,'surface'));
-  row.dynamicBaseline=baseline.s.traversalComplete&&candidates.length===1&&selected.length===1&&
-    selected[0].id===candidates[0].runtime&&baseline.multiplicity.get(candidates[0].runtime)===1;
+  row.dynamicBaseline=initial.s.traversalComplete&&candidates.length===1&&selected.length===1&&
+    selected[0].id===candidates[0].runtime&&initial.multiplicity.get(candidates[0].runtime)===1;
   check(row.dynamicBaseline,'dynamic-baseline');
-  row.dynamicSamples=[];
-  for(const [index,operation] of mutationPlan.entries()){
+  row.dynamicSamples=[];let seq=0;
+  for(const operation of mutationPlan){
+    const sample={operation,baselineConfirmed:false,domConfirmed:false,structureCorrect:false,expected:false};
+    row.dynamicSamples.push(sample);
+    const at=performance.now();
+    // Fresh DOM instance and a new independent UIA baseline for EVERY case.
+    await proof();const reset=await fixture.step('reset',++seq);
+    check(expectedDom('reset',reset),'fixture-reset-ground-truth');
+    await delay(350,undefined,{signal});
+    const before=await freshDynamic();
+    const targets=before.raw.kind==='inspect'?markerItems(before.raw):[];
+    const baseline=targets.length===1&&fixtureCoverage('stable',before.raw)?makeBaseline(before.view,targets[0].runtime):null;
+    sample.baselineConfirmed=!!baseline;
+    if(!baseline){
+      sample.classification=before.view.providerError?'provider-error':!before.view.complete?'incomplete':'stale';
+      sample.finding='baseline-coverage';sample.elapsedMs=performance.now()-at;continue;
+    }
     await proof();
-    const ack=await fixture.step(operation,index+1);
-    check(expectedDom(operation,ack),'fixture-dom-ground-truth');
-    // Let accessibility events propagate; no retry on mismatch.
-    await delay(350,undefined,{signal});await proof();
-    const at=performance.now(),sample=studySnapshot(await command('inspect-dynamic',10000));
-    await proof();
-    const measured=virtualProjection(sample,candidates[0],operation);
-    const shouldMatch=['stable','move','rename'].includes(operation);
-    // Duplicate, reparent, replacement and removal must never be treated as
-    // the initial unique target. A false match is an explicit finding.
-    const expected=measured.structureCorrect&&measured.projectedMatch===shouldMatch&&
-      (operation!=='move'||measured.geometryChanged);
-    row.dynamicSamples.push({operation,elapsedMs:performance.now()-at,domConfirmed:true,...measured,expected});
+    const ack=await fixture.step(operation,++seq);
+    sample.domConfirmed=expectedDom(operation,ack);
+    if(!sample.domConfirmed){sample.classification='stale';sample.finding='dom-ground-truth';sample.elapsedMs=performance.now()-at;continue;}
+    await delay(350,undefined,{signal});
+    const after=await freshDynamic();
+    const decision=classifyVirtual(baseline,after.view);
+    // Operation-dependent logic is exclusively in coverage and evaluation.
+    const coverage=fixtureCoverage(operation,after.raw);
+    Object.assign(sample,decision,{structureCorrect:coverage,traversalComplete:after.view.complete===true,
+      fixtureCount:after.raw.kind==='inspect'?markerItems(after.raw).length:0,
+      replacementInPlace:operation==='replace'&&ack.markupSame&&ack.parentSame&&ack.geometrySame&&ack.sameInstance===false,
+      ...evaluateMutation(operation,decision,coverage),elapsedMs:performance.now()-at});
   }
-  row.dynamicStudyComplete=row.dynamicSamples.length===mutationPlan.length&&row.dynamicSamples.every(s=>s.expected);
+  row.dynamicCoverageComplete=row.dynamicSamples.length===mutationPlan.length&&row.dynamicSamples.every(s=>s.baselineConfirmed&&s.domConfirmed&&s.structureCorrect&&s.traversalComplete&&!['incomplete','stale','provider-error'].includes(s.classification));
+  row.dynamicStudyComplete=row.dynamicCoverageComplete&&row.dynamicSamples.every(s=>s.expected);
 }
 
 async function runCase(app,trial=0,settleMs=0){

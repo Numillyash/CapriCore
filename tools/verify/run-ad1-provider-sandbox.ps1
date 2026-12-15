@@ -36,7 +36,9 @@ try {
         'tools/verify/ad1-provider-guest.ps1',
         'tools/verify/ad1-provider-live.mjs',
         'tools/verify/native/AD1ProviderGuard.cs',
-        'tools/verify/publish-ad1-provider-report.mjs'
+        'tools/verify/publish-ad1-provider-report.mjs',
+        'tools/verify/ad1-virtual-identity.mjs',
+        'tests/ad1-virtual-identity.test.mjs'
     )
     $unexpected = @($changed | Where-Object { $_ -cnotin $allowedChanges })
     if ($unexpected.Count -ne 0) {
@@ -112,7 +114,7 @@ try {
     $nodeTimer.Stop()
     @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
         archiveBytes = (Get-Item -LiteralPath $archive).Length
-        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2; startupStudy = [bool]$StartupStudy; originalStartupStudy = [bool]$OriginalStartupStudy; dynamicStudy = [bool]$DynamicStudy } |
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2; startupStudy = [bool]$StartupStudy; originalStartupStudy = [bool]$OriginalStartupStudy; dynamicStudy = [bool]$DynamicStudy; dynamicMethodology = $(if ($DynamicStudy) {2} else {0}) } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-provider-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII

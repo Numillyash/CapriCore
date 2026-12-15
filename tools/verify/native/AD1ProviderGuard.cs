@@ -114,14 +114,19 @@ internal static class AD1ProviderGuard {
                         inspectStage="element-runtime";
                         var runtime=Runtime(e);
                         if(study&&runtime!=localRuntime){staleElements++;return;}
-                        string fixture=null;double left=0,top=0;
+                        string fixture=null,name=null,automationId=null;double left=0,top=0,width=0,height=0;bool geometryValid=false;
                         if(dynamicStudy&&button){
-                            string name=x.Name;
+                            name=x.Name;automationId=x.AutomationId;
+                            if(name!=null&&name.Length>512)name=null;
+                            if(automationId!=null&&automationId.Length>256)automationId=null;
                             if(name=="AD1 Virtual Target")fixture="target";
                             else if(name=="AD1 Virtual Renamed")fixture="renamed";
-                            if(fixture!=null){var rect=x.BoundingRectangle;left=rect.Left;top=rect.Top;}
+                            var rect=x.BoundingRectangle;
+                            geometryValid=!rect.IsEmpty&&rect.Width>0&&rect.Height>0&&
+                                new[]{rect.Left,rect.Top,rect.Width,rect.Height}.All(v=>!Double.IsNaN(v)&&!Double.IsInfinity(v));
+                            if(geometryValid){left=rect.Left;top=rect.Top;width=rect.Width;height=rect.Height;}
                         }
-                        var sample=new{runtime=runtime,chain=study?chain:null,fixture=fixture,left=left,top=top,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
+                        var sample=new{runtime=runtime,chain=study?chain:null,fixture=fixture,name=name,automationId=automationId,left=left,top=top,width=width,height=height,geometryValid=geometryValid,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
                             samePid=x.ProcessId==(int)pid,nativeHandle=x.NativeWindowHandle!=0,automationIdPresent=!String.IsNullOrEmpty(x.AutomationId),
                             supported=has,password=x.IsPassword,enabled=x.IsEnabled,offscreen=x.IsOffscreen};
                         if(!String.IsNullOrEmpty(runtime))items.Add(sample);
