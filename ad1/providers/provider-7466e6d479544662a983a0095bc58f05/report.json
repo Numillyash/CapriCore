@@ -1,0 +1,575 @@
+{
+  "schema": 1,
+  "sourceCommit": "94ef7a9e8fae8f96d412dbc65a1f90576bbc900e",
+  "environment": "windows-sandbox",
+  "scope": "actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only",
+  "status": "completed-with-findings",
+  "requestedProvider": "code",
+  "identityStudy": true,
+  "l3Diagnostics": false,
+  "reliabilityStudy": true,
+  "startupStudy": true,
+  "originalStartupStudy": true,
+  "cases": [
+    {
+      "app": "code",
+      "pass": false,
+      "status": "incomplete",
+      "trial": 1,
+      "artifactMode": "original",
+      "candidateSha256": "853c152730fa4d31014e600a5a17b8f31da077bfdd50ed0b4b37cdf27360e892",
+      "settleMs": 1000,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 9
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 1011.6109999999999,
+      "observeAttemptMs": 3002.0899999999992,
+      "failedStage": "code-observe",
+      "reason": "provider-stage-failed",
+      "errorCode": "OBSERVATION_READ_FAILED",
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 1,
+          "replies": 0,
+          "closed": true,
+          "exitCode": 1
+        }
+      ],
+      "proofs": 1,
+      "evidenceCounts": [],
+      "forbiddenDispatches": 0,
+      "protocolComplete": false,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": true,
+      "status": "collected",
+      "trial": 2,
+      "artifactMode": "original",
+      "candidateSha256": "853c152730fa4d31014e600a5a17b8f31da077bfdd50ed0b4b37cdf27360e892",
+      "settleMs": 3000,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 10
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 3021.2008000000005,
+      "observeMs": 4032.1605,
+      "observeAttemptMs": 4032.1652000000013,
+      "l3": {
+        "controls": 108,
+        "truncated": false,
+        "button": 46,
+        "edit": 1,
+        "independentMatches": 47,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 14,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "l3Observed": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1628.0302999999985,
+          "status": "collected"
+        }
+      ],
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 195,
+        "bounded": false,
+        "elapsedMs": 1615,
+        "staleElements": 0,
+        "staleBranches": 0,
+        "traversalComplete": true,
+        "counts": {
+          "button": 49,
+          "edit": 1,
+          "nested": 50,
+          "samePid": 50,
+          "nativeHandle": 0,
+          "automationId": 0,
+          "pattern": 31,
+          "password": 0
+        }
+      },
+      "identitySamples": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1615,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 1294.2572,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 1260.7348999999995,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        }
+      ],
+      "identityStudyComplete": true,
+      "sampleCoverage": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": true,
+      "status": "collected",
+      "trial": 3,
+      "artifactMode": "original",
+      "candidateSha256": "853c152730fa4d31014e600a5a17b8f31da077bfdd50ed0b4b37cdf27360e892",
+      "settleMs": 3000,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 12
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 3017.5153000000028,
+      "observeMs": 4575.215500000006,
+      "observeAttemptMs": 4575.216900000007,
+      "l3": {
+        "controls": 108,
+        "truncated": false,
+        "button": 46,
+        "edit": 1,
+        "independentMatches": 47,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 14,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "l3Observed": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1662.8165999999983,
+          "status": "collected"
+        }
+      ],
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 195,
+        "bounded": false,
+        "elapsedMs": 1650,
+        "staleElements": 0,
+        "staleBranches": 0,
+        "traversalComplete": true,
+        "counts": {
+          "button": 49,
+          "edit": 1,
+          "nested": 50,
+          "samePid": 50,
+          "nativeHandle": 0,
+          "automationId": 0,
+          "pattern": 31,
+          "password": 0
+        }
+      },
+      "identitySamples": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1650,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 1249.5854000000036,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 1170.3684999999969,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        }
+      ],
+      "identityStudyComplete": true,
+      "sampleCoverage": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": false,
+      "status": "collected",
+      "trial": 4,
+      "artifactMode": "original",
+      "candidateSha256": "853c152730fa4d31014e600a5a17b8f31da077bfdd50ed0b4b37cdf27360e892",
+      "settleMs": 1000,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 13
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 1006.4343000000008,
+      "observeMs": 4483.941599999998,
+      "observeAttemptMs": 4483.944299999996,
+      "l3": {
+        "controls": 106,
+        "truncated": false,
+        "button": 44,
+        "edit": 1,
+        "independentMatches": 44,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 14,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "l3Observed": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1384.5571999999956,
+          "status": "collected"
+        }
+      ],
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 195,
+        "bounded": false,
+        "elapsedMs": 1376,
+        "staleElements": 0,
+        "staleBranches": 0,
+        "traversalComplete": true,
+        "counts": {
+          "button": 49,
+          "edit": 1,
+          "nested": 50,
+          "samePid": 50,
+          "nativeHandle": 0,
+          "automationId": 0,
+          "pattern": 31,
+          "password": 0
+        }
+      },
+      "identitySamples": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1376,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 45,
+          "stable": 44,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 1,
+          "scanUncovered": 0,
+          "baselineAbsent": 1,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 1174.8153999999995,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 45,
+          "stable": 44,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 1,
+          "scanUncovered": 0,
+          "baselineAbsent": 1,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 1027.5602,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 45,
+          "stable": 44,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 1,
+          "scanUncovered": 0,
+          "baselineAbsent": 1,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        }
+      ],
+      "identityStudyComplete": false,
+      "sampleCoverage": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    }
+  ],
+  "buildMs": 562.9826,
+  "buildResults": {
+    "candidate": true,
+    "stock": "fulfilled",
+    "guard": "fulfilled"
+  },
+  "originalCandidateSha256": "853c152730fa4d31014e600a5a17b8f31da077bfdd50ed0b4b37cdf27360e892",
+  "candidateSha256": "853c152730fa4d31014e600a5a17b8f31da077bfdd50ed0b4b37cdf27360e892",
+  "startupSummary": [
+    {
+      "settleMs": 1000,
+      "planned": 2,
+      "attempted": 2,
+      "l3Successes": 1,
+      "identityPasses": 0,
+      "strictPasses": 0
+    },
+    {
+      "settleMs": 3000,
+      "planned": 2,
+      "attempted": 2,
+      "l3Successes": 2,
+      "identityPasses": 2,
+      "strictPasses": 2
+    }
+  ]
+}

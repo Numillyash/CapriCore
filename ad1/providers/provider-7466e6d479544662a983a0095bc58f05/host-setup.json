@@ -1,0 +1,23 @@
+﻿{
+    "requestedProvider":  "code",
+    "sourceCommit":  "94ef7a9e8fae8f96d412dbc65a1f90576bbc900e",
+    "startupStudy":  true,
+    "originalStartupStudy":  true,
+    "nodeCopyMs":  63,
+    "appStageMs":  2541,
+    "archiveMs":  1314,
+    "reliabilityStudy":  true,
+    "l3Diagnostics":  false,
+    "archiveBytes":  37301229,
+    "identityStudy":  true,
+    "apps":  [
+                 {
+                     "name":  "code",
+                     "executable":  "Code.exe",
+                     "version":  "1.150.0",
+                     "sub":  "c1c08d4bc3",
+                     "sha256":  "5e7b5ef5514e5cbfe6011e374bc897f5f9afa7a6f4f05fadad9fc74036fc07f1"
+                 }
+             ],
+    "publicationProtocol":  2
+}

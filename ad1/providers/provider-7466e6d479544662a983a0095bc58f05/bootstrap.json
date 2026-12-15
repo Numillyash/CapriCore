@@ -1,0 +1,12 @@
+﻿{
+    "elapsedMs":  70372,
+    "exitCode":  2,
+    "stage":  "finished",
+    "timingsMs":  {
+                      "applicationCopy":  10082,
+                      "extract":  1252,
+                      "archiveCopy":  39
+                  },
+    "errorType":  "",
+    "status":  "finished"
+}
