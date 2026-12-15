@@ -35,9 +35,17 @@ try {
     $out = Join-Path $run 'output'
     New-Item -ItemType Directory -Path $in,$out | Out-Null
     $archive = Join-Path $in 'source.zip'
-    git archive --format=zip --output=$archive $head
+    $archiveTimer = [System.Diagnostics.Stopwatch]::StartNew()
+    git archive --format=zip -1 --output=$archive $head
     if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+    $archiveTimer.Stop()
+    $nodeTimer = [System.Diagnostics.Stopwatch]::StartNew()
     Copy-Item -LiteralPath $Node -Destination (Join-Path $in 'node.exe')
+    $nodeTimer.Stop()
+    @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
+        archiveBytes = (Get-Item -LiteralPath $archive).Length
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-l2-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
     @'
@@ -46,6 +54,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1
 echo.
 pause
 '@ | Set-Content -LiteralPath (Join-Path $in 'START.cmd') -Encoding ASCII
+    @'
+$ErrorActionPreference = 'Stop'
+$desktop = [Environment]::GetFolderPath('DesktopDirectory')
+if (-not $desktop -or -not (Test-Path -LiteralPath $desktop -PathType Container)) {
+    throw 'Sandbox desktop directory unavailable'
+}
+Copy-Item -LiteralPath 'C:\AD1Input\START.cmd' -Destination (Join-Path $desktop 'START AD1 L2.cmd') -Force
+'@ | Set-Content -LiteralPath (Join-Path $in 'prepare-desktop.ps1') -Encoding ASCII
     $inputXml = [System.Security.SecurityElement]::Escape($in)
     $outputXml = [System.Security.SecurityElement]::Escape($out)
     $wsb = Join-Path $run 'AD1-L2.wsb'
@@ -61,9 +77,14 @@ pause
     <MappedFolder><HostFolder>$inputXml</HostFolder><SandboxFolder>C:\AD1Input</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>$outputXml</HostFolder><SandboxFolder>C:\AD1Output</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\prepare-desktop.ps1</Command>
+  </LogonCommand>
 </Configuration>
 "@ | Set-Content -LiteralPath $wsb -Encoding UTF8
     Write-Host "Report directory: $out"
-    Write-Host "Inside Sandbox: Explorer > This PC > C: > AD1Input > START.cmd (double-click)."
+    Write-Host "Host preparation: archive $($archiveTimer.ElapsedMilliseconds) ms; Node copy $($nodeTimer.ElapsedMilliseconds) ms."
+    Write-Host "Inside Sandbox: double-click START AD1 L2.cmd on the desktop (fallback: C:\AD1Input\START.cmd)."
+    Write-Host "The actual fixture still requires manual START L2 BUTTON."
     Start-Process -FilePath $sandbox.Source -ArgumentList ('"' + $wsb + '"')
 } finally { Pop-Location }

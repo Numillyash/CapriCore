@@ -2,7 +2,7 @@
 // Native live safety qualification, not a performance benchmark.
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {spawn,execFileSync,execFile} from 'node:child_process';
+import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createInterface} from 'node:readline';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
@@ -12,7 +12,7 @@ import {ComputerControl} from '../../apps/desktop/computer-control.mjs';
 import {NativeObservationBackend,parseEventForegroundProof} from '../../integrations/desktop-actions/observation-backend.mjs';
 import {buildResidentObservation,verifyResidentObservation,observationCompiler} from '../../integrations/desktop-actions/observation-provision.mjs';
 import {NativeEscapeStop} from '../../apps/desktop/native-escape-stop.mjs';
-import {ensureDesktopActions} from '../../integrations/desktop-actions/provision.mjs';
+// Stock Escape bridge is built in a separate build-only Node child.
 
 const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const input='C:\\AD1Input',output='C:\\AD1Output';
@@ -232,11 +232,37 @@ async function runCase(name,expectedMatch){
 }
 try{
   stage='build';const folder=path.join(root,'.runtime','ad1-l2-test');mkdirSync(folder,{recursive:true});
-  mkdirSync(path.join(root,'.runtime','tmp'),{recursive:true});ensureDesktopActions(root);
-  receipt=buildResidentObservation(root,path.join(folder,'candidate'));
+  mkdirSync(path.join(root,'.runtime','tmp'),{recursive:true});
   const {csc,references}=observationCompiler();exe=path.join(folder,'AD1L2Fixture.exe');
-  execFileSync(csc,['/nologo','/target:exe','/platform:x64','/optimize+','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',...references,
-    '/out:'+exe,path.join(root,'tools/verify/native/AD1L2Fixture.cs')],{windowsHide:true,stdio:'pipe',timeout:20000});
+  // Same fresh guest sources and compiler. Separate output directories;
+  // no cached executables and no native helper execution until every build succeeds.
+  const buildAt=performance.now();
+  report.buildTimingMs={};
+  const timedBuild=async(name,file,args,options)=>{
+    const at=performance.now();
+    try{await exec(file,args,options);}
+    finally{report.buildTimingMs[name]=performance.now()-at;}
+  };
+  const builds=Promise.allSettled([
+    timedBuild('stock',process.execPath,['--input-type=module','-e',
+      'import {ensureDesktopActions} from "./integrations/desktop-actions/provision.mjs"; ensureDesktopActions(process.argv[1]);',root],
+      {cwd:root,windowsHide:true,timeout:30000,maxBuffer:65536}),
+    timedBuild('fixture',csc,['/nologo','/target:exe','/platform:x64','/optimize+','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',...references,
+      '/out:'+exe,path.join(root,'tools/verify/native/AD1L2Fixture.cs')],
+      {windowsHide:true,timeout:20000,maxBuffer:65536})
+  ]);
+  let candidateError=null;
+  const candidateAt=performance.now();
+  try{receipt=buildResidentObservation(root,path.join(folder,'candidate'));}
+  catch(e){candidateError=e;}
+  finally{report.buildTimingMs.candidate=performance.now()-candidateAt;}
+  const results=await builds;
+  report.buildTimingMs.total=performance.now()-buildAt;
+  // Child timing includes callback scheduling while synchronous candidate build
+  // occupies this host; total wall time is the useful preparation metric.
+  report.buildResults={stock:results[0].status,fixture:results[1].status,candidate:candidateError?'rejected':'fulfilled'};
+  check(!candidateError&&results.every(r=>r.status==='fulfilled'),'parallel-build-failed');
+  console.log('AD1: native build wall time '+report.buildTimingMs.total.toFixed(1)+' ms');
   stage='fixture';fixture=spawn(exe,[],{windowsHide:false,stdio:['pipe','pipe','pipe']});
   fixture.on('error',()=>aborter.abort(Error('fixture-spawn')));
   fixture.stdin.on('error',()=>aborter.abort(Error('fixture-stdin')));
