@@ -55,18 +55,74 @@ try {
                 $row.versionDirectories = $layouts
                 $row.layoutReady = @($layouts | Where-Object { $_.mainDll -and $_.locales }).Count -gt 0
             } else {
-                $markers = @('resources\app\product.json','resources\app\package.json','icudtl.dat','locales')
-                $markerResults = @(foreach ($marker in $markers) {
-                    [pscustomobject]@{marker=$marker; present=(Test-Path -LiteralPath (Join-Path $dir $marker))}
+                # Current Windows builds may keep resources beneath a 10-hex
+                # commit prefix. Inspect only known binary-layout directories.
+                $roots = @([pscustomobject]@{layout='flat'; prefix=''; root=$dir})
+                $roots += @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
+                    $_.Name -cmatch '^[0-9a-f]{10}$' -and
+                    -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+                } | ForEach-Object {
+                    [pscustomobject]@{layout='versioned'; prefix=$_.Name; root=$_.FullName}
                 })
-                $row.markers = $markerResults
-                $row.layoutReady = @($markerResults | Where-Object { -not $_.present }).Count -eq 0
+                $layouts = @(foreach ($candidate in $roots) {
+                    $markers = @(
+                        @{name='resources\app\product.json'; type='Leaf'},
+                        @{name='resources\app\package.json'; type='Leaf'},
+                        @{name='icudtl.dat'; type='Leaf'},
+                        @{name='locales'; type='Container'}
+                    )
+                    $markerResults = @(foreach ($marker in $markers) {
+                        $target = $candidate.root
+                        $plain = $true
+                        foreach ($part in $marker.name.Split('\')) {
+                            $target = Join-Path $target $part
+                            $item = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+                            if (-not $item -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                                $plain = $false
+                                break
+                            }
+                        }
+                        [pscustomobject]@{marker=$marker.name; present=($plain -and (Test-Path -LiteralPath $target -PathType $marker.type))}
+                    })
+                    $layout = [ordered]@{
+                        layout=$candidate.layout; prefix=$candidate.prefix
+                        markers=$markerResults; commit=$null; packageVersion=$null
+                        metadataMatches=$false; ready=$false
+                    }
+                    if (@($markerResults | Where-Object { -not $_.present }).Count -eq 0) {
+                        try {
+                            $product = Get-Content -LiteralPath (Join-Path $candidate.root 'resources\app\product.json') -Raw | ConvertFrom-Json
+                            $package = Get-Content -LiteralPath (Join-Path $candidate.root 'resources\app\package.json') -Raw | ConvertFrom-Json
+                            $commit = [string]$product.commit
+                            $version = [string]$package.version
+                            if ($commit -cmatch '^[0-9a-f]{40}$') { $layout.commit = $commit }
+                            if ($version -match '^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') { $layout.packageVersion = $version }
+                            $layout.metadataMatches = (
+                                $null -ne $layout.commit -and $null -ne $layout.packageVersion -and
+                                $version -eq $row.productVersion -and
+                                ($candidate.layout -eq 'flat' -or $commit.StartsWith($candidate.prefix,[StringComparison]::Ordinal))
+                            )
+                            $layout.ready = $layout.metadataMatches
+                        } catch { $layout.metadataMatches = $false; $layout.ready = $false }
+                    }
+                    [pscustomobject]$layout
+                })
+                $row.layouts = $layouts
+                $ready = @($layouts | Where-Object { $_.ready })
+                $row.layoutReady = $ready.Count -eq 1
+                $row.selectedLayout = $null
+                $row.selectedPrefix = $null
+                $row.layoutStatus = if ($ready.Count -eq 1) { 'unique-match' } elseif ($ready.Count -gt 1) { 'ambiguous' } else { 'no-matching-layout' }
+                if ($row.layoutReady) {
+                    $row.selectedLayout = $ready[0].layout
+                    $row.selectedPrefix = $ready[0].prefix
+                }
             }
         }
         [pscustomobject]$row
     }
     $report = [ordered]@{
-        schema=1
+        schema=2
         sourceCommit=$head
         scope='host binary inventory only; no application launch or profile access'
         candidates=@($rows)
