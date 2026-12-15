@@ -80,17 +80,30 @@ internal static class AD1ProviderGuard {
         public readonly Stopwatch timer=Stopwatch.StartNew();
         public readonly List<object> items=new List<object>();
         public int visited,staleElements,staleBranches;
+        public bool study;
+        public readonly List<string> runtimes=new List<string>();
         public bool bounded;
         public bool CanVisit(){
             Need(Current());
-            if(timer.ElapsedMilliseconds>=3000||visited>=512){bounded=true;return false;}
+            if(timer.ElapsedMilliseconds>=(study?6000:3000)||visited>=512){bounded=true;return false;}
             return true;
         }
         // Depth-first: inspect a discovered element before descending into it.
         // Never keep a breadth-first queue of live provider references.
-        public void Walk(AutomationElement e,int depth){
+        public void Walk(AutomationElement e,int depth,string ancestry){
             if(!CanVisit())return;
             visited++;
+            string localRuntime=null,chain=ancestry;
+            if(study){
+                inspectStage="element-runtime";
+                try{
+                    localRuntime=Runtime(e);
+                    if(String.IsNullOrEmpty(localRuntime)){staleElements++;return;}
+                    runtimes.Add(localRuntime);
+                    // Traversal ancestry, not independently verified GetParent.
+                    chain=ancestry+"/"+localRuntime;
+                }catch(ElementNotAvailableException){if(depth==0)throw;staleElements++;return;}
+            }
             if(depth>0){
                 try{
                     inspectStage="element-properties";
@@ -100,7 +113,8 @@ internal static class AD1ProviderGuard {
                         bool has=!x.IsPassword&&e.TryGetCurrentPattern(button?InvokePattern.Pattern:ValuePattern.Pattern,out pattern);
                         inspectStage="element-runtime";
                         var runtime=Runtime(e);
-                        var sample=new{runtime=runtime,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
+                        if(study&&runtime!=localRuntime){staleElements++;return;}
+                        var sample=new{runtime=runtime,chain=study?chain:null,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
                             samePid=x.ProcessId==(int)pid,nativeHandle=x.NativeWindowHandle!=0,automationIdPresent=!String.IsNullOrEmpty(x.AutomationId),
                             supported=has,password=x.IsPassword,enabled=x.IsEnabled,offscreen=x.IsOffscreen};
                         if(!String.IsNullOrEmpty(runtime))items.Add(sample);
@@ -121,14 +135,14 @@ internal static class AD1ProviderGuard {
                 inspectStage="control-view-walk";
                 try{next=walker.GetNextSibling(child);}
                 catch(ElementNotAvailableException){staleBranches++;}
-                Walk(child,depth+1);
+                Walk(child,depth+1,chain);
                 child=next;
             }
         }
     }
-    static object Inspect(){
+    static object Inspect(bool study){
         inspectStage="foreground-before";Need(Current());
-        var walk=new LiveWalk();
+        var walk=new LiveWalk{study=study};
         inspectStage="root-from-handle";var r=AutomationElement.FromHandle(hwnd);
         inspectStage="root-runtime";var rootId=Runtime(r);var c=r.Current;
         inspectStage="root-pid";Need(c.ProcessId==(int)pid);
@@ -136,7 +150,7 @@ internal static class AD1ProviderGuard {
         inspectStage="root-runtime-id";Need(!String.IsNullOrEmpty(rootId));
         bool rootWindow=c.ControlType==ControlType.Window;
         var cls=new StringBuilder(128);GetClassName(hwnd,cls,cls.Capacity);
-        walk.Walk(r,0);
+        walk.Walk(r,0,"");
         // Reacquire root, rather than relying on the original provider reference.
         inspectStage="foreground-after";Need(Current());
         inspectStage="root-from-handle";var after=AutomationElement.FromHandle(hwnd);var ac=after.Current;
@@ -146,7 +160,8 @@ internal static class AD1ProviderGuard {
         inspectStage="foreground-after";Need(Current());
         return new{kind="inspect",rootClass=cls.ToString().StartsWith("Chrome_WidgetWin_",StringComparison.Ordinal)?"chromium":cls.ToString().StartsWith("WindowsForms10.",StringComparison.Ordinal)?"winforms":"other",
             rootWindow=rootWindow,visited=walk.visited,bounded=walk.bounded,elapsedMs=walk.timer.ElapsedMilliseconds,
-            staleElements=walk.staleElements,staleBranches=walk.staleBranches,traversalComplete=!walk.bounded&&walk.staleElements==0&&walk.staleBranches==0,items=walk.items};
+            staleElements=walk.staleElements,staleBranches=walk.staleBranches,traversalComplete=!walk.bounded&&walk.staleElements==0&&walk.staleBranches==0,items=walk.items,
+            rootRuntime=study?rootId:null,runtimes=walk.runtimes};
     }
     static void Start(string app){
         appRoot=@"C:\AD1\apps\"+app;
@@ -195,8 +210,8 @@ internal static class AD1ProviderGuard {
                     hwnd=h;pid=p;born=t;armed=true;
                     Need(Current());Send(new{kind="armed",fixtureTitle=true,windowId=hwnd.ToInt64().ToString(),processId=pid.ToString(),startedAtTicks=born.ToString()});
                 }else if(cmd=="check"){Send(new{kind="check",ok=Current()});}
-                else if(cmd=="inspect"){
-                    try{Send(Inspect());}
+                else if(cmd=="inspect"||cmd=="inspect-identity"){
+                    try{Send(Inspect(cmd=="inspect-identity"));}
                     catch(Exception e){
                         string kind=e is ElementNotAvailableException?"element-not-available":
                             e is COMException?"com-error":e is InvalidOperationException?"invalid-operation":

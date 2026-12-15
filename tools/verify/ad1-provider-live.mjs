@@ -22,8 +22,10 @@ assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toL
 const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
 const requestedProvider=readFileSync(path.join(input,'provider.txt'),'utf8').trim();
 assert(['all','code','edge'].includes(requestedProvider),'Invalid provider scope');
+const studyFlag=readFileSync(path.join(input,'identity-study.txt'),'utf8').trim();assert(['yes','no'].includes(studyFlag));
+const identityStudy=studyFlag==='yes';
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -115,6 +117,62 @@ async function stopGuard(row){
   row.guardClosed=guardClosed;row.guardExit=guardExit;guard=null;
 }
 const code=e=>typeof e.code==='string'&&/^OBSERVATION_[A-Z0-9_]{1,60}$/.test(e.code)?e.code:'host-rejected';
+
+function studySnapshot(s){
+  const validId=x=>typeof x==='string'&&/^-?\d+(?:\.-?\d+){0,31}$/.test(x);
+  check(s.kind==='inspect'&&s.rootClass==='chromium'&&s.rootWindow===true&&validId(s.rootRuntime)&&
+    Array.isArray(s.runtimes)&&s.runtimes.length<=512&&s.runtimes.every(validId)&&
+    Array.isArray(s.items)&&s.items.length<=512&&typeof s.traversalComplete==='boolean'&&
+    Number.isSafeInteger(s.staleElements)&&s.staleElements>=0&&Number.isSafeInteger(s.staleBranches)&&s.staleBranches>=0&&
+    s.traversalComplete===(!s.bounded&&s.staleElements===0&&s.staleBranches===0)&&
+    (!s.traversalComplete||s.runtimes.length===s.visited)&&s.runtimes[0]===s.rootRuntime,'study-snapshot');
+  const multiplicity=new Map();
+  for(const id of s.runtimes)multiplicity.set(id,(multiplicity.get(id)??0)+1);
+  const items=new Map();
+  for(const item of s.items){
+    check(typeof item.runtime==='string'&&multiplicity.has(item.runtime)&&typeof item.chain==='string'&&
+      item.chain.startsWith('/'+s.rootRuntime+'/')&&item.chain.endsWith('/'+item.runtime)&&
+      item.chain.split('/').length===item.depth+2&&['ControlType.Button','ControlType.Edit'].includes(item.type),'study-item');
+    const list=items.get(item.runtime)??[];list.push(item);items.set(item.runtime,list);
+  }
+  return {s,multiplicity,items};
+}
+function studyCompare(initial,next,selected){
+  const result={selected:0,stable:0,missing:0,ambiguous:0,changed:0,uncovered:0};
+  for(const target of selected){
+    result.selected++;
+    const old=initial.items.get(target.id)??[],now=next.items.get(target.id)??[];
+    if(!initial.s.traversalComplete||!next.s.traversalComplete){result.uncovered++;continue;}
+    if(initial.multiplicity.get(target.id)>1||next.multiplicity.get(target.id)>1||old.length>1||now.length>1){result.ambiguous++;continue;}
+    if(old.length!==1||old[0].type!==target.type){result.uncovered++;continue;}
+    if(now.length===0){result[next.multiplicity.has(target.id)?'changed':'missing']++;continue;}
+    if(initial.s.rootRuntime!==next.s.rootRuntime||
+      ['chain','type','samePid','nativeHandle','automationIdPresent','supported','password'].some(k=>old[0][k]!==now[0][k])){result.changed++;continue;}
+    result.stable++;
+  }
+  return result;
+}
+async function collectStudy(row,first){
+  const selected=rawSecond.untrustedControls.filter(c=>['ControlType.Button','ControlType.Edit'].includes(c.type)&&!Object.hasOwn(c,'surface'));
+  const initial=studySnapshot(first);
+  const unique=new Set(selected.map(c=>c.id));
+  check(unique.size===selected.length&&selected.length>0,'study-selection');
+  row.identitySamples=[];
+  for(const [index,wait] of [0,250,750].entries()){
+    if(wait)await delay(wait,undefined,{signal});
+    await proof();
+    const at=performance.now();
+    const next=index===0?initial:studySnapshot(await command('inspect-identity',10000));
+    await proof();
+    const compared=studyCompare(initial,next,selected);
+    row.identitySamples.push({attempt:index+1,elapsedMs:index===0?first.elapsedMs:performance.now()-at,
+      traversalComplete:next.s.traversalComplete,visited:next.s.visited,staleElements:next.s.staleElements,staleBranches:next.s.staleBranches,
+      duplicateRuntimeIds:[...next.multiplicity.values()].filter(n=>n>1).length,
+      sameRoot:initial.s.rootRuntime===next.s.rootRuntime,...compared});
+  }
+  row.identityStudyComplete=row.identitySamples.length===3&&row.identitySamples.every(s=>s.traversalComplete&&s.sameRoot&&s.stable===s.selected&&s.selected>0);
+}
+
 async function runCase(app){
   const row={app,pass:false,status:'incomplete'};report.cases.push(row);
   records=[];frames=[];evidenceCounts=[];rawSecond=null;forbiddenDispatches=0;
@@ -156,7 +214,7 @@ async function runCase(app){
     for(let attempt=1;attempt<=3;attempt++){
       await proof();
       const started=performance.now();
-      inspected=await command('inspect',10000);
+      inspected=await command(identityStudy?'inspect-identity':'inspect',10000);
       const elapsedMs=performance.now()-started;
       if(inspected.kind==='inspect-error'){
         check(['foreground-before','root-from-handle','root-runtime','root-pid','root-hwnd','root-runtime-id','element-properties','element-pattern','element-runtime','control-view-walk','foreground-after'].includes(inspected.stage)&&['element-not-available','com-error','invalid-operation','access-denied','other'].includes(inspected.error),'inspect-error-contract');
@@ -197,7 +255,9 @@ async function runCase(app){
       row.l3.exclusions.push(item);
       check(item.status==='OBSERVATION_L2_UNSUPPORTED','unsupported-contract');
     }
-    await proof();row.status='collected';
+    await proof();
+    if(identityStudy){stage=app+'-identity-study';await collectStudy(row,inspected);}
+    row.status='collected';
     row.sampleCoverage=row.l3.exclusions.some(x=>x.independentMatch===true)&&row.l3.exclusions.every(x=>x.status==='no-selected-target'||(x.independentMatch===true&&x.status==='OBSERVATION_L2_UNSUPPORTED'));
   }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);if(signal.aborted)row.abortReason=report.firstAbort?.reason??'unknown';}
   finally{
@@ -208,7 +268,7 @@ async function runCase(app){
       frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch);
     await stopGuard(row);
     row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.sampleCoverage===true&&
-      row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
+      (!identityStudy||row.identityStudyComplete===true)&&row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
     console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
     writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:requestedProvider==='all'?2:1})+'\n');
   }

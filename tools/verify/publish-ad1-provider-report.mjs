@@ -16,16 +16,16 @@ const hash40=/^[a-f0-9]{40}$/u,hash64=/^[a-f0-9]{64}$/u;
 const token=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/u;
 const scope='actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only';
 const stringKeys=new Set('sourceCommit sha256 candidateSha256 environment scope status app name executable version sub kind type stage reason error errorCode abortReason rootClass errorType failedStage requestedProvider'.split(' '));
-const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches'.split(' '));
-const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage'.split(' '));
-const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts finalCleanup'.split(' '));
+const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches selected stable missing ambiguous changed uncovered duplicateRuntimeIds'.split(' '));
+const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage identityStudy identityStudyComplete sameRoot'.split(' '));
+const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts identitySamples finalCleanup'.split(' '));
 const buildKeys=new Set(['stock','guard']);
 const statuses=new Set(['running','finished','failed','incomplete','completed-with-findings','pass','collected','no-selected-target','unexpected-match']);
 function validate(value,key='',depth=0){
   assert(depth<=12,'report nesting');
   if(value===null){assert(['exitCode','guardExit','depth','samePid','nativeHandle','automationIdPresent','pattern','reason'].includes(key),'unexpected null');return;}
   if(Array.isArray(value)){
-    assert(['apps','cases','exclusions','workers','evidenceCounts','inspectAttempts'].includes(key)&&value.length<=512,'array schema');
+    assert(['apps','cases','exclusions','workers','evidenceCounts','inspectAttempts','identitySamples'].includes(key)&&value.length<=512,'array schema');
     for(const v of value){if(key==='evidenceCounts'){assert(Number.isSafeInteger(v)&&v>=0&&v<=16,'evidence count');}else{assert(v&&typeof v==='object'&&!Array.isArray(v),'array item');validate(v,'',depth+1);}}
     return;
   }
@@ -64,9 +64,9 @@ function collect(dir,expected){
   assert(b&&['finished','failed'].includes(b.status)&&Number.isInteger(b.exitCode)&&b.exitCode>=0&&b.exitCode<=2,'terminal bootstrap');
   if(b.status==='finished'){
     assert(r?.sourceCommit===expected&&r.schema===1&&r.scope===scope&&r.environment==='windows-sandbox'&&
-      (r.requestedProvider??'all')===requested&&Array.isArray(r.cases)&&r.cases.length<=selected.length&&
+      (r.requestedProvider??'all')===requested&&(r.identityStudy??false)===(host.identityStudy??false)&&Array.isArray(r.cases)&&r.cases.length<=selected.length&&
       r.cases.every(c=>selected.includes(c.app))&&new Set(r.cases.map(c=>c.app)).size===r.cases.length,'report provenance');
-    if(r.status==='pass')assert(r.cases.length===selected.length&&r.cases.every(c=>c.pass===true),'pass coverage');
+    if(r.status==='pass')assert(r.cases.length===selected.length&&r.cases.every(c=>c.pass===true&&(!r.identityStudy||c.identityStudyComplete===true)),'pass coverage');
     assert(p?.stage==='finished'&&p.status===r.status&&({pass:0,incomplete:1,'completed-with-findings':2})[r.status]===b.exitCode,'terminal agreement');
   }else{
     assert(b.exitCode===1,'bootstrap failure');
