@@ -197,8 +197,14 @@ export class NativeObservationBackend{
   }
   async read(owner,{signal,stillAllowed,observation}={}){
     const s=this.#session;
-    if(!s||s.owner!==owner||s.invalid||s.stopping||this.#quarantined||!allowed(stillAllowed))
+    if(!s||s.owner!==owner||s.invalid||s.stopping||this.#quarantined)
       throw error('OBSERVATION_SESSION_UNAVAILABLE');
+    // A denied or aborted L3 attempt by the actual owner must not leave
+    // previously accepted targeted evidence usable after a later regrant.
+    if(this.#enableL2&&(!allowed(stillAllowed)||signal?.aborted)){
+      await this.#invalidate(s);throw error('OBSERVATION_CANCELLED');
+    }
+    if(!allowed(stillAllowed))throw error('OBSERVATION_SESSION_UNAVAILABLE');
     if(s.active)throw error('OBSERVATION_BUSY');
     signal?.throwIfAborted();
     let phase;

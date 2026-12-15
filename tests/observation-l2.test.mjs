@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {EventEmitter} from 'node:events';
+import {PassThrough} from 'node:stream';
 import {NativeObservationBackend} from '../integrations/desktop-actions/observation-backend.mjs';
 import {takeL2Evidence,parseL2Result} from '../integrations/desktop-actions/observation-l2-contract.mjs';
 const identity={windowId:'123',processId:String(process.pid)==='456'?'457':'456',startedAtTicks:'789'};
@@ -22,15 +24,23 @@ rl.on('line',id=>{
   process.stdout.write(id+' '+JSON.stringify(v)+'\n');
 });
 `;
-function fixture({proofs=[],l3=native,l2=result,enabled=true}={}){
+function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false}={}){
   const workers=[];
   const b=new NativeObservationBackend({receipt:{directory:path.resolve('.'),executable:'stub'},policy,enableTargetedRead:enabled,
-    transportOptions:{timeoutMs:2000,pollMs:10,closeTimeoutMs:1000},verifyArtifact:r=>r.executable,
+    transportOptions:{timeoutMs:2000,pollMs:10,closeTimeoutMs:unconfirmed?100:1000},verifyArtifact:r=>r.executable,
     spawnChild:(_e,args)=>{
       const kind=args[0]==='--metadata-event'?'metadata':args[0]==='--l2'?'l2':'l3';
       if(kind==='l2')assert.deepEqual(args,['--l2',identity.windowId,identity.processId,identity.startedAtTicks,String(process.pid),proof.hostStartedAtTicks,runtimeId,digest]);
       if(kind==='l3'&&enabled)assert.equal(args[0],'--l3-evidence');
-      const child=spawn(process.execPath,['-e',script,JSON.stringify({value:kind==='metadata'?proof:kind==='l2'?l2:l3,values:kind==='metadata'?proofs:[]})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+      let child;
+      if(kind==='l2'&&unconfirmed){
+        // No real process: simulate a transport that can reply but never
+        // confirms process closure, even after kill.
+        child=new EventEmitter();
+        child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();
+        child.stdin.on('data',data=>child.stdout.write(String(data).trim()+' '+JSON.stringify(l2)+'\n'));
+        child.kill=()=>true;
+      }else child=spawn(process.execPath,['-e',script,JSON.stringify({value:kind==='metadata'?proof:kind==='l2'?l2:l3,values:kind==='metadata'?proofs:[]})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
       const w={kind,requests:0,closed:false,child};workers.push(w);
       const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{w.requests++;return write(...a);};child.once('close',()=>w.closed=true);
       return child;
@@ -124,4 +134,37 @@ test('default backend rejects L2 before starting any helper',async()=>{
   const f=fixture({enabled:false}),o={};f.b.begin(o);
   try{await assert.rejects(f.b.bindTarget(o,runtimeId,opts));assert.equal(f.workers.length,0);}
   finally{await f.b.end(o);}
+});
+
+test('denied or aborted L3 attempt by current owner destroys previous L2 binding',async()=>{
+  for(const abort of [false,true]){
+    const f=fixture(),o={},controller=new AbortController();f.b.begin(o);
+    try{
+      await observe(f,o);const bound=await f.b.bindTarget(o,runtimeId,opts);
+      if(abort)controller.abort();
+      await assert.rejects(f.b.read(o,{signal:controller.signal,stillAllowed:()=>abort,observation:{token:{},phase:'first'}}),
+        {code:'OBSERVATION_CANCELLED'});
+      assert(f.b.status().invalid);
+      await assert.rejects(f.b.readTarget(o,bound.token,opts));
+    }finally{await f.b.end(o);}
+    assert(f.workers.every(w=>w.closed));
+  }
+});
+test('unconfirmed L2 closure quarantines backend and closes other lanes independently',async()=>{
+  const f=fixture({unconfirmed:true}),o={};f.b.begin(o);
+  await observe(f,o);
+  await assert.rejects(f.b.bindTarget(o,runtimeId,opts),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});
+  assert(f.b.status().quarantined);assert(f.workers.filter(w=>w.kind!=='l2').every(w=>w.closed));
+  await assert.rejects(f.b.end(o),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});
+  assert.throws(()=>f.b.begin({}));
+});
+test('default full observe uses original L3 launch, no L2 evidence or dispatch',async()=>{
+  const {l2Evidence,...stock}=native;
+  const f=fixture({enabled:false,l3:stock}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);
+    await assert.rejects(f.b.bindTarget(o,runtimeId,opts));
+    assert.deepEqual(f.workers.map(w=>[w.kind,w.requests]),[['metadata',5],['l3',2]]);
+  }finally{await f.b.end(o);}
+  assert(f.workers.every(w=>w.closed));
 });
