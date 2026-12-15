@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Node,
     [string]$OutputRoot = 'M:\AI\CapriAD1Providers',
+    [ValidateSet('all','edge','code')][string]$Provider = 'all',
     [switch]$NoPublish,
     [ValidateRange(60,3600)][int]$PublishTimeoutSeconds = 900
 )
@@ -42,6 +43,7 @@ try {
         @{name='edge'; exe=(Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'); version='159.0.4402.55'; sub='159.0.4402.55'; sha='16a60fd58dc3af1437acd28130f0b14e5bdeffb270ab2bebf2be5b40cdf7ff43'},
         @{name='code'; exe=(Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\Code.exe'); version='1.150.0'; sub='c1c08d4bc3'; sha='5e7b5ef5514e5cbfe6011e374bc897f5f9afa7a6f4f05fadad9fc74036fc07f1'}
     )
+    $apps = @($apps | Where-Object { $Provider -eq 'all' -or $_.name -eq $Provider })
     function Assert-PlainTree([string]$Path) {
         # Reject reparse points before traversing; no user-profile directories.
         $stack = New-Object 'System.Collections.Generic.Stack[string]'
@@ -89,7 +91,7 @@ try {
         [pscustomobject]@{name=$app.name; executable=$f.Name; version=$app.version; sub=$app.sub; sha256=$app.sha}
     })
     $stageTimer.Stop()
-    $appReport | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $in 'apps.json') -Encoding UTF8
+    ConvertTo-Json -InputObject @($appReport) -Depth 4 | Set-Content -LiteralPath (Join-Path $in 'apps.json') -Encoding UTF8
     $archive = Join-Path $in 'source.zip'
     $archiveTimer = [System.Diagnostics.Stopwatch]::StartNew()
     git archive --format=zip -1 --output=$archive $head
@@ -100,10 +102,11 @@ try {
     $nodeTimer.Stop()
     @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
         archiveBytes = (Get-Item -LiteralPath $archive).Length
-        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport } |
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-provider-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $in 'provider.txt') -Value $Provider -Encoding ASCII
     @'
 @echo off
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1
@@ -141,7 +144,7 @@ Copy-Item -LiteralPath 'C:\AD1Input\START.cmd' -Destination (Join-Path $desktop 
     Write-Host "Report directory: $out"
     Write-Host "Host preparation: archive $($archiveTimer.ElapsedMilliseconds) ms; Node copy $($nodeTimer.ElapsedMilliseconds) ms."
     Write-Host "Inside Sandbox: double-click START AD1 PROVIDERS.cmd on the desktop (fallback: C:\AD1Input\START.cmd)."
-    Write-Host "Press Enter in the guest console separately before launching each application."
+    Write-Host "Provider scope: $Provider. Press Enter in the guest console before each selected application."
     Start-Process -FilePath $sandbox.Source -ArgumentList ('"' + $wsb + '"')
     if (-not $NoPublish) {
         Write-Host 'Host publisher: waiting for terminal guest report; keep this PowerShell open.'

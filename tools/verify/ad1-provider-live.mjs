@@ -20,8 +20,10 @@ const input='C:\\AD1Input',output='C:\\AD1Output';
 assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&
   existsSync(path.join(input,'source.zip'))&&existsSync(output),'Use the dedicated Sandbox launcher.');
 const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
+const requestedProvider=readFileSync(path.join(input,'provider.txt'),'utf8').trim();
+assert(['all','code','edge'].includes(requestedProvider),'Invalid provider scope');
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -129,13 +131,31 @@ async function runCase(app){
     }
     check(allowed(),'provider-not-foreground');
     stage=app+'-inspect';await proof();
-    const inspected=await command('inspect',10000);
-    if(inspected.kind==='inspect-error'){
-      check(['foreground-before','root-from-handle','root-runtime','root-pid','root-hwnd','root-runtime-id','element-properties','element-pattern','element-runtime','control-view-walk','foreground-after'].includes(inspected.stage)&&['element-not-available','com-error','invalid-operation','access-denied','other'].includes(inspected.error),'inspect-error-contract');
-      row.inspectFailure={stage:inspected.stage,error:inspected.error};
-      throw Object.assign(Error('provider-inspector-failed'),{safeCode:'provider-inspector-failed'});
+    row.inspectAttempts=[];
+    let inspected;
+    // Allow at most three entirely fresh traversals, only on stale elements.
+    // No partial result is accepted, and no retry can re-arm the foreground.
+    for(let attempt=1;attempt<=3;attempt++){
+      await proof();
+      const started=performance.now();
+      inspected=await command('inspect',10000);
+      const elapsedMs=performance.now()-started;
+      if(inspected.kind==='inspect-error'){
+        check(['foreground-before','root-from-handle','root-runtime','root-pid','root-hwnd','root-runtime-id','element-properties','element-pattern','element-runtime','control-view-walk','foreground-after'].includes(inspected.stage)&&['element-not-available','com-error','invalid-operation','access-denied','other'].includes(inspected.error),'inspect-error-contract');
+        row.inspectAttempts.push({attempt,elapsedMs,status:'failed',stage:inspected.stage,error:inspected.error});
+        await proof();
+        if(inspected.error==='element-not-available'&&attempt<3){
+          await delay(250*attempt,undefined,{signal});
+          continue;
+        }
+        row.inspectFailure={stage:inspected.stage,error:inspected.error};
+        throw Object.assign(Error('provider-inspector-failed'),{safeCode:'provider-inspector-failed'});
+      }
+      check(inspected.kind==='inspect'&&inspected.rootClass!=='winforms'&&Array.isArray(inspected.items)&&inspected.items.length<=512,'inspect-contract');
+      row.inspectAttempts.push({attempt,elapsedMs,status:'collected'});
+      await proof();
+      break;
     }
-    check(inspected.kind==='inspect'&&inspected.rootClass!=='winforms'&&Array.isArray(inspected.items)&&inspected.items.length<=512,'inspect-contract');
     row.provider={rootClass:inspected.rootClass,rootWindow:inspected.rootWindow,visited:inspected.visited,bounded:inspected.bounded,elapsedMs:inspected.elapsedMs,
       counts:{button:0,edit:0,nested:0,samePid:0,nativeHandle:0,automationId:0,pattern:0,password:0}};
     for(const i of inspected.items){const n=row.provider.counts;n[i.type==='ControlType.Button'?'button':'edit']++;if(i.depth>1)n.nested++;if(i.samePid)n.samePid++;if(i.nativeHandle)n.nativeHandle++;if(i.automationIdPresent)n.automationId++;if(i.supported)n.pattern++;if(i.password)n.password++;}
@@ -181,7 +201,7 @@ async function runCase(app){
     row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.l3.exclusions.some(x=>x.independentMatch&&x.status==='OBSERVATION_L2_UNSUPPORTED')&&
       row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
     console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
-    writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:2})+'\n');
+    writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:requestedProvider==='all'?2:1})+'\n');
   }
 }
 try{
@@ -202,8 +222,9 @@ try{
   writeFileSync('C:\\AD1\\code-profile\\User\\settings.json',JSON.stringify({'telemetry.telemetryLevel':'off','update.mode':'none','workbench.startupEditor':'none','editor.accessibilitySupport':'on','extensions.autoUpdate':false}));
   escape=new NativeEscapeStop({root,durationMs:600000});
   check(await escape.start({onEscape:()=>fail('escape'),onFailure:()=>fail('escape-watcher')}),'escape-arm');
-  for(const app of ['edge','code']){if(signal.aborted)break;await runCase(app);}
-  report.status=report.cases.length===2&&report.cases.every(c=>c.pass)?'pass':signal.aborted?'incomplete':'completed-with-findings';
+  const selectedProviders=requestedProvider==='all'?['edge','code']:[requestedProvider];
+  for(const app of selectedProviders){if(signal.aborted)break;await runCase(app);}
+  report.status=report.cases.length===selectedProviders.length&&report.cases.every(c=>c.pass)?'pass':signal.aborted?'incomplete':'completed-with-findings';
 }catch(e){report.failedStage=stage;report.reason=e.safeCode??(signal.aborted?'cancelled':'stage-failed');}
 finally{
   try{await endControl();}catch{report.status='incomplete';}

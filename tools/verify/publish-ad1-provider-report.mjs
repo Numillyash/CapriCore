@@ -15,17 +15,17 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const hash40=/^[a-f0-9]{40}$/u,hash64=/^[a-f0-9]{64}$/u;
 const token=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/u;
 const scope='actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only';
-const stringKeys=new Set('sourceCommit sha256 candidateSha256 environment scope status app name executable version sub kind type stage reason error errorCode abortReason rootClass errorType failedStage'.split(' '));
-const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total'.split(' '));
+const stringKeys=new Set('sourceCommit sha256 candidateSha256 environment scope status app name executable version sub kind type stage reason error errorCode abortReason rootClass errorType failedStage requestedProvider'.split(' '));
+const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt'.split(' '));
 const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed'.split(' '));
-const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure finalCleanup'.split(' '));
+const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts finalCleanup'.split(' '));
 const buildKeys=new Set(['stock','guard']);
 const statuses=new Set(['running','finished','failed','incomplete','completed-with-findings','pass','collected','no-selected-target','unexpected-match']);
 function validate(value,key='',depth=0){
   assert(depth<=12,'report nesting');
   if(value===null){assert(['exitCode','guardExit','depth','samePid','nativeHandle','automationIdPresent','pattern','reason'].includes(key),'unexpected null');return;}
   if(Array.isArray(value)){
-    assert(['apps','cases','exclusions','workers','evidenceCounts'].includes(key)&&value.length<=512,'array schema');
+    assert(['apps','cases','exclusions','workers','evidenceCounts','inspectAttempts'].includes(key)&&value.length<=512,'array schema');
     for(const v of value){if(key==='evidenceCounts'){assert(Number.isSafeInteger(v)&&v>=0&&v<=16,'evidence count');}else{assert(v&&typeof v==='object'&&!Array.isArray(v),'array item');validate(v,'',depth+1);}}
     return;
   }
@@ -41,6 +41,7 @@ function validate(value,key='',depth=0){
   if(typeof value==='number'){assert(numericKeys.has(key)&&Number.isFinite(value)&&Math.abs(value)<=1e12,'number schema');return;}
   assert(typeof value==='string'&&(stringKeys.has(key)||buildKeys.has(key)),'string schema');
   if(key==='scope'){assert(value===scope,'scope');return;}
+  if(key==='requestedProvider'){assert(['all','edge','code'].includes(value),'provider scope');return;}
   if(key==='sourceCommit'){assert(hash40.test(value),'source hash');return;}
   if(key==='sha256'||key==='candidateSha256'){assert(hash64.test(value),'file hash');return;}
   if(key==='status'){assert(statuses.has(value)||/^OBSERVATION_[A-Z0-9_]{1,60}$/u.test(value),'status');return;}
@@ -57,10 +58,15 @@ function collect(dir,expected){
   const data={};
   for(const name of files)if(existsSync(path.join(dir,name)))data[name]=readSafe(dir,name);
   const host=data['host-setup.json']?.value,b=data['bootstrap.json']?.value,r=data['report.json']?.value,p=data['progress.json']?.value;
-  assert(host?.sourceCommit===expected&&Array.isArray(host.apps)&&host.apps.length===2,'host provenance');
+  const requested=host?.requestedProvider??'all',selected=requested==='all'?['edge','code']:[requested];
+  assert(['all','edge','code'].includes(requested)&&host?.sourceCommit===expected&&Array.isArray(host.apps)&&host.apps.length===selected.length&&
+    selected.every(app=>host.apps.filter(x=>x.name===app).length===1),'host provenance');
   assert(b&&['finished','failed'].includes(b.status)&&Number.isInteger(b.exitCode)&&b.exitCode>=0&&b.exitCode<=2,'terminal bootstrap');
   if(b.status==='finished'){
-    assert(r?.sourceCommit===expected&&r.schema===1&&r.scope===scope&&r.environment==='windows-sandbox','report provenance');
+    assert(r?.sourceCommit===expected&&r.schema===1&&r.scope===scope&&r.environment==='windows-sandbox'&&
+      (r.requestedProvider??'all')===requested&&Array.isArray(r.cases)&&r.cases.length<=selected.length&&
+      r.cases.every(c=>selected.includes(c.app))&&new Set(r.cases.map(c=>c.app)).size===r.cases.length,'report provenance');
+    if(r.status==='pass')assert(r.cases.length===selected.length&&r.cases.every(c=>c.pass===true),'pass coverage');
     assert(p?.stage==='finished'&&p.status===r.status&&({pass:0,incomplete:1,'completed-with-findings':2})[r.status]===b.exitCode,'terminal agreement');
   }else{
     assert(b.exitCode===1,'bootstrap failure');
