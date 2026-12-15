@@ -197,7 +197,7 @@ function candidateSummary(rows){
     finalHostCheckMs:stats(finals.map(r=>r.totalMs)),
     uiaRequestMs:stats(uia.map(r=>r.requestMs)),
     fullCandidateReadMs:stats(reads.map(r=>r.totalMs)),
-    verifySumMs:stats(calls.map(r=>r.verifyMs.reduce((a,b)=>a+b,0))),
+    verifySumMs:stats(reads.map(r=>r.verifyMs.reduce((a,b)=>a+b,0))),
     starts:calls.flatMap(r=>r.starts).reduce((a,k)=>(a[k]=(a[k]??0)+1,a),{})};
 }
 const row=()=>({ok:false,readMs:[],observeMs:null,hostObserveMs:null,controls:null,taskbars:null,truncated:null,callbackLagMs:null});
