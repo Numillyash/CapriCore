@@ -28,7 +28,7 @@ const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,hist
 let stage='build',receipt,exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,evidenceCounts,rawSecond,backend,owner,control,armed=false,forbiddenDispatches=0;
 const check=(condition,code)=>{if(!condition)throw Object.assign(Error(code),{safeCode:code});};
 const allowed=()=>armed&&!guardClosed&&!signal.aborted;
-function fail(code){aborter.abort(Error(code));if(pending){pending.reject(Error(code));pending=null;}}
+function fail(code){if(!signal.aborted){report.firstAbort={stage,reason:code};aborter.abort(Error(code));}if(pending){pending.reject(Error(code));pending=null;}}
 async function within(p,ms=5000){let t;try{return await Promise.race([p,new Promise((_,reject)=>{t=setTimeout(()=>reject(Object.assign(Error('timeout'),{safeCode:'timeout'})),ms);})]);}finally{clearTimeout(t);}}
 function command(cmd,ms=5000){
   check(!guardClosed&&!pending,'guard-command');
@@ -53,6 +53,21 @@ function startGuard(app){
   return within(ready,10000).finally(()=>{pending=null;});
 }
 async function proof(){check(allowed(),'not-armed');const p=await command('check');check(p.kind==='check'&&p.ok===true&&allowed(),'foreground-identity');}
+function checkedMetadata(value,hostPid,expected){
+  const p=parseEventForegroundProof(value,hostPid);
+  check(['windowId','processId','startedAtTicks'].every(k=>p.identity[k]===expected[k]),'metadata-owner');
+  return p;
+}
+// Exercise the actual parser's nested identity contract before any app launch.
+{
+  const expected={windowId:'123',processId:'456',startedAtTicks:'789'};
+  const proof={ok:true,kind:'foreground-proof',...expected,hostStartedAtTicks:'987',untrustedControls:[],
+    monitorReady:true,monitorGeneration:'a'.repeat(32),foregroundEpoch:'0',callbackLagMs:0};
+  assert.deepEqual(checkedMetadata(proof,'111',expected).identity,expected);
+  for(const key of Object.keys(expected))
+    assert.throws(()=>checkedMetadata(proof,'111',{...expected,[key]:'999'}),{safeCode:'metadata-owner'});
+  assert.throws(()=>checkedMetadata({...proof,monitorReady:false},'111',expected),{code:'OBSERVATION_EVENT_PROOF_INVALID'});
+}
 function spawnMeasured(file,args,opts){
   const metadata=args[0]==='--metadata-event';
   check(allowed(),'spawn-not-armed');
@@ -72,14 +87,13 @@ function spawnMeasured(file,args,opts){
         const seq=Number(line.slice(0,line.indexOf(' '))),v=JSON.parse(line.slice(line.indexOf(' ')+1));record.replies++;
         check(seq===record.replies&&seq===record.requests,'worker-sequence');
         if(metadata){
-          const p=parseEventForegroundProof(v,String(process.pid));
-          check(['windowId','processId','startedAtTicks'].every(k=>p[k]===identity[k]),'metadata-owner');
+          const p=checkedMetadata(v,String(process.pid),identity);
           frames.push({generation:p.monitorGeneration,epoch:p.foregroundEpoch});
         }else{
           check(Array.isArray(v.l2Evidence),'evidence-missing');evidenceCounts.push(v.l2Evidence.length);
           // Keep the entire native response private; no raw payload persistence.
         }
-      }catch{fail('worker-contract');}
+      }catch(e){fail(e.safeCode??(/^OBSERVATION_[A-Z0-9_]{1,60}$/.test(e.code??'')?e.code:'worker-contract'));}
     }
   });
   return child;
@@ -151,7 +165,7 @@ async function runCase(app){
       check(item.status==='OBSERVATION_L2_UNSUPPORTED','unsupported-contract');
     }
     await proof();row.status='collected';
-  }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);}
+  }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);if(signal.aborted)row.abortReason=report.firstAbort?.reason??'unknown';}
   finally{
     try{await endControl();}catch{row.backendCleanupFailed=true;}
     row.workers=records;row.proofs=frames.length;row.evidenceCounts=evidenceCounts;row.forbiddenDispatches=forbiddenDispatches;
