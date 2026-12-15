@@ -130,11 +130,29 @@ async function runCase(app){
       check(p.kind==='waiting'&&typeof p.owned==='boolean'&&p.fixtureTitle===false,'arm-reply');row.armWait[p.owned?'ownedWithoutFixtureTitle':'unowned']++;await delay(200,undefined,{signal});
     }
     check(allowed(),'provider-not-foreground');
+    await proof();stage=app+'-observe';
+    backend=new NativeObservationBackend({receipt,policy,enableTargetedRead:true,targetedMode:'resident',spawnChild:spawnMeasured});
+    const facade={requiresObservationEpoch:true,begin:o=>{owner=o;backend.begin(o);},end:o=>backend.end(o),abandonObservation:o=>backend.abandonObservation(o),
+      read:async(o,opts)=>{const v=await backend.read(o,opts);if(opts.observation.phase!=='publish')check(!Object.hasOwn(v,'l2Evidence'),'private-evidence-leak');if(opts.observation.phase==='second')rawSecond=v;return v;}};
+    control=new ComputerControl({observationBackend:facade,allowed,canStart:allowed,currentTurn:()=>app,
+      bridge:async()=>{throw Object.assign(Error('legacy-forbidden'),{safeCode:'legacy-forbidden'});},visionAvailable:()=>false,
+      registerEscape:()=>true,unregisterEscape:()=>{},showBorder:async()=>{},hideBorder:async()=>{}});
+    await control.begin('Observe isolated synthetic provider fixture',{signal});
+    const at=performance.now(),v=await control.execute({action:'observe',vision:false},signal);row.observeMs=performance.now()-at;
+    check(v.ok===true&&v.readOnly===true&&v.window.windowId===identity.windowId&&control.session.target===null&&
+      v.targets.every(t=>!Object.hasOwn(t,'targetId')&&!Object.hasOwn(t,'clickKind'))&&!/l2Evidence|foregroundEpoch|monitorGeneration|callbackLagMs/.test(JSON.stringify(v)),'public-contract');
+    await proof();
+    check(rawSecond&&Array.isArray(rawSecond.untrustedControls)&&evidenceCounts.length===2&&evidenceCounts.every(n=>n===0),'unexpected-l2-evidence');
+    row.l3={controls:rawSecond.untrustedControls.length,truncated:rawSecond.controlsTruncated,
+      button:rawSecond.untrustedControls.filter(c=>c.type==='ControlType.Button'&&!Object.hasOwn(c,'surface')).length,
+      edit:rawSecond.untrustedControls.filter(c=>c.type==='ControlType.Edit'&&!Object.hasOwn(c,'surface')).length,independentMatches:0,exclusions:[]};
+    row.l3Observed=true;
     stage=app+'-inspect';await proof();
     row.inspectAttempts=[];
     let inspected;
     // Allow at most three entirely fresh traversals, only on stale elements.
-    // No partial result is accepted, and no retry can re-arm the foreground.
+    // Whole-call errors discard the attempt. Successful bounded structural samples
+    // explicitly report lost coverage; no retry can re-arm the foreground.
     for(let attempt=1;attempt<=3;attempt++){
       await proof();
       const started=performance.now();
@@ -156,23 +174,13 @@ async function runCase(app){
       await proof();
       break;
     }
+    check(Number.isSafeInteger(inspected.staleElements)&&inspected.staleElements>=0&&Number.isSafeInteger(inspected.staleBranches)&&inspected.staleBranches>=0&&
+      typeof inspected.traversalComplete==='boolean'&&inspected.traversalComplete===(!inspected.bounded&&inspected.staleElements===0&&inspected.staleBranches===0),'inspect-coverage');
     row.provider={rootClass:inspected.rootClass,rootWindow:inspected.rootWindow,visited:inspected.visited,bounded:inspected.bounded,elapsedMs:inspected.elapsedMs,
+      staleElements:inspected.staleElements,staleBranches:inspected.staleBranches,traversalComplete:inspected.traversalComplete,
       counts:{button:0,edit:0,nested:0,samePid:0,nativeHandle:0,automationId:0,pattern:0,password:0}};
     for(const i of inspected.items){const n=row.provider.counts;n[i.type==='ControlType.Button'?'button':'edit']++;if(i.depth>1)n.nested++;if(i.samePid)n.samePid++;if(i.nativeHandle)n.nativeHandle++;if(i.automationIdPresent)n.automationId++;if(i.supported)n.pattern++;if(i.password)n.password++;}
-    await proof();stage=app+'-observe';
-    backend=new NativeObservationBackend({receipt,policy,enableTargetedRead:true,targetedMode:'resident',spawnChild:spawnMeasured});
-    const facade={requiresObservationEpoch:true,begin:o=>{owner=o;backend.begin(o);},end:o=>backend.end(o),abandonObservation:o=>backend.abandonObservation(o),
-      read:async(o,opts)=>{const v=await backend.read(o,opts);if(opts.observation.phase!=='publish')check(!Object.hasOwn(v,'l2Evidence'),'private-evidence-leak');if(opts.observation.phase==='second')rawSecond=v;return v;}};
-    control=new ComputerControl({observationBackend:facade,allowed,canStart:allowed,currentTurn:()=>app,
-      bridge:async()=>{throw Object.assign(Error('legacy-forbidden'),{safeCode:'legacy-forbidden'});},visionAvailable:()=>false,
-      registerEscape:()=>true,unregisterEscape:()=>{},showBorder:async()=>{},hideBorder:async()=>{}});
-    await control.begin('Observe isolated synthetic provider fixture',{signal});
-    const at=performance.now(),v=await control.execute({action:'observe',vision:false},signal);row.observeMs=performance.now()-at;
-    check(v.ok===true&&v.readOnly===true&&v.window.windowId===identity.windowId&&control.session.target===null&&
-      v.targets.every(t=>!Object.hasOwn(t,'targetId')&&!Object.hasOwn(t,'clickKind'))&&!/l2Evidence|foregroundEpoch|monitorGeneration|callbackLagMs/.test(JSON.stringify(v)),'public-contract');
-    await proof();
-    check(rawSecond&&Array.isArray(rawSecond.untrustedControls)&&evidenceCounts.length===2&&evidenceCounts.every(n=>n===0),'unexpected-l2-evidence');
-    row.l3={controls:rawSecond.untrustedControls.length,truncated:rawSecond.controlsTruncated,button:0,edit:0,independentMatches:0,exclusions:[]};
+
     for(const type of ['ControlType.Button','ControlType.Edit']){
       const selected=rawSecond.untrustedControls.filter(c=>c.type===type&&!Object.hasOwn(c,'surface'));
       row.l3[type.endsWith('Button')?'button':'edit']=selected.length;
@@ -190,6 +198,7 @@ async function runCase(app){
       check(item.status==='OBSERVATION_L2_UNSUPPORTED','unsupported-contract');
     }
     await proof();row.status='collected';
+    row.sampleCoverage=row.l3.exclusions.some(x=>x.independentMatch===true)&&row.l3.exclusions.every(x=>x.status==='no-selected-target'||(x.independentMatch===true&&x.status==='OBSERVATION_L2_UNSUPPORTED'));
   }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);if(signal.aborted)row.abortReason=report.firstAbort?.reason??'unknown';}
   finally{
     try{await endControl();}catch{row.backendCleanupFailed=true;}
@@ -198,7 +207,7 @@ async function runCase(app){
       records.find(r=>r.kind==='metadata')?.requests===5&&records.find(r=>r.kind==='l3')?.requests===2&&frames.length===5&&
       frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch);
     await stopGuard(row);
-    row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.l3.exclusions.some(x=>x.independentMatch&&x.status==='OBSERVATION_L2_UNSUPPORTED')&&
+    row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.sampleCoverage===true&&
       row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
     console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
     writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:requestedProvider==='all'?2:1})+'\n');

@@ -75,42 +75,78 @@ internal static class AD1ProviderGuard {
         if(e==null)return null;var ids=e.GetRuntimeId();
         return ids==null||ids.Length==0||ids.Length>32?null:String.Join(".",ids.Select(n=>n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray());
     }
-    sealed class Item { public AutomationElement e; public int depth; }
     static string inspectStage="start";
+    sealed class LiveWalk {
+        public readonly Stopwatch timer=Stopwatch.StartNew();
+        public readonly List<object> items=new List<object>();
+        public int visited,staleElements,staleBranches;
+        public bool bounded;
+        public bool CanVisit(){
+            Need(Current());
+            if(timer.ElapsedMilliseconds>=3000||visited>=512){bounded=true;return false;}
+            return true;
+        }
+        // Depth-first: inspect a discovered element before descending into it.
+        // Never keep a breadth-first queue of live provider references.
+        public void Walk(AutomationElement e,int depth){
+            if(!CanVisit())return;
+            visited++;
+            if(depth>0){
+                try{
+                    inspectStage="element-properties";
+                    var x=e.Current;bool button=x.ControlType==ControlType.Button,edit=x.ControlType==ControlType.Edit;
+                    if(button||edit){
+                        inspectStage="element-pattern";object pattern;
+                        bool has=!x.IsPassword&&e.TryGetCurrentPattern(button?InvokePattern.Pattern:ValuePattern.Pattern,out pattern);
+                        inspectStage="element-runtime";
+                        var runtime=Runtime(e);
+                        var sample=new{runtime=runtime,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
+                            samePid=x.ProcessId==(int)pid,nativeHandle=x.NativeWindowHandle!=0,automationIdPresent=!String.IsNullOrEmpty(x.AutomationId),
+                            supported=has,password=x.IsPassword,enabled=x.IsEnabled,offscreen=x.IsOffscreen};
+                        if(!String.IsNullOrEmpty(runtime))items.Add(sample);
+                        else {staleElements++;return;}
+                    }
+                }catch(ElementNotAvailableException){staleElements++;return;}
+            }
+            if(depth>=32){bounded=true;return;}
+            if(!CanVisit())return;
+            var walker=TreeWalker.ControlViewWalker;AutomationElement child;
+            inspectStage="control-view-walk";
+            try{child=walker.GetFirstChild(e);}
+            catch(ElementNotAvailableException){if(depth==0)throw;staleBranches++;return;}
+            while(child!=null&&CanVisit()){
+                // Retain at most one sibling per stack level; if sibling lookup
+                // fails, count lost branch coverage and never claim completeness.
+                AutomationElement next=null;
+                inspectStage="control-view-walk";
+                try{next=walker.GetNextSibling(child);}
+                catch(ElementNotAvailableException){staleBranches++;}
+                Walk(child,depth+1);
+                child=next;
+            }
+        }
+    }
     static object Inspect(){
-        inspectStage="foreground-before";
-        Need(Current());var timer=Stopwatch.StartNew();
-        inspectStage="root-from-handle";
-        var r=AutomationElement.FromHandle(hwnd);
+        inspectStage="foreground-before";Need(Current());
+        var walk=new LiveWalk();
+        inspectStage="root-from-handle";var r=AutomationElement.FromHandle(hwnd);
         inspectStage="root-runtime";var rootId=Runtime(r);var c=r.Current;
         inspectStage="root-pid";Need(c.ProcessId==(int)pid);
         inspectStage="root-hwnd";Need(c.NativeWindowHandle==unchecked((int)hwnd.ToInt64()));
         inspectStage="root-runtime-id";Need(!String.IsNullOrEmpty(rootId));
+        bool rootWindow=c.ControlType==ControlType.Window;
         var cls=new StringBuilder(128);GetClassName(hwnd,cls,cls.Capacity);
-        var walker=TreeWalker.ControlViewWalker;var queue=new Queue<Item>();queue.Enqueue(new Item{e=r,depth=0});
-        var result=new List<object>();int count=0;bool bounded=false;
-        while(queue.Count>0){
-            if(timer.ElapsedMilliseconds>=3000||count>=512||!Current()){bounded=true;break;}
-            var item=queue.Dequeue();count++;inspectStage="element-properties";
-            if(item.depth>0){
-                var x=item.e.Current;bool button=x.ControlType==ControlType.Button,edit=x.ControlType==ControlType.Edit;
-                if(button||edit){
-                    inspectStage="element-pattern";object pattern;bool has=!x.IsPassword&&item.e.TryGetCurrentPattern(button?InvokePattern.Pattern:ValuePattern.Pattern,out pattern);
-                    inspectStage="element-runtime";result.Add(new{runtime=Runtime(item.e),type=button?"ControlType.Button":"ControlType.Edit",depth=item.depth,
-                        samePid=x.ProcessId==(int)pid,nativeHandle=x.NativeWindowHandle!=0,automationIdPresent=!String.IsNullOrEmpty(x.AutomationId),
-                        supported=has,password=x.IsPassword,enabled=x.IsEnabled,offscreen=x.IsOffscreen});
-                }
-            }
-            if(item.depth>=32){bounded=true;continue;}
-            inspectStage="control-view-walk";
-            for(var e=walker.GetFirstChild(item.e);e!=null;e=walker.GetNextSibling(e)){
-                if(timer.ElapsedMilliseconds>=3000||queue.Count+count>=512||!Current()){bounded=true;break;}
-                queue.Enqueue(new Item{e=e,depth=item.depth+1});
-            }
-        }
+        walk.Walk(r,0);
+        // Reacquire root, rather than relying on the original provider reference.
+        inspectStage="foreground-after";Need(Current());
+        inspectStage="root-from-handle";var after=AutomationElement.FromHandle(hwnd);var ac=after.Current;
+        inspectStage="root-pid";Need(ac.ProcessId==(int)pid);
+        inspectStage="root-hwnd";Need(ac.NativeWindowHandle==unchecked((int)hwnd.ToInt64()));
+        inspectStage="root-runtime-id";Need(Runtime(after)==rootId&&ac.ControlType==ControlType.Window&&rootWindow);
         inspectStage="foreground-after";Need(Current());
         return new{kind="inspect",rootClass=cls.ToString().StartsWith("Chrome_WidgetWin_",StringComparison.Ordinal)?"chromium":cls.ToString().StartsWith("WindowsForms10.",StringComparison.Ordinal)?"winforms":"other",
-            rootWindow=c.ControlType==ControlType.Window,visited=count,bounded=bounded,elapsedMs=timer.ElapsedMilliseconds,items=result};
+            rootWindow=rootWindow,visited=walk.visited,bounded=walk.bounded,elapsedMs=walk.timer.ElapsedMilliseconds,
+            staleElements=walk.staleElements,staleBranches=walk.staleBranches,traversalComplete=!walk.bounded&&walk.staleElements==0&&walk.staleBranches==0,items=walk.items};
     }
     static void Start(string app){
         appRoot=@"C:\AD1\apps\"+app;
