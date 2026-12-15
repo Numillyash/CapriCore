@@ -160,7 +160,7 @@ function trackedSpawn(kind,exe,args,options){
   return proc;
 }
 function timedSpawn(exe,args,options){
-    const meta=args[0]==='--metadata'||args[0]==='--metadata-event';
+  const meta=args[0]==='--metadata'||args[0]==='--metadata-event';
   check(meta?args[0]===(activePhase.mode==='resident-epoch'?'--metadata-event':'--metadata'):args.length===5,'worker-mode');
   return trackedSpawn(meta?'metadata':'uia',exe,args,options);
 }
@@ -376,7 +376,7 @@ try{
           phase.lifecycle={counts:life.counts,generation:life.generation,workerPresent:life.workerPresent};
           phase.candidateTiming=candidateSummary(phase.rows);
           phase.coldCandidateTiming=candidateSummary([phase.warmup]);
-                    check(phase.candidateTiming.reads===2*warmCount&&phase.candidateTiming.foregroundRequests===(event?5:4)*warmCount&&
+          check(phase.candidateTiming.reads===2*warmCount&&phase.candidateTiming.foregroundRequests===(event?5:4)*warmCount&&
             phase.candidateTiming.finalChecks===(event?warmCount:0)&&phase.coldCandidateTiming.reads===2&&
             phase.coldCandidateTiming.foregroundRequests===(event?5:4)&&phase.coldCandidateTiming.finalChecks===(event?1:0),'timing-coverage');
           phase.maxDeliveredCallbackLagMs=event?status.callbackLagMs:null;
@@ -416,7 +416,12 @@ try{
     }
     for(const [left,right] of [['resident','resident-epoch']]){
       for(let index=0;index<warmCount;index++){
-        report.pairs.push({round,size,index,left,right,comparison:compareNativePayload(snapshots.get(left)[index],snapshots.get(right)[index])});
+        const a=snapshots.get(left)[index],b=snapshots.get(right)[index];
+        // Retain full ordered ID/surface sequence as a boolean only, including
+        // possible interleaving changes hidden by separate category comparison.
+        const orderedControlIdentityExact=a.untrustedControls.length===b.untrustedControls.length&&
+          a.untrustedControls.every((c,i)=>c.id===b.untrustedControls[i].id&&c.surface===b.untrustedControls[i].surface);
+        report.pairs.push({round,size,index,left,right,orderedControlIdentityExact,comparison:compareNativePayload(a,b)});
       }
     }
     snapshots.clear();
@@ -461,7 +466,7 @@ try{
     report.pairs.length===24&&report.aggregates.length===4&&report.overhead.length===2;
   if(covered){
     report.findings={strictParityDifferences:report.pairs.filter(p=>!p.comparison.exact).length,
-      nonTaskbarNameDifferences:report.pairs.filter(({comparison:c})=>!c.headerExact||!c.surfacesExact||!c.window.orderedExact||!c.taskbar.orderedIdExact||Object.keys(c.taskbar.differingFields).some(k=>k!=='untrustedName')).length,
+      nonTaskbarNameDifferences:report.pairs.filter(({comparison:c,orderedControlIdentityExact})=>!orderedControlIdentityExact||!c.headerExact||!c.surfacesExact||!c.window.orderedExact||!c.taskbar.orderedIdExact||Object.keys(c.taskbar.differingFields).some(k=>k!=='untrustedName')).length,
       incompleteResourceSamples:report.phases.reduce((n,p)=>n+p.resourceCoverage.total-p.resourceCoverage.complete,0)};
     report.status=Object.values(report.findings).every(n=>n===0)?'pass':'completed-with-findings';
     process.exitCode=report.status==='pass'?0:2;
