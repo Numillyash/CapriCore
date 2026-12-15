@@ -1,0 +1,331 @@
+{
+  "schema": 1,
+  "sourceCommit": "05d47108b0c4bf74c27c563eed4b8472e0bfedcf",
+  "environment": "windows-sandbox",
+  "scope": "native resident Edit L2 default lifetime and read cap; explicit fresh owner recovery; no input or model",
+  "status": "pass",
+  "cases": [
+    {
+      "name": "late-bind",
+      "pass": true,
+      "initial": {
+        "workers": [
+          {
+            "kind": "metadata",
+            "requests": 5,
+            "replies": 5,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 34244.5037,
+            "closedSinceAcceptedMs": 31527.414099999998
+          },
+          {
+            "kind": "l3",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 33515.5345,
+            "closedSinceAcceptedMs": 31540.6643
+          }
+        ],
+        "observeMs": 2721.6657999999998,
+        "stopMs": 30.609000000004016,
+        "closureConfirmed": true,
+        "protocolComplete": true,
+        "closed": true
+      },
+      "recovery": {
+        "workers": [
+          {
+            "kind": "metadata",
+            "requests": 11,
+            "replies": 11,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 4016.4806000000026,
+            "closedSinceAcceptedMs": 1323.8896999999997
+          },
+          {
+            "kind": "l3",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 3189.2301000000007,
+            "closedSinceAcceptedMs": 1339.0147999999972
+          },
+          {
+            "kind": "l2",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 1327.6821999999956,
+            "closedSinceAcceptedMs": 1335.2045999999973
+          }
+        ],
+        "observeMs": 2695.6644000000015,
+        "bindMs": 1204.6051000000007,
+        "readTimesMs": [
+          106.67060000000492
+        ],
+        "stopMs": 25.61470000000554,
+        "closureConfirmed": true,
+        "protocolComplete": true,
+        "closed": true
+      },
+      "waitMs": 31505.2349,
+      "denial": "OBSERVATION_L2_UNAVAILABLE",
+      "denialMs": 3.017999999996391,
+      "noDispatch": true,
+      "overlapDenied": true,
+      "oldOwnerDenied": true,
+      "noEvidenceDenied": true,
+      "oldTokenDenied": true,
+      "foreignOwnerDenied": true,
+      "recoveryMs": 4009.6466,
+      "newGeneration": true
+    },
+    {
+      "name": "bound-expiry",
+      "pass": true,
+      "initial": {
+        "workers": [
+          {
+            "kind": "metadata",
+            "requests": 11,
+            "replies": 11,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 33132.861600000004,
+            "closedSinceAcceptedMs": 30013.080499999996
+          },
+          {
+            "kind": "l3",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 32108.192900000002,
+            "closedSinceAcceptedMs": 30027.4415
+          },
+          {
+            "kind": "l2",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 30017.829600000005,
+            "closedSinceAcceptedMs": 30024.536899999992
+          }
+        ],
+        "observeMs": 3120.8007999999973,
+        "bindMs": 1276.7036999999982,
+        "readTimesMs": [
+          100.63149999999587
+        ],
+        "stopMs": 0.12910000000556465,
+        "closureConfirmed": true,
+        "protocolComplete": true,
+        "closed": true
+      },
+      "recovery": {
+        "workers": [
+          {
+            "kind": "metadata",
+            "requests": 11,
+            "replies": 11,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 4050.0819000000047,
+            "closedSinceAcceptedMs": 1268.0422000000108
+          },
+          {
+            "kind": "l3",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 3182.88949999999,
+            "closedSinceAcceptedMs": 1281.2862000000023
+          },
+          {
+            "kind": "l2",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 1272.3205999999918,
+            "closedSinceAcceptedMs": 1279.2015000000101
+          }
+        ],
+        "observeMs": 2782.9372000000003,
+        "bindMs": 1161.5757000000012,
+        "readTimesMs": [
+          93.79649999999674
+        ],
+        "stopMs": 23.925700000007055,
+        "closureConfirmed": true,
+        "protocolComplete": true,
+        "closed": true
+      },
+      "invalidAtMs": 30004.166199999992,
+      "retiredAtMs": 30066.679999999993,
+      "timerRetired": true,
+      "waitMs": 31503.579599999997,
+      "denial": "OBSERVATION_L2_UNAVAILABLE",
+      "denialMs": 0.17740000000048894,
+      "noDispatch": true,
+      "overlapDenied": true,
+      "oldOwnerDenied": true,
+      "noEvidenceDenied": true,
+      "oldTokenDenied": true,
+      "foreignOwnerDenied": true,
+      "recoveryMs": 4040.9837000000116,
+      "newGeneration": true
+    },
+    {
+      "name": "read-cap",
+      "pass": true,
+      "initial": {
+        "workers": [
+          {
+            "kind": "metadata",
+            "requests": 101,
+            "replies": 101,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 7571.924099999989,
+            "closedSinceAcceptedMs": 4200.851200000005
+          },
+          {
+            "kind": "l3",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 6338.896299999993,
+            "closedSinceAcceptedMs": 4217.551000000007
+          },
+          {
+            "kind": "l2",
+            "requests": 32,
+            "replies": 32,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 4218.741999999998,
+            "closedSinceAcceptedMs": 4228.037500000006
+          }
+        ],
+        "observeMs": 3372.3880999999965,
+        "bindMs": 1178.095199999996,
+        "readTimesMs": [
+          91.76279999999679,
+          91.20119999999588,
+          94.81930000000284,
+          92.44590000000608,
+          88.89740000000165,
+          95.29650000001129,
+          88.86850000001141,
+          92.81100000000151,
+          93.6143000000011,
+          90.53090000001248,
+          90.55869999999413,
+          131.5161999999982,
+          91.3290999999881,
+          92.09010000000126,
+          91.5109999999986,
+          91.65389999999024,
+          92.42619999998715,
+          95.92339999999967,
+          93.5676999999996,
+          89.84219999999914,
+          93.24629999999888,
+          93.34489999999641,
+          92.32619999999588,
+          92.80799999998999,
+          96.67229999999108,
+          143.08720000000903,
+          99.84450000000652,
+          93.98470000000088,
+          92.76320000000123,
+          99.2216000000044,
+          100.0628999999899
+        ],
+        "stopMs": 0.31110000000626314,
+        "closureConfirmed": true,
+        "protocolComplete": true,
+        "closed": true
+      },
+      "recovery": {
+        "workers": [
+          {
+            "kind": "metadata",
+            "requests": 11,
+            "replies": 11,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 4336.839599999992,
+            "closedSinceAcceptedMs": 1315.7928000000102
+          },
+          {
+            "kind": "l3",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 3211.2776000000013,
+            "closedSinceAcceptedMs": 1328.8891000000003
+          },
+          {
+            "kind": "l2",
+            "requests": 2,
+            "replies": 2,
+            "closed": true,
+            "exitCode": 0,
+            "lifetimeMs": 1317.9388000000035,
+            "closedSinceAcceptedMs": 1326.392200000002
+          }
+        ],
+        "observeMs": 3022.5084999999963,
+        "bindMs": 1208.0440999999992,
+        "readTimesMs": [
+          92.82099999999627
+        ],
+        "stopMs": 25.13969999999972,
+        "closureConfirmed": true,
+        "protocolComplete": true,
+        "closed": true
+      },
+      "beforeCapAgeMs": 4188.481799999994,
+      "denial": "OBSERVATION_L2_UNAVAILABLE",
+      "denialMs": 39.730200000005425,
+      "noDispatch": true,
+      "capRetired": true,
+      "overlapDenied": true,
+      "oldOwnerDenied": true,
+      "noEvidenceDenied": true,
+      "oldTokenDenied": true,
+      "foreignOwnerDenied": true,
+      "recoveryMs": 4327.396600000007,
+      "newGeneration": true
+    }
+  ],
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "candidate": 813.5838,
+    "stock": 834.9498,
+    "fixture": 827.53,
+    "total": 835.0530000000001
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled",
+    "candidate": "fulfilled"
+  },
+  "candidateSha256": "5d9c9f2780a338577c4128d1c133bc5d93f7a752aa825932aa5e01da4e34979c",
+  "escapeClosed": true,
+  "escapeExit": null,
+  "fixtureExit": 0
+}
