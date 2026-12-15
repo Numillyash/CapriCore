@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "sourceCommit": "27ff095cd1f20bf565e431ae57bc74bdbf50bc2d",
+  "environment": "windows-sandbox",
+  "scope": "actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only",
+  "status": "completed-with-findings",
+  "requestedProvider": "code",
+  "identityStudy": true,
+  "l3Diagnostics": true,
+  "cases": [
+    {
+      "app": "code",
+      "pass": false,
+      "status": "collected",
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 14
+      },
+      "fixtureTitleVerified": true,
+      "observeMs": 6802.419899999999,
+      "l3": {
+        "controls": 106,
+        "truncated": false,
+        "button": 44,
+        "edit": 1,
+        "independentMatches": 44,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 14,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "l3Observed": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 2491.8758,
+          "status": "collected"
+        }
+      ],
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 195,
+        "bounded": false,
+        "elapsedMs": 2475,
+        "staleElements": 0,
+        "staleBranches": 0,
+        "traversalComplete": true,
+        "counts": {
+          "button": 49,
+          "edit": 1,
+          "nested": 50,
+          "samePid": 50,
+          "nativeHandle": 0,
+          "automationId": 0,
+          "pattern": 31,
+          "password": 0
+        }
+      },
+      "identitySamples": [
+        {
+          "attempt": 1,
+          "elapsedMs": 2475,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 45,
+          "stable": 44,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 1
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 2128.4058000000005,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 45,
+          "stable": 44,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 1
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 1979.4071000000004,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 45,
+          "stable": 44,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 1
+        }
+      ],
+      "identityStudyComplete": false,
+      "sampleCoverage": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    }
+  ],
+  "buildMs": 937.2245,
+  "buildResults": {
+    "candidate": true,
+    "stock": "fulfilled",
+    "guard": "fulfilled"
+  },
+  "originalCandidateSha256": "dc332fc80dd3a989db5dca639b69f2660a8bee1128666de907696fb448006dfa",
+  "diagnosticBuildMs": 404.45090000000005,
+  "candidateSha256": "67de9b46bd192a5607781887ceb76a85bb0ff5f2031ba3e528135cf4ab3daf47"
+}
