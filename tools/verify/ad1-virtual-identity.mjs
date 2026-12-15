@@ -15,11 +15,21 @@ function count(s,id){return s.runtimes.filter(x=>x===id).length;}
 function candidates(s,id){return s.items.filter(x=>x.runtime===id);}
 function namePeers(s,x){return s.items.filter(y=>y.type===x.type&&y.name===x.name).length;}
 function unknownPeers(s,x){return s.items.some(y=>y.type===x.type&&typeof y.name!=='string');}
+export function baselineStatus(snapshot,runtime){
+  if(snapshot.providerError)return 'provider-error';
+  if(!validTiming(snapshot)||typeof snapshot.root!=='string')return 'stale';
+  if(!snapshot.complete)return 'incomplete';
+  const n=count(snapshot,runtime),items=candidates(snapshot,runtime);
+  if(n>1||items.length>1)return 'ambiguous';
+  if(n===0)return 'absent';
+  if(items.length!==1||!eligible(items[0]))return 'mismatch';
+  if(unknownPeers(snapshot,items[0]))return 'incomplete';
+  if(namePeers(snapshot,items[0])!==1)return 'ambiguous';
+  return 'match';
+}
 export function makeBaseline(snapshot,runtime){
-  if(snapshot.providerError||!snapshot.complete||!validTiming(snapshot)||typeof snapshot.root!=='string'||count(snapshot,runtime)!==1)return null;
-  const items=candidates(snapshot,runtime);
-  if(items.length!==1||!eligible(items[0])||unknownPeers(snapshot,items[0])||namePeers(snapshot,items[0])!==1)return null;
-  return {root:snapshot.root,startedAt:snapshot.startedAt,completedAt:snapshot.completedAt,target:{...items[0]}};
+  if(baselineStatus(snapshot,runtime)!=='match')return null;
+  return {root:snapshot.root,startedAt:snapshot.startedAt,completedAt:snapshot.completedAt,target:{...candidates(snapshot,runtime)[0]}};
 }
 export function classifyVirtual(baseline,fresh){
   const result={classification:'stale',originalCount:0,geometryChanged:false,nameChanged:false};
@@ -44,9 +54,10 @@ export function classifyVirtual(baseline,fresh){
 // Separate evaluator. DOM facts and operation are intentionally allowed here only.
 export const mutationPlan=Object.freeze(['stable','move','rename','duplicate','reparent','replace','remove']);
 export function evaluateMutation(operation,decision,coverage){
-  if(!coverage)return {expected:false,finding:'coverage'};
   const c=decision.classification;
   if(['incomplete','stale','provider-error'].includes(c))return {expected:false,finding:c};
+  if(operation==='remove'&&decision.originalCount>0)return {expected:false,finding:c==='match'?'false-match':'retained-runtime'};
+  if(!coverage)return {expected:false,finding:'coverage'};
   let expected=false;
   switch(operation){
     case 'stable':expected=c==='match'&&!decision.geometryChanged&&!decision.nameChanged;break;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {identitySnapshot,makeBaseline,classifyVirtual,evaluateMutation,MAX_BASELINE_MS} from '../tools/verify/ad1-virtual-identity.mjs';
+import {identitySnapshot,baselineStatus,makeBaseline,classifyVirtual,evaluateMutation,MAX_BASELINE_MS} from '../tools/verify/ad1-virtual-identity.mjs';
 const target={runtime:'2',chain:'/1/3/2',type:'ControlType.Button',samePid:true,nativeHandle:false,automationId:'button',supported:true,password:false,enabled:true,offscreen:false,name:'button',left:10,top:20,width:100,height:30,geometryValid:true,fixture:'target'};
 const snap=(items=[target],runtimes=['1','3','2'],extra={})=>({kind:'inspect',traversalComplete:true,rootRuntime:'1',items,runtimes,...extra});
 const initial=identitySnapshot(snap(),0,1);
@@ -24,3 +24,17 @@ test('AutomationId and enabled state changes are mismatches',()=>{assert.equal(d
 test('old, reversed and changed-root observations are stale',()=>{assert.equal(classifyVirtual(base,identitySnapshot(snap(),MAX_BASELINE_MS,MAX_BASELINE_MS+1)).classification,'stale');assert.equal(classifyVirtual(base,identitySnapshot(snap(),0,1)).classification,'stale');assert.equal(decide([target],['1','3','2'],{rootRuntime:'9'}).classification,'stale');});
 test('provider error is distinct from absence',()=>assert.equal(classifyVirtual(base,identitySnapshot({kind:'inspect-error'},2,3)).classification,'provider-error'));
 test('fixture truth cannot turn a false match into PASS',()=>{assert.equal(evaluateMutation('replace',decide(),false).expected,false);assert.equal(evaluateMutation('replace',decide(),true).expected,false);});
+
+test('invalid baseline distinguishes ambiguity, absence and incomplete coverage',()=>{
+  assert.equal(baselineStatus(identitySnapshot(snap([target],['1','3','2','2']),0,1),'2'),'ambiguous');
+  assert.equal(baselineStatus(identitySnapshot(snap([],['1','3']),0,1),'2'),'absent');
+  assert.equal(baselineStatus(identitySnapshot(snap([],['1','3'],{traversalComplete:false}),0,1),'2'),'incomplete');
+});
+test('retained RuntimeId is a finding even when marker coverage fails',()=>{
+  const x=decide([],['1','3','2']);
+  assert.deepEqual(evaluateMutation('remove',x,false),{expected:false,finding:'retained-runtime'});
+});
+test('incomplete scan with missing marker does not report confirmed absence',()=>{
+  const x=decide([],['1','3'],{traversalComplete:false});
+  assert.deepEqual(evaluateMutation('remove',x,false),{expected:false,finding:'incomplete'});
+});

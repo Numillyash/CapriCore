@@ -6,7 +6,7 @@ import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash,randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
-import {identitySnapshot,makeBaseline,classifyVirtual,evaluateMutation,mutationPlan} from './ad1-virtual-identity.mjs';
+import {identitySnapshot,baselineStatus,makeBaseline,classifyVirtual,evaluateMutation,mutationPlan} from './ad1-virtual-identity.mjs';
 import {createInterface} from 'node:readline';
 import {createInterface as createPrompt} from 'node:readline/promises';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
@@ -419,7 +419,8 @@ async function collectDynamic(row,first){
     const baseline=targets.length===1&&fixtureCoverage('stable',before.raw)?makeBaseline(before.view,targets[0].runtime):null;
     sample.baselineConfirmed=!!baseline;
     if(!baseline){
-      sample.classification=before.view.providerError?'provider-error':!before.view.complete?'incomplete':'stale';
+      sample.classification=before.view.providerError?'provider-error':!before.view.complete?'incomplete':targets.length>1?'ambiguous':targets.length===0?'incomplete':baselineStatus(before.view,targets[0].runtime);
+      if(sample.classification==='match')sample.classification='incomplete';
       sample.finding='baseline-coverage';sample.elapsedMs=performance.now()-at;continue;
     }
     await proof();
@@ -434,6 +435,7 @@ async function collectDynamic(row,first){
     Object.assign(sample,decision,{structureCorrect:coverage,traversalComplete:after.view.complete===true,
       fixtureCount:after.raw.kind==='inspect'?markerItems(after.raw).length:0,
       replacementInPlace:operation==='replace'&&ack.markupSame&&ack.parentSame&&ack.geometrySame&&ack.sameInstance===false,
+      runtimeRetained:after.view.complete===true&&decision.originalCount>0,
       ...evaluateMutation(operation,decision,coverage),elapsedMs:performance.now()-at});
   }
   row.dynamicCoverageComplete=row.dynamicSamples.length===mutationPlan.length&&row.dynamicSamples.every(s=>s.baselineConfirmed&&s.domConfirmed&&s.structureCorrect&&s.traversalComplete&&!['incomplete','stale','provider-error'].includes(s.classification));

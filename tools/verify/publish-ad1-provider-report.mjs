@@ -17,7 +17,7 @@ const token=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/u;
 const scope='actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only';
 const stringKeys=new Set('sourceCommit sha256 candidateSha256 originalCandidateSha256 diagnosticCandidateSha256 artifactMode environment scope status app name executable version sub kind type stage reason error errorCode abortReason rootClass errorType failedStage requestedProvider operation classification finding sampleRole'.split(' '));
 const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches selected stable missing ambiguous changed uncovered duplicateRuntimeIds diagnosticBuildMs trial observeAttemptMs scanUncovered baselineAbsent baselineNotSampled baselineTypeMismatch planned attempted l3Successes identityPasses strictPasses publicationProtocol settleMs settleElapsedMs fixtureCount originalCount dynamicMethodology identityRepeatCount identityRepeatPasses'.split(' '));
-const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage identityStudy identityStudyComplete sameRoot l3Diagnostics diagnosticRejected reliabilityStudy startupStudy originalStartupStudy dynamicStudy dynamicBaseline dynamicStudyComplete domConfirmed identitySame geometryChanged structureCorrect projectedMatch expected baselineConfirmed dynamicCoverageComplete replacementInPlace nameChanged'.split(' '));
+const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage identityStudy identityStudyComplete sameRoot l3Diagnostics diagnosticRejected reliabilityStudy startupStudy originalStartupStudy dynamicStudy dynamicBaseline dynamicStudyComplete domConfirmed identitySame geometryChanged structureCorrect projectedMatch expected baselineConfirmed dynamicCoverageComplete replacementInPlace nameChanged runtimeRetained'.split(' '));
 const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts identitySamples finalCleanup l3Failure reliabilitySummary startupSummary dynamicSamples'.split(' '));
 const buildKeys=new Set(['stock','guard']);
 const statuses=new Set(['running','finished','failed','incomplete','completed-with-findings','pass','collected','no-selected-target','unexpected-match']);
@@ -86,6 +86,27 @@ function readyDirectory(dir){
   return true;
 }
 
+function dynamicV2Pass(c){
+  const operations=['stable','move','rename','duplicate','reparent','replace','remove'];
+  if(c.dynamicCoverageComplete!==true||c.dynamicStudyComplete!==true||c.dynamicSamples?.length!==operations.length||
+     c.identityRepeatCount!==2||c.identityRepeatPasses!==2||c.identitySamples?.length!==3||
+     c.identitySamples[0].sampleRole!=='baseline'||!c.identitySamples.slice(1).every(s=>s.sampleRole==='repeat'))return false;
+  return c.dynamicSamples.every((s,i)=>{
+    if(s.operation!==operations[i]||s.expected!==true||s.domConfirmed!==true||s.baselineConfirmed!==true||
+       s.structureCorrect!==true||s.traversalComplete!==true||s.finding!=='none')return false;
+    switch(s.operation){
+      case 'stable':return s.classification==='match'&&s.geometryChanged===false&&s.nameChanged===false;
+      case 'move':return s.classification==='match'&&s.geometryChanged===true&&s.nameChanged===false;
+      case 'rename':return s.classification==='match'&&s.nameChanged===true;
+      case 'duplicate':return s.classification==='ambiguous';
+      case 'reparent':return ['mismatch','absent'].includes(s.classification);
+      case 'replace':return s.replacementInPlace===true&&['mismatch','absent'].includes(s.classification);
+      case 'remove':return s.classification==='absent'&&s.originalCount===0&&s.runtimeRetained===false;
+      default:return false;
+    }
+  });
+}
+
 function collect(dir,expected){
   const data={};
   for(const name of files)if(existsSync(path.join(dir,name)))data[name]=readSafe(dir,name);
@@ -97,7 +118,7 @@ function collect(dir,expected){
   if(b.status==='finished'){
     assert(r?.sourceCommit===expected&&r.schema===1&&r.scope===scope&&r.environment==='windows-sandbox'&&
       (r.requestedProvider??'all')===requested&&(r.identityStudy??false)===(host.identityStudy??false)&&(r.l3Diagnostics??false)===(host.l3Diagnostics??false)&&casePlanMatches(r,host,selected),'report provenance');
-    if(r.status==='pass')assert(r.cases.length===(r.reliabilityStudy?4:selected.length)&&r.cases.every(c=>c.pass===true&&(!r.identityStudy||c.identityStudyComplete===true)&&(!r.dynamicStudy||(c.dynamicStudyComplete===true&&c.dynamicSamples?.length===7&&c.dynamicSamples.every((s,i)=>s.expected===true&&s.domConfirmed===true&&s.operation===['stable','move','rename','duplicate','reparent','replace','remove'][i]&&(r.dynamicMethodology!==2||(c.dynamicCoverageComplete===true&&s.baselineConfirmed===true&&s.structureCorrect===true&&s.traversalComplete===true&&s.finding==='none'&&(s.operation!=='replace'||s.replacementInPlace===true)&&(s.operation!=='remove'||s.classification==='absent'&&s.originalCount===0))))))),'pass coverage');
+    if(r.status==='pass')assert(r.cases.length===(r.reliabilityStudy?4:selected.length)&&r.cases.every(c=>c.pass===true&&(!r.identityStudy||c.identityStudyComplete===true)&&(!r.dynamicStudy||(r.dynamicMethodology===2?dynamicV2Pass(c):c.dynamicStudyComplete===true&&c.dynamicSamples?.length===7&&c.dynamicSamples.every((s,i)=>s.expected===true&&s.domConfirmed===true&&s.operation===['stable','move','rename','duplicate','reparent','replace','remove'][i])))),'pass coverage');
     assert(p?.stage==='finished'&&p.status===r.status&&({pass:0,incomplete:1,'completed-with-findings':2})[r.status]===b.exitCode,'terminal agreement');
   }else{
     assert(b.exitCode===1,'bootstrap failure');
