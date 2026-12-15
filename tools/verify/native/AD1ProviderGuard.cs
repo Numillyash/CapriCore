@@ -40,11 +40,12 @@ internal static class AD1ProviderGuard {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder name,int n);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder title,int n);
     static readonly object writeLock=new object();
     static readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=524288};
     static IntPtr job,hwnd;
     static uint pid; static long born;
-    static string appRoot,appExe,subExe;
+    static string appRoot,appExe,subExe,marker;
     static volatile bool armed,lost,stopping;
     static void Send(object v){lock(writeLock){Console.WriteLine(json.Serialize(v));Console.Out.Flush();}}
     static void Need(bool b){if(!b)throw new InvalidOperationException();}
@@ -61,9 +62,14 @@ internal static class AD1ProviderGuard {
             }
         }catch{return false;}
     }
+    // Only read the title after ownership is proven; never retain its contents.
+    static bool FixtureTitle(IntPtr h){
+        var title=new StringBuilder(512);
+        return GetWindowText(h,title,title.Capacity)>0&&title.ToString().IndexOf(marker,StringComparison.Ordinal)>=0;
+    }
     static bool Current(){
         uint p;long t;
-        return armed&&!lost&&GetForegroundWindow()==hwnd&&Identity(hwnd,out p,out t)&&p==pid&&t==born;
+        return armed&&!lost&&GetForegroundWindow()==hwnd&&Identity(hwnd,out p,out t)&&p==pid&&t==born&&FixtureTitle(hwnd);
     }
     static string Runtime(AutomationElement e){
         if(e==null)return null;var ids=e.GetRuntimeId();
@@ -101,13 +107,14 @@ internal static class AD1ProviderGuard {
     }
     static void Start(string app){
         appRoot=@"C:\AD1\apps\"+app;
+        marker=app=="edge"?"AD1 Synthetic Provider":"AD1-Synthetic-Workspace";
         string sub=app=="edge"?"159.0.4402.55":"c1c08d4bc3";
         string name=app=="edge"?"msedge.exe":"Code.exe";
         appExe=Path.Combine(appRoot,name);subExe=Path.Combine(appRoot,sub,name);
         Need(File.Exists(appExe));
         string args=app=="edge"?
             @" --user-data-dir=C:\AD1\edge-profile --no-first-run --no-default-browser-check --disable-sync --disable-background-networking --force-renderer-accessibility --new-window file:///C:/AD1/fixture/index.html":
-            @" --user-data-dir C:\AD1\code-profile --extensions-dir C:\AD1\code-extensions --disable-extensions --disable-workspace-trust --skip-welcome --skip-release-notes --force-renderer-accessibility --new-window C:\AD1\fixture\workspace";
+            @" --user-data-dir C:\AD1\code-profile --extensions-dir C:\AD1\code-extensions --disable-extensions --disable-workspace-trust --skip-welcome --skip-release-notes --force-renderer-accessibility --new-window C:\AD1\fixture\AD1-Synthetic-Workspace";
         job=CreateJobObject(IntPtr.Zero,null);Need(job!=IntPtr.Zero);
         var limits=new ExtendedLimits();limits.basic.flags=0x2000; // KILL_ON_JOB_CLOSE, no breakaway
         Need(SetInformationJobObject(job,9,ref limits,(uint)Marshal.SizeOf(typeof(ExtendedLimits))));
@@ -140,9 +147,10 @@ internal static class AD1ProviderGuard {
             while((cmd=Console.ReadLine())!=null){
                 if(cmd=="arm"&&!armed){
                     var h=GetForegroundWindow();uint p;long t;
-                    if(!Identity(h,out p,out t)){Send(new{kind="waiting"});continue;}
+                    if(!Identity(h,out p,out t)){Send(new{kind="waiting",owned=false,fixtureTitle=false});continue;}
+                    if(!FixtureTitle(h)){Send(new{kind="waiting",owned=true,fixtureTitle=false});continue;}
                     hwnd=h;pid=p;born=t;armed=true;
-                    Need(Current());Send(new{kind="armed",windowId=hwnd.ToInt64().ToString(),processId=pid.ToString(),startedAtTicks=born.ToString()});
+                    Need(Current());Send(new{kind="armed",fixtureTitle=true,windowId=hwnd.ToInt64().ToString(),processId=pid.ToString(),startedAtTicks=born.ToString()});
                 }else if(cmd=="check"){Send(new{kind="check",ok=Current()});}
                 else if(cmd=="inspect"){Send(Inspect());}
                 else if(cmd=="stop"){bool closed=Stop();Send(new{kind="stopped",jobEmpty=closed});return closed?0:3;}

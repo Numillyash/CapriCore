@@ -25,7 +25,7 @@ const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual 
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
-let stage='build',receipt,exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,evidenceCounts,rawSecond,backend,owner,control,armed=false;
+let stage='build',receipt,exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,evidenceCounts,rawSecond,backend,owner,control,armed=false,forbiddenDispatches=0;
 const check=(condition,code)=>{if(!condition)throw Object.assign(Error(code),{safeCode:code});};
 const allowed=()=>armed&&!guardClosed&&!signal.aborted;
 function fail(code){aborter.abort(Error(code));if(pending){pending.reject(Error(code));pending=null;}}
@@ -58,7 +58,7 @@ function spawnMeasured(file,args,opts){
   check(allowed(),'spawn-not-armed');
   // No UIA worker can be launched for any foreground identity other than the
   // exact armed job-owned HWND/PID/creation time. L2 dispatch is forbidden.
-  check(metadata||(args[0]==='--l3-evidence'&&args[1]===identity.windowId&&args[2]===identity.processId&&args[3]===identity.startedAtTicks),'forbidden-worker');
+  if(!(metadata||(args[0]==='--l3-evidence'&&args[1]===identity.windowId&&args[2]===identity.processId&&args[3]===identity.startedAtTicks))){forbiddenDispatches++;throw Object.assign(Error('forbidden-worker'),{safeCode:'forbidden-worker'});}
   const child=spawn(file,args,opts),record={kind:metadata?'metadata':'l3',requests:0,replies:0,closed:false,exitCode:null};records.push(record);
   const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{record.requests++;return write(...a);};
   child.once('close',code=>{record.closed=true;record.exitCode=code;});
@@ -101,17 +101,17 @@ async function stopGuard(row){
 const code=e=>typeof e.code==='string'&&/^OBSERVATION_[A-Z0-9_]{1,60}$/.test(e.code)?e.code:'host-rejected';
 async function runCase(app){
   const row={app,pass:false,status:'incomplete'};report.cases.push(row);
-  records=[];frames=[];evidenceCounts=[];rawSecond=null;
+  records=[];frames=[];evidenceCounts=[];rawSecond=null;forbiddenDispatches=0;
   stage=app+'-manual-arm';
   const prompt=createPrompt({input:process.stdin,output:process.stdout});
   try{await prompt.question('Press Enter to launch isolated '+app+'; then keep its window focused. Escape cancels. ',{signal});}finally{prompt.close();}
   try{
     stage=app+'-launch';const ready=await startGuard(app);check(ready.kind==='ready','provider-launch');
-    const end=Date.now()+90000;
+    const end=Date.now()+90000;row.armWait={unowned:0,ownedWithoutFixtureTitle:0};
     while(Date.now()<end&&!signal.aborted){
       const p=await command('arm');
-      if(p.kind==='armed'){check(['windowId','processId','startedAtTicks'].every(k=>/^[1-9]\d*$/.test(p[k])),'arm-identity');identity=p;armed=true;break;}
-      check(p.kind==='waiting','arm-reply');await delay(200,undefined,{signal});
+      if(p.kind==='armed'){check(p.fixtureTitle===true&&['windowId','processId','startedAtTicks'].every(k=>/^[1-9]\d*$/.test(p[k])),'arm-identity');identity=p;armed=true;row.fixtureTitleVerified=true;break;}
+      check(p.kind==='waiting'&&typeof p.owned==='boolean'&&p.fixtureTitle===false,'arm-reply');row.armWait[p.owned?'ownedWithoutFixtureTitle':'unowned']++;await delay(200,undefined,{signal});
     }
     check(allowed(),'provider-not-foreground');
     stage=app+'-inspect';await proof();
@@ -154,12 +154,12 @@ async function runCase(app){
   }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);}
   finally{
     try{await endControl();}catch{row.backendCleanupFailed=true;}
-    row.workers=records;row.proofs=frames.length;row.evidenceCounts=evidenceCounts;
-    row.protocolComplete=!signal.aborted&&records.length===2&&records.every(r=>r.closed&&r.exitCode===0&&r.requests===r.replies)&&
+    row.workers=records;row.proofs=frames.length;row.evidenceCounts=evidenceCounts;row.forbiddenDispatches=forbiddenDispatches;
+    row.protocolComplete=!signal.aborted&&forbiddenDispatches===0&&records.length===2&&records.every(r=>r.closed&&r.exitCode===0&&r.requests===r.replies)&&
       records.find(r=>r.kind==='metadata')?.requests===5&&records.find(r=>r.kind==='l3')?.requests===2&&frames.length===5&&
       frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch);
     await stopGuard(row);
-    row.pass=row.status==='collected'&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.l3.exclusions.some(x=>x.independentMatch&&x.status==='OBSERVATION_L2_UNSUPPORTED')&&
+    row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.l3.exclusions.some(x=>x.independentMatch&&x.status==='OBSERVATION_L2_UNSUPPORTED')&&
       row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
     console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
     writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:2})+'\n');
@@ -177,9 +177,9 @@ try{
   const results=await builds;report.buildMs=performance.now()-at;report.buildResults={candidate:!candidateError,stock:results[0].status,guard:results[1].status};
   check(!candidateError&&results.every(r=>r.status==='fulfilled'),'parallel-build-failed');
   report.candidateSha256=receipt.executableSha256;
-  mkdirSync('C:\\AD1\\fixture\\workspace',{recursive:true});mkdirSync('C:\\AD1\\code-profile\\User',{recursive:true});
+  mkdirSync('C:\\AD1\\fixture\\AD1-Synthetic-Workspace',{recursive:true});mkdirSync('C:\\AD1\\code-profile\\User',{recursive:true});
   writeFileSync('C:\\AD1\\fixture\\index.html','<!doctype html><meta charset="utf-8"><title>AD1 Synthetic Provider</title><h1>AD1 Synthetic Provider</h1><button id="sample-button">Fixture button</button><label>Fixture input <input id="sample-input" value="synthetic"></label><label>Read only <input readonly value="synthetic"></label><label>Secret fixture <input type="password" value="dummy"></label>');
-  writeFileSync('C:\\AD1\\fixture\\workspace\\fixture.txt','Synthetic workspace only.\n');
+  writeFileSync('C:\\AD1\\fixture\\AD1-Synthetic-Workspace\\fixture.txt','Synthetic workspace only.\n');
   writeFileSync('C:\\AD1\\code-profile\\User\\settings.json',JSON.stringify({'telemetry.telemetryLevel':'off','update.mode':'none','workbench.startupEditor':'none','editor.accessibilitySupport':'on','extensions.autoUpdate':false}));
   escape=new NativeEscapeStop({root,durationMs:600000});
   check(await escape.start({onEscape:()=>fail('escape'),onFailure:()=>fail('escape-watcher')}),'escape-arm');
