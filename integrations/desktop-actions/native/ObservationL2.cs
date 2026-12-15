@@ -24,6 +24,7 @@ internal static class ObservationL2 {
     sealed class Capture {
         internal string Runtime,Automation,Digest;
         internal Rect Bounds;
+        internal bool? ValueIsReadOnly;
     }
     static string Runtime(AutomationElement e){
         if(e==null)return null;
@@ -49,19 +50,23 @@ internal static class ObservationL2 {
         return c.ProcessId==(int)pid&&c.NativeWindowHandle==unchecked((int)hwnd.ToInt64())&&c.ControlType==ControlType.Window&&
             !c.IsOffscreen&&c.IsEnabled&&ValidBox(c.BoundingRectangle)&&ValidRuntime(Runtime(root));
     }
-    static Capture ReadIdentity(AutomationElement e,AutomationElement root,uint pid){
+    static Capture ReadIdentity(AutomationElement e,AutomationElement root,uint pid,bool edit){
         var c=e.Current;
         var runtime=Runtime(e);var rootId=Runtime(root);
         var parent=TreeWalker.ControlViewWalker.GetParent(e);
-        if(c.ProcessId!=(int)pid||c.ControlType!=ControlType.Button||!ValidRuntime(runtime)||
+        if(c.ProcessId!=(int)pid||c.ControlType!=(edit?ControlType.Edit:ControlType.Button)||!ValidRuntime(runtime)||
             !ValidRuntime(rootId)||Runtime(parent)!=rootId||c.NativeWindowHandle==0||
             String.IsNullOrEmpty(c.AutomationId)||c.AutomationId.Length>256)return null;
         var handle=new IntPtr(c.NativeWindowHandle);uint handlePid;
         if(!IsWindow(handle)||GetWindowThreadProcessId(handle,out handlePid)==0||handlePid!=pid)return null;
-        object pattern;
-        if(!e.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))return null;
         var box=c.BoundingRectangle;
         if(c.IsPassword||c.IsOffscreen||!c.IsEnabled||!ValidBox(box)||!root.Current.BoundingRectangle.Contains(box))return null;
+        object pattern;bool? valueIsReadOnly=null;
+        if(edit){
+            if(!e.TryGetCurrentPattern(ValuePattern.Pattern,out pattern))return null;
+            // Do not access Current.Value or invoke any pattern method.
+            valueIsReadOnly=((ValuePattern)pattern).Current.IsReadOnly;
+        }else if(!e.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))return null;
         // Length-prefixed UTF-16 code units (no normalization, no lossy text encoding).
         // Digest is an internal identity comparison, not a capability or secret.
         var automation=c.AutomationId;
@@ -69,21 +74,26 @@ internal static class ObservationL2 {
         using(var bytes=new MemoryStream()){
             using(var writer=new BinaryWriter(bytes,Encoding.UTF8,true)){
                 foreach(var field in new[]{runtime,rootId,automation,c.ControlType.Id.ToString(CultureInfo.InvariantCulture),
-                    c.ProcessId.ToString(CultureInfo.InvariantCulture),c.NativeWindowHandle.ToString(CultureInfo.InvariantCulture),"invoke"}){
+                    c.ProcessId.ToString(CultureInfo.InvariantCulture),c.NativeWindowHandle.ToString(CultureInfo.InvariantCulture),edit?"value":"invoke"}){
                     writer.Write(field.Length);foreach(char ch in field)writer.Write((ushort)ch);
                 }
             }
             using(var sha=SHA256.Create())digest=BitConverter.ToString(sha.ComputeHash(bytes.ToArray())).Replace("-","").ToLowerInvariant();
         }
-        return new Capture{Runtime=runtime,Automation=automation,Digest=digest,Bounds=box};
+        return new Capture{Runtime=runtime,Automation=automation,Digest=digest,Bounds=box,ValueIsReadOnly=valueIsReadOnly};
     }
     internal static void Reset(){evidence.Clear();failed=false;}
     internal static void Record(AutomationElement e,AutomationElement root,Dictionary<string,object> control,IntPtr hwnd,uint pid){
         if(!Enabled||failed||evidence.Count>=MaxEvidence)return;
         try{
-            if(!Object.Equals(control["type"],"ControlType.Button")||control.ContainsKey("surface")||!Root(root,hwnd,pid))return;
-            var target=ReadIdentity(e,root,pid);
+            bool edit=Object.Equals(control["type"],"ControlType.Edit");
+            if((!edit&&!Object.Equals(control["type"],"ControlType.Button"))||control.ContainsKey("surface")||!Root(root,hwnd,pid))return;
+            var target=ReadIdentity(e,root,pid,edit);
             if(target==null||!Object.Equals(control["id"],target.Runtime))return;
+            // Only already-selected L3 controls are eligible. Require the
+            // fresh state to agree with the L3 editable projection.
+            if(edit&&(!target.ValueIsReadOnly.HasValue||
+                !Object.Equals(control["editable"],!target.ValueIsReadOnly.Value)))return;
             object rawBounds;
             if(!control.TryGetValue("bounds",out rawBounds))return;
             var b=rawBounds as Dictionary<string,object>;
@@ -106,7 +116,8 @@ internal static class ObservationL2 {
         result.Add("l2Evidence",list.ToArray());return result;
     }
     static void Check(Stopwatch timer){if(timer.ElapsedMilliseconds>=MaxMs)throw new TimeoutException();}
-    static string Find(IntPtr hwnd,uint pid,string runtime,string digest){
+    static string Find(IntPtr hwnd,uint pid,string runtime,string digest,bool edit,out bool? valueIsReadOnly){
+        valueIsReadOnly=null;
         var timer=Stopwatch.StartNew();
         var root=AutomationElement.FromHandle(hwnd);
         if(!Root(root,hwnd,pid))return "unsupported";
@@ -120,7 +131,7 @@ internal static class ObservationL2 {
         }
         Check(timer);
         if(match==null)return "missing";
-        var first=ReadIdentity(match,root,pid);
+        var first=ReadIdentity(match,root,pid,edit);
         if(first==null)return "unavailable";
         if(first.Digest!=digest)return "identity-mismatch";
         // Uniqueness is scoped to the current direct ControlView children,
@@ -128,20 +139,30 @@ internal static class ObservationL2 {
         int count=0;
         foreach(var e in children){Check(timer);if(e.Current.AutomationId==first.Automation)count++;}
         if(count!=1)return count==0?"missing":"ambiguous";
-        var second=ReadIdentity(match,root,pid);
+        var second=ReadIdentity(match,root,pid,edit);
         Check(timer);
         if(second==null||second.Digest!=digest)return "identity-mismatch";
+        if(edit){
+            if(!first.ValueIsReadOnly.HasValue||!second.ValueIsReadOnly.HasValue)return "unavailable";
+            if(first.ValueIsReadOnly!=second.ValueIsReadOnly)return "state-changed";
+            valueIsReadOnly=second.ValueIsReadOnly;
+        }
         return "matched";
     }
-    internal static object Read(IntPtr hwnd,uint pid,long born,string runtime,string digest){
-        string status;
-        try{status=Find(hwnd,pid,runtime,digest);}
+    internal static object Read(IntPtr hwnd,uint pid,long born,string runtime,string digest,bool edit){
+        string status;bool? valueIsReadOnly=null;
+        try{status=Find(hwnd,pid,runtime,digest,edit,out valueIsReadOnly);}
         catch(ElementNotAvailableException){status="unavailable";}
         catch(COMException){status="provider-error";}
         catch(TimeoutException){status="budget";}
         catch(InvalidOperationException){status="provider-error";}
-        return new Dictionary<string,object>{{"ok",true},{"kind","l2-button"},{"windowId",hwnd.ToInt64().ToString()},
+        var result=new Dictionary<string,object>{{"ok",true},{"kind",edit?"l2-edit":"l2-button"},{"windowId",hwnd.ToInt64().ToString()},
             {"processId",pid.ToString()},{"startedAtTicks",born.ToString()},{"untrustedControls",new object[0]},
             {"status",status}};
+        if(edit&&status=="matched"){
+            if(!valueIsReadOnly.HasValue)throw new InvalidOperationException();
+            result.Add("valueIsReadOnly",valueIsReadOnly.Value);
+        }
+        return result;
     }
 }

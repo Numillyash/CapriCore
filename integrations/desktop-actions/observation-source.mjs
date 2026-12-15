@@ -95,7 +95,7 @@ export function residentObservationSource(stock){
   // numeric request format remains unchanged.
   s=one(s,'                                controls.Add(control);',
     '                                if(ObservationL2.Enabled&&!discord&&!inPage&&!address)ObservationL2.Record(item,tree,control,window,pid);\n                                controls.Add(control);');
-  s=one(s,'        long hwnd,hostBorn;','        bool l2=args.Length==8&&args[0]=="--l2";\n'+
+  s=one(s,'        long hwnd,hostBorn;','        bool edit=args.Length==8&&args[0]=="--l2-edit";\n        bool l2=edit||(args.Length==8&&args[0]=="--l2");\n'+
     '        bool evidence=args.Length==6&&args[0]=="--l3-evidence";\n'+
     '        string runtime=null,digest=null;\n'+
     '        if(l2){runtime=args[6];digest=args[7];if(!ObservationL2.ValidRuntime(runtime)||!ObservationL2.ValidDigest(digest)){Environment.ExitCode=2;return;}args=args.Skip(1).Take(5).ToArray();}\n'+
@@ -105,7 +105,7 @@ export function residentObservationSource(stock){
     '            if(l2){\n'+
     '                if(ObservationReadSequence()!="1")throw new InvalidOperationException("Invalid L2 request");\n'+
     '                PilotWindow();object result;var previous=DpiContext(new IntPtr(-4));\n'+
-    '                try{result=ObservationL2.Read(pilotHwnd,pilotPid,pilotBorn,runtime,digest);}finally{if(previous!=IntPtr.Zero)DpiContext(previous);}\n'+
+    '                try{result=ObservationL2.Read(pilotHwnd,pilotPid,pilotBorn,runtime,digest,edit);}finally{if(previous!=IntPtr.Zero)DpiContext(previous);}\n'+
     '                PilotWindow();Console.WriteLine("1 "+json.Serialize(result));Console.Out.Flush();\n'+
     '                if(ObservationReadSequence()!=null)throw new InvalidOperationException("Unexpected L2 request");return;\n'+
     '            }\n'+

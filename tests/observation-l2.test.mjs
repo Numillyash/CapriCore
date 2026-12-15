@@ -24,14 +24,15 @@ rl.on('line',id=>{
   process.stdout.write(id+' '+JSON.stringify(v)+'\n');
 });
 `;
-function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false}={}){
+function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false,edit=false,l2Replies=[]}={}){
   const workers=[];
   const b=new NativeObservationBackend({receipt:{directory:path.resolve('.'),executable:'stub'},policy,enableTargetedRead:enabled,
     transportOptions:{timeoutMs:2000,pollMs:10,closeTimeoutMs:unconfirmed?100:1000},verifyArtifact:r=>r.executable,
     spawnChild:(_e,args)=>{
-      const kind=args[0]==='--metadata-event'?'metadata':args[0]==='--l2'?'l2':'l3';
-      if(kind==='l2')assert.deepEqual(args,['--l2',identity.windowId,identity.processId,identity.startedAtTicks,String(process.pid),proof.hostStartedAtTicks,runtimeId,digest]);
+      const kind=args[0]==='--metadata-event'?'metadata':['--l2','--l2-edit'].includes(args[0])?'l2':'l3';
+      if(kind==='l2')assert.deepEqual(args,[edit?'--l2-edit':'--l2',identity.windowId,identity.processId,identity.startedAtTicks,String(process.pid),proof.hostStartedAtTicks,runtimeId,digest]);
       if(kind==='l3'&&enabled)assert.equal(args[0],'--l3-evidence');
+      const targetReply=l2Replies[workers.filter(w=>w.kind==='l2').length]??l2;
       let child;
       if(kind==='l2'&&unconfirmed){
         // No real process: simulate a transport that can reply but never
@@ -40,7 +41,7 @@ function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false}=
         child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();
         child.stdin.on('data',data=>child.stdout.write(String(data).trim()+' '+JSON.stringify(l2)+'\n'));
         child.kill=()=>true;
-      }else child=spawn(process.execPath,['-e',script,JSON.stringify({value:kind==='metadata'?proof:kind==='l2'?l2:l3,values:kind==='metadata'?proofs:[]})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+      }else child=spawn(process.execPath,['-e',script,JSON.stringify({value:kind==='metadata'?proof:kind==='l2'?targetReply:l3,values:kind==='metadata'?proofs:[]})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
       const w={kind,requests:0,closed:false,child};workers.push(w);
       const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{w.requests++;return write(...a);};child.once('close',()=>w.closed=true);
       return child;
@@ -167,4 +168,64 @@ test('default full observe uses original L3 launch, no L2 evidence or dispatch',
     assert.deepEqual(f.workers.map(w=>[w.kind,w.requests]),[['metadata',5],['l3',2]]);
   }finally{await f.b.end(o);}
   assert(f.workers.every(w=>w.closed));
+});
+
+const editNative={...native,untrustedControls:[{...control,type:'ControlType.Edit',editable:true}]};
+const editResult={...result,kind:'l2-edit',valueIsReadOnly:false};
+const editNegative=status=>({...result,kind:'l2-edit',status});
+test('Edit evidence derives type from selected L3, not caller selector',()=>{
+  const parsed=takeL2Evidence(editNative);
+  assert.equal(parsed.types.get(runtimeId),'edit');
+  assert.equal(parsed.evidence.get(runtimeId),digest);
+  assert(!Object.hasOwn(parsed.publicValue,'l2Evidence'));
+  assert.throws(()=>takeL2Evidence({...editNative,untrustedControls:[{...editNative.untrustedControls[0],editable:'yes'}]}));
+  assert.equal(takeL2Evidence(native).types.get(runtimeId),'button');
+});
+test('Edit result schema permits only boolean state on matched and no contents',()=>{
+  for(const flag of [false,true])
+    assert.deepEqual(parseL2Result({...editResult,valueIsReadOnly:flag},identity,'edit'),{status:'matched',valueIsReadOnly:flag});
+  for(const raw of [{...editResult,valueIsReadOnly:'false'},{...editResult,valueIsReadOnly:null},
+    {...editResult,value:'private'},{...editResult,kind:'l2-button'},result,
+    {...editResult,status:'missing'},editNegative('matched')])
+    assert.throws(()=>parseL2Result(raw,identity,'edit'));
+  assert.throws(()=>parseL2Result(editResult,identity,'button'));
+  assert.throws(()=>parseL2Result({...result,status:'state-changed'},identity,'button'));
+  assert.deepEqual(parseL2Result(editNegative('state-changed'),identity,'edit'),{status:'state-changed'});
+});
+test('Edit binding survives writable to readonly to writable, returns no text or action authority',async()=>{
+  const f=fixture({edit:true,l3:editNative,l2Replies:[editResult,{...editResult,valueIsReadOnly:true},editResult]}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);
+    const bound=await f.b.bindTarget(o,runtimeId,opts);
+    assert.deepEqual(Object.keys(bound).sort(),['kind','readOnly','status','token','valueIsReadOnly']);
+    assert.equal(bound.kind,'edit-state');assert.equal(bound.valueIsReadOnly,false);assert.equal(bound.readOnly,true);
+    assert.deepEqual(await f.b.readTarget(o,bound.token,opts),{status:'matched',valueIsReadOnly:true,readOnly:true,kind:'edit-state'});
+    assert.deepEqual(await f.b.readTarget(o,bound.token,opts),{status:'matched',valueIsReadOnly:false,readOnly:true,kind:'edit-state'});
+    assert.deepEqual(f.workers.map(w=>[w.kind,w.requests]),[['metadata',14],['l3',2],['l2',1],['l2',1],['l2',1]]);
+  }finally{await f.b.end(o);}assert(f.workers.every(w=>w.closed));
+});
+test('Edit state drift, pattern loss and identity mismatch revoke binding without boolean result',async()=>{
+  for(const status of ['state-changed','unavailable','identity-mismatch']){
+    const f=fixture({edit:true,l3:editNative,l2Replies:[editResult,editNegative(status)]}),o={};f.b.begin(o);
+    try{
+      await observe(f,o);const bound=await f.b.bindTarget(o,runtimeId,opts);
+      assert.deepEqual(await f.b.readTarget(o,bound.token,opts),{status,readOnly:true,kind:'edit-state'});
+      await assert.rejects(f.b.readTarget(o,bound.token,opts));await assert.rejects(f.b.bindTarget(o,runtimeId,opts));
+    }finally{await f.b.end(o);}
+  }
+});
+test('cross-type Edit worker reply and injected text fail closed and retire both lanes',async()=>{
+  for(const raw of [result,{...editResult,value:'must-not-publish'}]){
+    const f=fixture({edit:true,l3:editNative,l2:raw}),o={};f.b.begin(o);
+    try{await observe(f,o);await assert.rejects(f.b.bindTarget(o,runtimeId,opts),{code:'OBSERVATION_L2_EVIDENCE_INVALID'});
+      assert(f.b.status().invalid);assert(f.workers.every(w=>w.closed));
+    }finally{await f.b.end(o);}
+  }
+});
+test('Edit final epoch drift denies freshly sampled state',async()=>{
+  const proofs=Array.from({length:8},()=>proof);proofs[7]={...proof,foregroundEpoch:'2'};
+  const f=fixture({edit:true,l3:editNative,l2:editResult,proofs}),o={};f.b.begin(o);
+  try{await observe(f,o);await assert.rejects(f.b.bindTarget(o,runtimeId,opts),{code:'OBSERVATION_FOREGROUND_CHANGED'});
+    assert(f.b.status().invalid);assert(f.workers.every(w=>w.closed));
+  }finally{await f.b.end(o);}
 });

@@ -228,12 +228,12 @@ export class NativeObservationBackend{
       if(this.requiresObservationEpoch){
         if(phase==='publish'){
           if(this.#enableL2&&s.logical.evidence)
-            s.latest={proof:s.logical.proof,evidence:s.logical.evidence,at:performance.now()};
+            s.latest={proof:s.logical.proof,evidence:s.logical.evidence,types:s.logical.types,at:performance.now()};
           s.logical=null;
         }else{
           if(this.#enableL2){
             const privateResult=takeL2Evidence(value);value=privateResult.publicValue;
-            if(phase==='second')s.logical.evidence=privateResult.evidence;
+            if(phase==='second'){s.logical.evidence=privateResult.evidence;s.logical.types=privateResult.types;}
           }else if(Object.hasOwn(value,'l2Evidence'))throw error('OBSERVATION_L2_EVIDENCE_INVALID');
           s.logical.next=phase==='first'?'second':'publish';
         }
@@ -264,15 +264,15 @@ export class NativeObservationBackend{
     if(!latest||performance.now()-latest.at>=30000){
       s.latest=null;s.binding=null;throw error('OBSERVATION_L2_UNAVAILABLE');
     }
-    let runtimeId,digest;
+    let runtimeId,digest,type;
     if(bind){
       s.binding=null;
       runtimeId=selector.runtimeId;
       if(!validL2Runtime(runtimeId)||!latest.evidence.has(runtimeId))throw error('OBSERVATION_L2_UNSUPPORTED');
-      digest=latest.evidence.get(runtimeId);
+      digest=latest.evidence.get(runtimeId);type=latest.types.get(runtimeId);
     }else{
       if(!s.binding||selector.token!==s.binding.token)throw error('OBSERVATION_L2_UNAVAILABLE');
-      ({runtimeId,digest}=s.binding);
+      ({runtimeId,digest,type}=s.binding);
     }
     const combined=AbortSignal.any([s.controller.signal,...(signal?[signal]:[])]);
     const guard=()=>this.#session===s&&!s.invalid&&!s.stopping&&!this.#quarantined&&!combined.aborted&&
@@ -282,7 +282,7 @@ export class NativeObservationBackend{
     const p=(async()=>{
       const identity=await this.#probe(s,options);
       combined.throwIfAborted();if(!guard())throw error('OBSERVATION_CANCELLED');
-      const lane=this.#launch(['--l2',identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn,runtimeId,digest]);
+      const lane=this.#launch([type==='edit'?'--l2-edit':'--l2',identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn,runtimeId,digest]);
       s.l2=lane;
       let raw;
       try{raw=await lane.read(options);}
@@ -291,10 +291,10 @@ export class NativeObservationBackend{
         catch{this.#quarantined=true;throw error('OBSERVATION_CLOSE_UNCONFIRMED');}
       }
       if(lane.exitCode!==0)throw error('OBSERVATION_L2_WORKER_FAILED');
-      const result=parseL2Result(raw,identity);
+      const result=parseL2Result(raw,identity,type);
       await this.#probe(s,options);
       // Construct limited projection before last independent metadata gate.
-      const projection=Object.freeze({status:result.status,readOnly:true,kind:'button-state'});
+      const projection=Object.freeze({...result,readOnly:true,kind:type+'-state'});
       await this.#probe(s,options);
       return projection;
     })();
@@ -303,7 +303,7 @@ export class NativeObservationBackend{
       const result=await p;combined.throwIfAborted();if(!guard())throw error('OBSERVATION_CANCELLED');
       if(result.status!=='matched'){s.binding=null;s.latest=null;return result;}
       if(!bind)return result;
-      const token=Object.freeze({});s.binding={token,runtimeId,digest};
+      const token=Object.freeze({});s.binding={token,runtimeId,digest,type};
       return Object.freeze({...result,token});
     }catch(e){await this.#invalidate(s);throw e;}
     finally{if(s.active===p)s.active=null;s.logical=null;}

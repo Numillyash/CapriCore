@@ -57,6 +57,8 @@ test('native candidate builds, refuses malformed startup and detects altered exe
     assert.equal(eventMalformed.error,undefined);assert.equal(eventMalformed.status,1);assert.equal(eventMalformed.stdout,'');
     const l2Invalid=spawnSync(exe,['--l2','1','2','3',String(process.pid),'4','invalid','0'.repeat(64)],{windowsHide:true,timeout:5000,encoding:'utf8'});
     assert.equal(l2Invalid.error,undefined);assert.equal(l2Invalid.status,2);assert.equal(l2Invalid.stdout,'');
+    const editInvalid=spawnSync(exe,['--l2-edit','1','2','3',String(process.pid),'4','invalid','0'.repeat(64)],{windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(editInvalid.error,undefined);assert.equal(editInvalid.status,2);assert.equal(editInvalid.stdout,'');
     appendFileSync(exe,'tampered');
     assert.throws(()=>verifyResidentObservation(receipt),/OBSERVATION_ARTIFACT_INTEGRITY/);
   }finally{rmSync(dir,{recursive:true,force:true});}
