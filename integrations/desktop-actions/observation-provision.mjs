@@ -20,6 +20,7 @@ export function buildResidentObservation(root,outputRoot){
   if(hash(stock)!==STOCK_OBSERVATION_SHA256)throw Error('OBSERVATION_STOCK_SOURCE_CHANGED');
   const guard=readFileSync(path.join(root,'integrations/desktop-actions/native/ObservationParentGuard.cs'));
   const monitor=readFileSync(path.join(root,'integrations/desktop-actions/native/ObservationForegroundMonitor.cs'));
+  const l2=readFileSync(path.join(root,'integrations/desktop-actions/native/ObservationL2.cs'));
   const generated=residentObservationSource(stock.toString('utf8'));
   const {csc,references}=observationCompiler();
   mkdirSync(outputRoot,{recursive:true});
@@ -28,12 +29,13 @@ export function buildResidentObservation(root,outputRoot){
     const source=path.join(directory,'ResidentObservation.cs');
     const guardSource=path.join(directory,'ObservationParentGuard.cs');
     const monitorSource=path.join(directory,'ObservationForegroundMonitor.cs');
+    const l2Source=path.join(directory,'ObservationL2.cs');
     const executable=path.join(directory,'Capri.ResidentObservation.exe');
-    writeFileSync(source,generated);writeFileSync(guardSource,guard);writeFileSync(monitorSource,monitor);
+    writeFileSync(source,generated);writeFileSync(guardSource,guard);writeFileSync(monitorSource,monitor);writeFileSync(l2Source,l2);
     execFileSync(csc,['/nologo','/target:exe','/platform:x64','/optimize+','/out:'+executable,
-      ...references,source,guardSource,monitorSource],{windowsHide:true,stdio:'pipe',timeout:20000});
+      ...references,source,guardSource,monitorSource,l2Source],{windowsHide:true,stdio:'pipe',timeout:20000});
     return Object.freeze({directory,executable,stockSha256:hash(stock),sourceSha256:hash(generated),
-      guardSha256:hash(guard),monitorSha256:hash(monitor),executableSha256:hash(readFileSync(executable))});
+      guardSha256:hash(guard),monitorSha256:hash(monitor),l2Sha256:hash(l2),executableSha256:hash(readFileSync(executable))});
   }catch(e){rmSync(directory,{recursive:true,force:true});throw e;}
 }
 export function verifyResidentObservation(receipt){

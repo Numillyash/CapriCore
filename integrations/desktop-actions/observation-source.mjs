@@ -91,6 +91,26 @@ export function residentObservationSource(stock){
   s=one(s,'    [STAThread] static void Main(string[] args){',eventMetadata+'    [STAThread] static void Main(string[] args){');
   s=one(s,'if(args.Length==2&&args[0]=="--metadata"){ObservationProbe(args[1],true);return;}',
     'if(args.Length==2&&args[0]=="--metadata"){ObservationProbe(args[1],true);return;}\n        if(args.Length==2&&args[0]=="--metadata-event"){ObservationEventProof(args[1]);return;}');
+  // Trusted opt-in L3 evidence and separate one-shot L2 entry. Existing L3
+  // numeric request format remains unchanged.
+  s=one(s,'                                controls.Add(control);',
+    '                                if(ObservationL2.Enabled&&!discord&&!inPage&&!address)ObservationL2.Record(item,tree,control,window,pid);\n                                controls.Add(control);');
+  s=one(s,'        long hwnd,hostBorn;','        bool l2=args.Length==8&&args[0]=="--l2";\n'+
+    '        bool evidence=args.Length==6&&args[0]=="--l3-evidence";\n'+
+    '        string runtime=null,digest=null;\n'+
+    '        if(l2){runtime=args[6];digest=args[7];if(!ObservationL2.ValidRuntime(runtime)||!ObservationL2.ValidDigest(digest)){Environment.ExitCode=2;return;}args=args.Skip(1).Take(5).ToArray();}\n'+
+    '        if(evidence)args=args.Skip(1).ToArray();\n        long hwnd,hostBorn;');
+  s=one(s,'            ObservationParentGuard.Arm(pilotHost,hostBorn);\n            PilotWindow();\n            string line;',
+    '            ObservationParentGuard.Arm(pilotHost,hostBorn);\n'+
+    '            if(l2){\n'+
+    '                if(ObservationReadSequence()!="1")throw new InvalidOperationException("Invalid L2 request");\n'+
+    '                PilotWindow();object result;var previous=DpiContext(new IntPtr(-4));\n'+
+    '                try{result=ObservationL2.Read(pilotHwnd,pilotPid,pilotBorn,runtime,digest);}finally{if(previous!=IntPtr.Zero)DpiContext(previous);}\n'+
+    '                PilotWindow();Console.WriteLine("1 "+json.Serialize(result));Console.Out.Flush();\n'+
+    '                if(ObservationReadSequence()!=null)throw new InvalidOperationException("Unexpected L2 request");return;\n'+
+    '            }\n'+
+    '            ObservationL2.Enabled=evidence;\n            PilotWindow();\n            string line;');
+  s=one(s,'var result=PilotOptimizedRead();','ObservationL2.Reset();\n                var result=PilotOptimizedRead();\n                if(evidence)result=ObservationL2.Attach(result);\n                ObservationL2.Reset();');
   return s;
 }
 

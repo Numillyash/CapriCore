@@ -15,7 +15,9 @@ const stock=readFileSync(path.join(root,'integrations/desktop-actions/native/Des
 test('candidate keeps qualified optimized body, changes entry to guarded bounded protocol',()=>{
   const candidate=residentObservationSource(stock),pilot=optimizedPilotSource(residentPilotSource(stock));
   const entry='    [STAThread] static void Main(string[] args){';
-  assert(candidate.startsWith(pilot.slice(0,pilot.indexOf(entry))));
+  const l2Hook='                                if(ObservationL2.Enabled&&!discord&&!inPage&&!address)ObservationL2.Record(item,tree,control,window,pid);\n';
+  assert(candidate.includes(l2Hook));
+  assert(candidate.replace(l2Hook,'').startsWith(pilot.slice(0,pilot.indexOf(entry))));
   const main=candidate.slice(candidate.indexOf(entry));
   assert(main.includes('args.Length!=5'));
   assert(main.indexOf('ObservationParentGuard.Arm')>=0);
@@ -53,6 +55,8 @@ test('native candidate builds, refuses malformed startup and detects altered exe
     assert.equal(eventInvalid.error,undefined);assert.equal(eventInvalid.status,2);assert.equal(eventInvalid.stdout,'');
     const eventMalformed=spawnSync(exe,['--metadata-event',String(process.pid)],{input:'2\n',windowsHide:true,timeout:5000,encoding:'utf8'});
     assert.equal(eventMalformed.error,undefined);assert.equal(eventMalformed.status,1);assert.equal(eventMalformed.stdout,'');
+    const l2Invalid=spawnSync(exe,['--l2','1','2','3',String(process.pid),'4','invalid','0'.repeat(64)],{windowsHide:true,timeout:5000,encoding:'utf8'});
+    assert.equal(l2Invalid.error,undefined);assert.equal(l2Invalid.status,2);assert.equal(l2Invalid.stdout,'');
     appendFileSync(exe,'tampered');
     assert.throws(()=>verifyResidentObservation(receipt),/OBSERVATION_ARTIFACT_INTEGRITY/);
   }finally{rmSync(dir,{recursive:true,force:true});}

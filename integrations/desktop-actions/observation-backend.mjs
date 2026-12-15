@@ -6,6 +6,8 @@ import path from 'node:path';
 import {verifyResidentObservation} from './observation-provision.mjs';
 import {ResidentObservationTransport} from './observation-transport.mjs';
 import {ObservationSessionCoordinator} from './observation-session.mjs';
+import {takeL2Evidence,parseL2Result,validL2Runtime} from './observation-l2-contract.mjs';
+import {performance} from 'node:perf_hooks';
 
 const error=code=>Object.assign(new Error(code),{code});
 const allowed=fn=>{try{return fn()===true;}catch{return false;}};
@@ -50,20 +52,23 @@ export class NativeObservationBackend{
   #quarantined=false;
   #probeMode;
   #transportOptions;
-  constructor({receipt,policy,probeMode='resident-epoch',spawnChild=spawn,verifyArtifact=verifyResidentObservation,transportOptions={}}){
+  #enableL2;
+  constructor({receipt,policy,probeMode='resident-epoch',spawnChild=spawn,verifyArtifact=verifyResidentObservation,transportOptions={},enableTargetedRead=false}){
     if(!receipt||typeof receipt.directory!=='string'||!path.isAbsolute(receipt.directory)||
       typeof spawnChild!=='function'||typeof verifyArtifact!=='function')
       throw error('OBSERVATION_FACTORY_INVALID');
     if(!['resident-epoch','resident','one-shot'].includes(probeMode))throw error('OBSERVATION_PROBE_MODE_INVALID');
     const {timeoutMs=12000,pollMs=100,closeTimeoutMs=3000}=transportOptions;
     if(![timeoutMs,pollMs,closeTimeoutMs].every(n=>Number.isSafeInteger(n)&&n>0&&n<=60000))throw error('OBSERVATION_TRANSPORT_POLICY_INVALID');
+    if(typeof enableTargetedRead!=='boolean'||(enableTargetedRead&&probeMode!=='resident-epoch'))throw error('OBSERVATION_L2_POLICY_INVALID');
+    this.#enableL2=enableTargetedRead;
     this.#probeMode=probeMode;this.#transportOptions={timeoutMs,pollMs,closeTimeoutMs};
     this.#receipt=Object.freeze({...receipt});this.#spawn=spawnChild;this.#verify=verifyArtifact;
     this.#coordinator=new ObservationSessionCoordinator({policy,open:({identity})=>{
       const s=this.#session;
       if(!s||s.stopping||s.invalid||this.#quarantined||!this.#hostBorn)
         throw error('OBSERVATION_SESSION_UNAVAILABLE');
-      return this.#launch([identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn]);
+      return this.#launch([...(this.#enableL2?['--l3-evidence']:[]),identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn]);
     }});
   }
   get requiresObservationEpoch(){return this.#probeMode==='resident-epoch';}
@@ -82,7 +87,7 @@ export class NativeObservationBackend{
     if(this.#session||this.#closing||this.#quarantined)
       throw error('OBSERVATION_SESSION_UNAVAILABLE');
     this.#coordinator.begin(owner);
-    this.#session={owner,controller:new AbortController(),active:null,probe:null,metadata:null,metadataRetiring:false,retirement:null,stopping:false,invalid:false,logical:null,monitorGeneration:null,lastEpoch:null,lastCallbackLagMs:0};
+    this.#session={owner,controller:new AbortController(),active:null,probe:null,metadata:null,metadataRetiring:false,retirement:null,stopping:false,invalid:false,logical:null,monitorGeneration:null,lastEpoch:null,lastCallbackLagMs:0,latest:null,binding:null,l2:null};
   }
   #metadataFault(s){
     if(this.#session!==s||s.stopping||s.metadataRetiring||s.invalid)return;
@@ -153,7 +158,8 @@ export class NativeObservationBackend{
         if(!s.metadata.closed||(clean&&s.metadata.exitCode!==0))throw error('OBSERVATION_CLOSE_UNCONFIRMED');
         s.metadata=null;
       };
-      const results=await Promise.allSettled([this.#coordinator.end(s.owner),closeMetadata()]);
+      const closeL2=async()=>{if(s.l2){const lane=s.l2;await lane.close();if(!lane.closed)throw error('OBSERVATION_CLOSE_UNCONFIRMED');s.l2=null;}};
+      const results=await Promise.allSettled([this.#coordinator.end(s.owner),closeMetadata(),closeL2()]);
       if(results.some(r=>r.status==='rejected')){
         this.#quarantined=true;
         throw error('OBSERVATION_CLOSE_UNCONFIRMED');
@@ -162,7 +168,7 @@ export class NativeObservationBackend{
     return s.retirement;
   }
   async #invalidate(s){
-    s.invalid=true;
+    s.invalid=true;s.latest=null;s.binding=null;
     if(this.#probeMode!=='one-shot')s.controller.abort(error('OBSERVATION_SESSION_INVALID'));
     await this.#retire(s);
   }
@@ -202,7 +208,7 @@ export class NativeObservationBackend{
         (s.logical?(s.logical.token!==token||s.logical.next!==phase):phase!=='first')){
         await this.#invalidate(s);throw error('OBSERVATION_LOGICAL_SCOPE_INVALID');
       }
-      if(!s.logical)s.logical={token,next:'first',proof:null};
+      if(!s.logical){s.latest=null;s.binding=null;s.logical={token,next:'first',proof:null,evidence:null};}
     }
     const combined=AbortSignal.any([s.controller.signal,...(signal?[signal]:[])]);
     const guard=()=>this.#session===s&&!s.invalid&&!s.stopping&&!this.#quarantined&&!combined.aborted&&
@@ -210,18 +216,91 @@ export class NativeObservationBackend{
     const p=this.#run(s,{signal:combined,stillAllowed:guard},phase);
     s.active=p;
     try{
-      const value=await p;
+      let value=await p;
       combined.throwIfAborted();
       if(!guard())throw error('OBSERVATION_CANCELLED');
       if(this.requiresObservationEpoch){
-        if(phase==='publish')s.logical=null;
-        else s.logical.next=phase==='first'?'second':'publish';
+        if(phase==='publish'){
+          if(this.#enableL2&&s.logical.evidence)
+            s.latest={proof:s.logical.proof,evidence:s.logical.evidence,at:performance.now()};
+          s.logical=null;
+        }else{
+          if(this.#enableL2){
+            const privateResult=takeL2Evidence(value);value=privateResult.publicValue;
+            if(phase==='second')s.logical.evidence=privateResult.evidence;
+          }else if(Object.hasOwn(value,'l2Evidence'))throw error('OBSERVATION_L2_EVIDENCE_INVALID');
+          s.logical.next=phase==='first'?'second':'publish';
+        }
       }
       return value;
     }catch(e){
       if(this.#probeMode!=='one-shot')await this.#invalidate(s);
       throw e;
     }finally{if(s.active===p)s.active=null;}
+  }
+  // Explicit trusted-host methods. Not reachable from ComputerControl.execute.
+  // One binding per accepted observe, no cached COM object or reusable action lease.
+  async bindTarget(owner,runtimeId,options){
+    return this.#target(owner,{runtimeId},options,true);
+  }
+  async readTarget(owner,token,options){
+    return this.#target(owner,{token},options,false);
+  }
+  async #target(owner,selector,{signal,stillAllowed}={},bind){
+    const s=this.#session;
+    if(!this.#enableL2||!s||s.owner!==owner||s.invalid||s.stopping||this.#quarantined)
+      throw error('OBSERVATION_L2_UNAVAILABLE');
+    if(s.active||s.logical)throw error('OBSERVATION_BUSY');
+    if(signal?.aborted||!allowed(stillAllowed)){
+      await this.#invalidate(s);throw error('OBSERVATION_CANCELLED');
+    }
+    const latest=s.latest;
+    if(!latest||performance.now()-latest.at>=30000){
+      s.latest=null;s.binding=null;throw error('OBSERVATION_L2_UNAVAILABLE');
+    }
+    let runtimeId,digest;
+    if(bind){
+      s.binding=null;
+      runtimeId=selector.runtimeId;
+      if(!validL2Runtime(runtimeId)||!latest.evidence.has(runtimeId))throw error('OBSERVATION_L2_UNSUPPORTED');
+      digest=latest.evidence.get(runtimeId);
+    }else{
+      if(!s.binding||selector.token!==s.binding.token)throw error('OBSERVATION_L2_UNAVAILABLE');
+      ({runtimeId,digest}=s.binding);
+    }
+    const combined=AbortSignal.any([s.controller.signal,...(signal?[signal]:[])]);
+    const guard=()=>this.#session===s&&!s.invalid&&!s.stopping&&!this.#quarantined&&!combined.aborted&&
+      s.latest===latest&&performance.now()-latest.at<30000&&s.metadata?.usable===true&&allowed(stillAllowed);
+    s.logical={proof:latest.proof};
+    const options={signal:combined,stillAllowed:guard};
+    const p=(async()=>{
+      const identity=await this.#probe(s,options);
+      combined.throwIfAborted();if(!guard())throw error('OBSERVATION_CANCELLED');
+      const lane=this.#launch(['--l2',identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn,runtimeId,digest]);
+      s.l2=lane;
+      let raw;
+      try{raw=await lane.read(options);}
+      finally{
+        try{await lane.close();if(!lane.closed)throw error('OBSERVATION_CLOSE_UNCONFIRMED');s.l2=null;}
+        catch{this.#quarantined=true;throw error('OBSERVATION_CLOSE_UNCONFIRMED');}
+      }
+      if(lane.exitCode!==0)throw error('OBSERVATION_L2_WORKER_FAILED');
+      const result=parseL2Result(raw,identity);
+      await this.#probe(s,options);
+      // Construct limited projection before last independent metadata gate.
+      const projection=Object.freeze({status:result.status,readOnly:true,kind:'button-state'});
+      await this.#probe(s,options);
+      return projection;
+    })();
+    s.active=p;
+    try{
+      const result=await p;combined.throwIfAborted();if(!guard())throw error('OBSERVATION_CANCELLED');
+      if(result.status!=='matched'){s.binding=null;s.latest=null;return result;}
+      if(!bind)return result;
+      const token=Object.freeze({});s.binding={token,runtimeId,digest};
+      return Object.freeze({...result,token});
+    }catch(e){await this.#invalidate(s);throw e;}
+    finally{if(s.active===p)s.active=null;s.logical=null;}
   }
   async abandonObservation(owner){
     const s=this.#session;
@@ -232,13 +311,13 @@ export class NativeObservationBackend{
     if(!s)return Promise.resolve();
     if(s.owner!==owner)return Promise.reject(error('OBSERVATION_OWNER_INVALID'));
     if(this.#closing)return this.#closing;
-    s.stopping=true;
+    s.stopping=true;s.latest=null;s.binding=null;
     s.controller.abort(error('OBSERVATION_CANCELLED'));
     this.#closing=Promise.resolve().then(async()=>{
       try{
         await this.#retire(s);
         if(s.active)await s.active.catch(()=>{});
-        if(s.probe||s.metadata||this.#quarantined||this.#coordinator.status().active)
+        if(s.probe||s.metadata||s.l2||this.#quarantined||this.#coordinator.status().active)
           throw error('OBSERVATION_CLOSE_UNCONFIRMED');
         this.#session=null;
       }catch{
@@ -253,6 +332,7 @@ export class NativeObservationBackend{
       closing:Boolean(this.#closing),quarantined:this.#quarantined,
       inFlight:Boolean(this.#session?.active),probePresent:Boolean(this.#session?.probe),
       metadataPresent:Boolean(this.#session?.metadata),probeMode:this.#probeMode,
+      l2Present:Boolean(this.#session?.l2),
       logicalPending:Boolean(this.#session?.logical),monitorReady:Boolean(this.#session?.metadata?.usable&&this.#session?.monitorGeneration!=null&&!this.#session?.invalid),
       callbackLagMs:this.#session?.lastCallbackLagMs??null,
       coordinator:this.#coordinator.status()};
