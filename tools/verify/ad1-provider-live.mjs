@@ -29,10 +29,12 @@ const diagFlag=readFileSync(path.join(input,'l3-diagnostics.txt'),'utf8').trim()
 const l3Diagnostics=diagFlag==='yes';
 const reliabilityFlag=readFileSync(path.join(input,'reliability-study.txt'),'utf8').trim();assert(['yes','no'].includes(reliabilityFlag));
 const reliabilityStudy=reliabilityFlag==='yes';
+const startupFlag=readFileSync(path.join(input,'startup-study.txt'),'utf8').trim();assert(['yes','no'].includes(startupFlag));
+const startupStudy=startupFlag==='yes';assert(!startupStudy||reliabilityStudy,'Invalid startup study scope');
 assert(!reliabilityStudy||(requestedProvider==='code'&&identityStudy&&!l3Diagnostics),'Invalid reliability study scope');
 let activeDiagnostics=l3Diagnostics;
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -274,8 +276,8 @@ async function collectStudy(row,first){
   row.identityStudyComplete=row.identitySamples.length===3&&row.identitySamples.every(s=>s.traversalComplete&&s.sameRoot&&s.stable===s.selected&&s.selected>0);
 }
 
-async function runCase(app,trial=0){
-  const row={app,pass:false,status:'incomplete',...(trial?{trial,artifactMode:activeDiagnostics?'diagnostic':'original',candidateSha256:receipt.executableSha256}:{})};report.cases.push(row);
+async function runCase(app,trial=0,settleMs=0){
+  const row={app,pass:false,status:'incomplete',...(trial?{trial,artifactMode:activeDiagnostics?'diagnostic':'original',candidateSha256:receipt.executableSha256,...(startupStudy?{settleMs}:{})}:{})};report.cases.push(row);
   records=[];frames=[];evidenceCounts=[];rawSecond=null;forbiddenDispatches=0;
   stage=app+'-manual-arm';
   const prompt=createPrompt({input:process.stdin,output:process.stdout});
@@ -289,7 +291,15 @@ async function runCase(app,trial=0){
       check(p.kind==='waiting'&&typeof p.owned==='boolean'&&p.fixtureTitle===false,'arm-reply');row.armWait[p.owned?'ownedWithoutFixtureTitle':'unowned']++;await delay(200,undefined,{signal});
     }
     check(allowed(),'provider-not-foreground');
-    await proof();stage=app+'-observe';
+    await proof();
+    if(startupStudy){
+      stage=app+'-startup-wait';
+      const settleAt=performance.now();
+      // No UIA warmup, no action and no re-arm. Keep the same owned foreground.
+      if(settleMs)await delay(settleMs,undefined,{signal});
+      await proof();row.settleElapsedMs=performance.now()-settleAt;
+    }
+    stage=app+'-observe';
     backend=new NativeObservationBackend({receipt,policy,enableTargetedRead:true,targetedMode:'resident',spawnChild:spawnMeasured});
     const facade={requiresObservationEpoch:true,begin:o=>{owner=o;backend.begin(o);},end:o=>backend.end(o),abandonObservation:o=>backend.abandonObservation(o),
       read:async(o,opts)=>{const v=await backend.read(o,opts);if(opts.observation.phase!=='publish')check(!Object.hasOwn(v,'l2Evidence'),'private-evidence-leak');if(opts.observation.phase==='second')rawSecond=v;return v;}};
@@ -401,7 +411,8 @@ try{
   if(reliabilityStudy){
     // Predeclared balanced order. Each trial has a fresh guest-local profile,
     // a separate job and backend owner. No retry within a failed observation.
-    const plan=['original','diagnostic','diagnostic','original'];
+    const plan=startupStudy?['diagnostic','diagnostic','diagnostic','diagnostic']:['original','diagnostic','diagnostic','original'];
+    const waits=startupStudy?[0,3000,3000,0]:[0,0,0,0];
     for(const [index,mode] of plan.entries()){
       if(signal.aborted)break;
       const trial=index+1;
@@ -410,12 +421,16 @@ try{
       mkdirSync(path.join(profile,'User'),{recursive:true});
       writeFileSync(path.join(profile,'User','settings.json'),readFileSync('C:\\AD1\\code-profile\\User\\settings.json'));
       activeDiagnostics=mode==='diagnostic';receipt=activeDiagnostics?diagnostic:original;
-      await runCase('code',trial);
+      await runCase('code',trial,waits[index]);
       const last=report.cases.at(-1);
       if(last.jobEmpty!==true||last.guardClosed!==true||last.guardExit!==0||last.backendCleanupFailed||last.forbiddenDispatches!==0||
         !last.workers?.every(w=>w.closed)){report.cleanupFailed=true;break;}
     }
-    report.reliabilitySummary=['original','diagnostic'].map(artifactMode=>{
+    if(startupStudy)report.startupSummary=[0,3000].map(settleMs=>{
+      const cases=report.cases.filter(c=>c.settleMs===settleMs);
+      return {settleMs,planned:2,attempted:cases.length,l3Successes:cases.filter(c=>c.l3Observed===true&&c.protocolComplete===true).length,identityPasses:cases.filter(c=>c.identityStudyComplete===true).length,strictPasses:cases.filter(c=>c.pass===true).length};
+    });
+    else report.reliabilitySummary=['original','diagnostic'].map(artifactMode=>{
       const cases=report.cases.filter(c=>c.artifactMode===artifactMode);
       return {artifactMode,planned:2,attempted:cases.length,l3Successes:cases.filter(c=>c.l3Observed===true&&c.protocolComplete===true).length,
         identityPasses:cases.filter(c=>c.identityStudyComplete===true).length,strictPasses:cases.filter(c=>c.pass===true).length};

@@ -7,12 +7,14 @@ param(
     [switch]$IdentityStudy,
     [switch]$L3Diagnostics,
     [switch]$ReliabilityStudy,
+    [switch]$StartupStudy,
     [switch]$NoPublish,
     [ValidateRange(60,3600)][int]$PublishTimeoutSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
 try {
+    if ($StartupStudy -and (-not $ReliabilityStudy -or $Provider -ne 'code')) { throw 'StartupStudy requires Code ReliabilityStudy' }
     if ($ReliabilityStudy -and ($Provider -ne 'code' -or -not $IdentityStudy -or $L3Diagnostics)) { throw 'ReliabilityStudy requires -Provider code -IdentityStudy without -L3Diagnostics' }
     $sandbox = Get-Command WindowsSandbox.exe -ErrorAction SilentlyContinue
     if (-not $sandbox) { throw 'Windows Sandbox is unavailable. Do not run native baseline on regular desktop.' }
@@ -106,7 +108,7 @@ try {
     $nodeTimer.Stop()
     @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
         archiveBytes = (Get-Item -LiteralPath $archive).Length
-        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2 } |
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2; startupStudy = [bool]$StartupStudy } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-provider-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
@@ -114,6 +116,7 @@ try {
     Set-Content -LiteralPath (Join-Path $in 'identity-study.txt') -Value $(if ($IdentityStudy) {'yes'} else {'no'}) -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $in 'l3-diagnostics.txt') -Value $(if ($L3Diagnostics) {'yes'} else {'no'}) -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $in 'reliability-study.txt') -Value $(if ($ReliabilityStudy) {'yes'} else {'no'}) -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $in 'startup-study.txt') -Value $(if ($StartupStudy) {'yes'} else {'no'}) -Encoding ASCII
     @'
 @echo off
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1
@@ -152,7 +155,8 @@ Copy-Item -LiteralPath 'C:\AD1Input\START.cmd' -Destination (Join-Path $desktop 
     Write-Host "Host preparation: archive $($archiveTimer.ElapsedMilliseconds) ms; Node copy $($nodeTimer.ElapsedMilliseconds) ms."
     Write-Host "Inside Sandbox: double-click START AD1 PROVIDERS.cmd on the desktop (fallback: C:\AD1Input\START.cmd)."
     Write-Host "Provider scope: $Provider. Press Enter in the guest console before each selected application."
-    if ($ReliabilityStudy) { Write-Host "Reliability study: four fresh VS Code launches; original / diagnostic / diagnostic / original." }
+    if ($StartupStudy) { Write-Host "Startup study: four fresh VS Code launches; wait 0 / 3000 / 3000 / 0 ms; diagnostic artifact." }
+    elseif ($ReliabilityStudy) { Write-Host "Reliability study: four fresh VS Code launches; original / diagnostic / diagnostic / original." }
     Start-Process -FilePath $sandbox.Source -ArgumentList ('"' + $wsb + '"')
     if (-not $NoPublish) {
         Write-Host 'Host publisher: waiting for guest publication-ready marker; keep this PowerShell open.'

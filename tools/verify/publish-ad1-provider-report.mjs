@@ -16,16 +16,16 @@ const hash40=/^[a-f0-9]{40}$/u,hash64=/^[a-f0-9]{64}$/u;
 const token=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/u;
 const scope='actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only';
 const stringKeys=new Set('sourceCommit sha256 candidateSha256 originalCandidateSha256 diagnosticCandidateSha256 artifactMode environment scope status app name executable version sub kind type stage reason error errorCode abortReason rootClass errorType failedStage requestedProvider'.split(' '));
-const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches selected stable missing ambiguous changed uncovered duplicateRuntimeIds diagnosticBuildMs trial observeAttemptMs scanUncovered baselineAbsent baselineNotSampled baselineTypeMismatch planned attempted l3Successes identityPasses strictPasses publicationProtocol'.split(' '));
-const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage identityStudy identityStudyComplete sameRoot l3Diagnostics diagnosticRejected reliabilityStudy'.split(' '));
-const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts identitySamples finalCleanup l3Failure reliabilitySummary'.split(' '));
+const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches selected stable missing ambiguous changed uncovered duplicateRuntimeIds diagnosticBuildMs trial observeAttemptMs scanUncovered baselineAbsent baselineNotSampled baselineTypeMismatch planned attempted l3Successes identityPasses strictPasses publicationProtocol settleMs settleElapsedMs'.split(' '));
+const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage identityStudy identityStudyComplete sameRoot l3Diagnostics diagnosticRejected reliabilityStudy startupStudy'.split(' '));
+const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts identitySamples finalCleanup l3Failure reliabilitySummary startupSummary'.split(' '));
 const buildKeys=new Set(['stock','guard']);
 const statuses=new Set(['running','finished','failed','incomplete','completed-with-findings','pass','collected','no-selected-target','unexpected-match']);
 function validate(value,key='',depth=0){
   assert(depth<=12,'report nesting');
   if(value===null){assert(['exitCode','guardExit','depth','samePid','nativeHandle','automationIdPresent','pattern','reason'].includes(key),'unexpected null');return;}
   if(Array.isArray(value)){
-    assert(['apps','cases','exclusions','workers','evidenceCounts','inspectAttempts','identitySamples','reliabilitySummary'].includes(key)&&value.length<=512,'array schema');
+    assert(['apps','cases','exclusions','workers','evidenceCounts','inspectAttempts','identitySamples','reliabilitySummary','startupSummary'].includes(key)&&value.length<=512,'array schema');
     for(const v of value){if(key==='evidenceCounts'){assert(Number.isSafeInteger(v)&&v>=0&&v<=16,'evidence count');}else{assert(v&&typeof v==='object'&&!Array.isArray(v),'array item');validate(v,'',depth+1);}}
     return;
   }
@@ -57,11 +57,13 @@ function readSafe(dir,name){
 }
 
 function casePlanMatches(r,host,selected){
-  if((r.reliabilityStudy??false)!==(host.reliabilityStudy??false)||!Array.isArray(r.cases))return false;
+  if((r.reliabilityStudy??false)!==(host.reliabilityStudy??false)||(r.startupStudy??false)!==(host.startupStudy??false)||!Array.isArray(r.cases))return false;
+  if(r.startupStudy&&!r.reliabilityStudy)return false;
   if(!r.reliabilityStudy)return r.cases.length<=selected.length&&r.cases.every(c=>selected.includes(c.app))&&new Set(r.cases.map(c=>c.app)).size===r.cases.length;
   if(selected.length!==1||selected[0]!=='code'||r.identityStudy!==true||r.l3Diagnostics!==false||r.cases.length>4)return false;
-  const plan=['original','diagnostic','diagnostic','original'];
-  return r.cases.every((c,i)=>c.app==='code'&&c.trial===i+1&&c.artifactMode===plan[i]&&
+  const plan=r.startupStudy?['diagnostic','diagnostic','diagnostic','diagnostic']:['original','diagnostic','diagnostic','original'];
+  const waits=[0,3000,3000,0];
+  return r.cases.every((c,i)=>c.app==='code'&&c.trial===i+1&&c.artifactMode===plan[i]&&(!r.startupStudy||c.settleMs===waits[i])&&
     hash64.test(c.candidateSha256??'')&&c.candidateSha256===(c.artifactMode==='original'?r.originalCandidateSha256:r.diagnosticCandidateSha256));
 }
 
