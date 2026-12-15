@@ -24,13 +24,13 @@ rl.on('line',id=>{
   process.stdout.write(id+' '+JSON.stringify(v)+'\n');
 });
 `;
-function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false,edit=false,l2Replies=[]}={}){
+function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false,edit=false,l2Replies=[],resident=false,targetedPolicy={}}={}){
   const workers=[];
-  const b=new NativeObservationBackend({receipt:{directory:path.resolve('.'),executable:'stub'},policy,enableTargetedRead:enabled,
+  const b=new NativeObservationBackend({receipt:{directory:path.resolve('.'),executable:'stub'},policy,enableTargetedRead:enabled,targetedMode:resident?'resident':'one-shot',targetedPolicy,
     transportOptions:{timeoutMs:2000,pollMs:10,closeTimeoutMs:unconfirmed?100:1000},verifyArtifact:r=>r.executable,
     spawnChild:(_e,args)=>{
-      const kind=args[0]==='--metadata-event'?'metadata':['--l2','--l2-edit'].includes(args[0])?'l2':'l3';
-      if(kind==='l2')assert.deepEqual(args,[edit?'--l2-edit':'--l2',identity.windowId,identity.processId,identity.startedAtTicks,String(process.pid),proof.hostStartedAtTicks,runtimeId,digest]);
+      const kind=args[0]==='--metadata-event'?'metadata':['--l2','--l2-edit','--l2-resident','--l2-edit-resident'].includes(args[0])?'l2':'l3';
+      if(kind==='l2')assert.deepEqual(args,[(edit?'--l2-edit':'--l2')+(resident?'-resident':''),identity.windowId,identity.processId,identity.startedAtTicks,String(process.pid),proof.hostStartedAtTicks,runtimeId,digest]);
       if(kind==='l3'&&enabled)assert.equal(args[0],'--l3-evidence');
       const targetReply=l2Replies[workers.filter(w=>w.kind==='l2').length]??l2;
       let child;
@@ -41,7 +41,7 @@ function fixture({proofs=[],l3=native,l2=result,enabled=true,unconfirmed=false,e
         child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();
         child.stdin.on('data',data=>child.stdout.write(String(data).trim()+' '+JSON.stringify(l2)+'\n'));
         child.kill=()=>true;
-      }else child=spawn(process.execPath,['-e',script,JSON.stringify({value:kind==='metadata'?proof:kind==='l2'?targetReply:l3,values:kind==='metadata'?proofs:[]})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+      }else child=spawn(process.execPath,['-e',script,JSON.stringify({value:kind==='metadata'?proof:kind==='l2'?targetReply:l3,values:kind==='metadata'?proofs:kind==='l2'&&resident?l2Replies:[]})],{stdio:['pipe','pipe','pipe'],windowsHide:true});
       const w={kind,requests:0,closed:false,child};workers.push(w);
       const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{w.requests++;return write(...a);};child.once('close',()=>w.closed=true);
       return child;
@@ -228,4 +228,76 @@ test('Edit final epoch drift denies freshly sampled state',async()=>{
   try{await observe(f,o);await assert.rejects(f.b.bindTarget(o,runtimeId,opts),{code:'OBSERVATION_FOREGROUND_CHANGED'});
     assert(f.b.status().invalid);assert(f.workers.every(w=>w.closed));
   }finally{await f.b.end(o);}
+});
+
+test('resident L2 reuses one target-scoped worker with fresh numeric requests and proofs',async()=>{
+  const f=fixture({resident:true}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);
+    for(let i=0;i<3;i++)assert.equal((await f.b.readTarget(o,v.token,opts)).status,'matched');
+    assert.deepEqual(f.workers.map(w=>[w.kind,w.requests]),[['metadata',17],['l3',2],['l2',4]]);
+    assert(!f.workers[2].closed&&f.b.status().l2Present&&f.b.status().l2Reads===4);
+  }finally{await f.b.end(o);}assert(f.workers.every(w=>w.closed));
+});
+test('resident Edit rereads mutable state and retires on semantic nonmatch',async()=>{
+  const f=fixture({resident:true,edit:true,l3:editNative,l2Replies:[editResult,{...editResult,valueIsReadOnly:true},editResult,editNegative('ambiguous')]}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);
+    assert.equal(v.valueIsReadOnly,false);
+    assert.equal((await f.b.readTarget(o,v.token,opts)).valueIsReadOnly,true);
+    assert.equal((await f.b.readTarget(o,v.token,opts)).valueIsReadOnly,false);
+    assert.equal((await f.b.readTarget(o,v.token,opts)).status,'ambiguous');
+    assert(f.workers[2].closed&&!f.b.status().l2Present);await assert.rejects(f.b.readTarget(o,v.token,opts));
+  }finally{await f.b.end(o);}
+});
+test('resident L2 closes on new L3 and rebind before successor worker',async()=>{
+  const f=fixture({resident:true}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const a=await f.b.bindTarget(o,runtimeId,opts);
+    const b=await f.b.bindTarget(o,runtimeId,opts);assert(f.workers[2].closed&&!f.workers[3].closed);
+    await assert.rejects(f.b.readTarget(o,a.token,opts));await observe(f,o);
+    assert(f.workers[3].closed&&!f.b.status().l2Present);await assert.rejects(f.b.readTarget(o,b.token,opts));
+  }finally{await f.b.end(o);}
+});
+test('resident L2 idle process death invalidates owner and closes other lanes',async()=>{
+  const f=fixture({resident:true}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);f.workers[2].child.kill();
+    await waitFor(()=>f.b.status().invalid&&f.workers.every(w=>w.closed));
+    await assert.rejects(f.b.readTarget(o,v.token,opts));
+  }finally{await f.b.end(o);}
+});
+test('resident L2 absolute idle lifetime retires all lanes',async()=>{
+  const f=fixture({resident:true,targetedPolicy:{maxAgeMs:1000}}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);
+    await waitFor(()=>f.b.status().invalid&&f.workers.every(w=>w.closed));
+    await assert.rejects(f.b.readTarget(o,v.token,opts));
+  }finally{await f.b.end(o);}
+});
+test('resident L2 bounded reads reject rather than silently respawn',async()=>{
+  const f=fixture({resident:true,targetedPolicy:{maxReads:2}}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);await f.b.readTarget(o,v.token,opts);
+    await assert.rejects(f.b.readTarget(o,v.token,opts),{code:'OBSERVATION_L2_UNAVAILABLE'});
+    assert(f.b.status().invalid&&f.workers.every(w=>w.closed));assert.equal(f.workers.length,3);
+  }finally{await f.b.end(o);}
+});
+test('resident L2 epoch drift or stop while blocked never publishes or respawns',async()=>{
+  for(const stop of [false,true]){
+    const f=fixture({resident:true,l2Replies:[result,'hang'],proofs:stop?[]:[proof,proof,proof,proof,proof,proof,proof,proof,{...proof,foregroundEpoch:'2'}]}),o={};f.b.begin(o);
+    try{
+      await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);
+      const denied=assert.rejects(f.b.readTarget(o,v.token,opts));
+      if(stop){await waitFor(()=>f.workers[2].requests===2);await f.b.end(o);}
+      await denied;assert(f.workers.every(w=>w.closed));assert.equal(f.workers.length,3);
+    }finally{await f.b.end(o);}
+  }
+});
+test('resident L2 uncertain closure on rebind quarantines and independently retires other workers',async()=>{
+  const f=fixture({resident:true,unconfirmed:true}),o={};f.b.begin(o);
+  await observe(f,o);await f.b.bindTarget(o,runtimeId,opts);
+  await assert.rejects(f.b.bindTarget(o,runtimeId,opts),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});
+  assert(f.b.status().quarantined&&f.workers.filter(w=>w.kind!=='l2').every(w=>w.closed));assert.equal(f.workers.length,3);
+  await assert.rejects(f.b.end(o),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});assert.throws(()=>f.b.begin({}));
 });
