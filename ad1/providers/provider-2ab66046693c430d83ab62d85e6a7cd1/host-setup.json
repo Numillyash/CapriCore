@@ -1,0 +1,25 @@
+﻿{
+    "requestedProvider":  "edge",
+    "sourceCommit":  "06d9984e8a137a55066a67e9be4bd69f65aa78eb",
+    "startupStudy":  false,
+    "originalStartupStudy":  false,
+    "nodeCopyMs":  51,
+    "dynamicStudy":  true,
+    "appStageMs":  1192,
+    "archiveMs":  1128,
+    "dynamicMethodology":  2,
+    "reliabilityStudy":  false,
+    "l3Diagnostics":  false,
+    "archiveBytes":  37314342,
+    "identityStudy":  true,
+    "apps":  [
+                 {
+                     "name":  "edge",
+                     "executable":  "msedge.exe",
+                     "version":  "159.0.4402.55",
+                     "sub":  "159.0.4402.55",
+                     "sha256":  "16a60fd58dc3af1437acd28130f0b14e5bdeffb270ab2bebf2be5b40cdf7ff43"
+                 }
+             ],
+    "publicationProtocol":  2
+}
