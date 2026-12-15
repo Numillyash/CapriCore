@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "sourceCommit": "bbff1929c62fe536bbd498ba3bffbd0cf150950b",
+  "environment": "windows-sandbox",
+  "scope": "actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only",
+  "status": "completed-with-findings",
+  "requestedProvider": "code",
+  "cases": [
+    {
+      "app": "code",
+      "pass": false,
+      "status": "incomplete",
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 12
+      },
+      "fixtureTitleVerified": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1396.3481000000002,
+          "status": "failed",
+          "stage": "element-properties",
+          "error": "element-not-available"
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 813.0918000000001,
+          "status": "failed",
+          "stage": "element-properties",
+          "error": "element-not-available"
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 747.2185000000009,
+          "status": "failed",
+          "stage": "element-properties",
+          "error": "element-not-available"
+        }
+      ],
+      "inspectFailure": {
+        "stage": "element-properties",
+        "error": "element-not-available"
+      },
+      "reason": "provider-inspector-failed",
+      "errorCode": "host-rejected",
+      "workers": [],
+      "proofs": 0,
+      "evidenceCounts": [],
+      "forbiddenDispatches": 0,
+      "protocolComplete": false,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    }
+  ],
+  "buildMs": 742.8122,
+  "buildResults": {
+    "candidate": true,
+    "stock": "fulfilled",
+    "guard": "fulfilled"
+  },
+  "candidateSha256": "bfe13fd0d6381ecc36682da0d067d9ab2bf1ab3ef33c88c1e6d176903ed7f941"
+}

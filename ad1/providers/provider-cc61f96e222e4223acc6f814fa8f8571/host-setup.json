@@ -1,0 +1,17 @@
+﻿{
+    "archiveMs":  1474,
+    "nodeCopyMs":  55,
+    "requestedProvider":  "code",
+    "appStageMs":  3596,
+    "sourceCommit":  "bbff1929c62fe536bbd498ba3bffbd0cf150950b",
+    "apps":  [
+                 {
+                     "name":  "code",
+                     "executable":  "Code.exe",
+                     "version":  "1.150.0",
+                     "sub":  "c1c08d4bc3",
+                     "sha256":  "5e7b5ef5514e5cbfe6011e374bc897f5f9afa7a6f4f05fadad9fc74036fc07f1"
+                 }
+             ],
+    "archiveBytes":  37285971
+}
