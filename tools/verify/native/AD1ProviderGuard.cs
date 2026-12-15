@@ -76,32 +76,39 @@ internal static class AD1ProviderGuard {
         return ids==null||ids.Length==0||ids.Length>32?null:String.Join(".",ids.Select(n=>n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray());
     }
     sealed class Item { public AutomationElement e; public int depth; }
+    static string inspectStage="start";
     static object Inspect(){
+        inspectStage="foreground-before";
         Need(Current());var timer=Stopwatch.StartNew();
-        var r=AutomationElement.FromHandle(hwnd);var rootId=Runtime(r);var c=r.Current;
-        Need(c.ProcessId==(int)pid&&c.NativeWindowHandle==unchecked((int)hwnd.ToInt64())&&!String.IsNullOrEmpty(rootId));
+        inspectStage="root-from-handle";
+        var r=AutomationElement.FromHandle(hwnd);
+        inspectStage="root-runtime";var rootId=Runtime(r);var c=r.Current;
+        inspectStage="root-pid";Need(c.ProcessId==(int)pid);
+        inspectStage="root-hwnd";Need(c.NativeWindowHandle==unchecked((int)hwnd.ToInt64()));
+        inspectStage="root-runtime-id";Need(!String.IsNullOrEmpty(rootId));
         var cls=new StringBuilder(128);GetClassName(hwnd,cls,cls.Capacity);
         var walker=TreeWalker.ControlViewWalker;var queue=new Queue<Item>();queue.Enqueue(new Item{e=r,depth=0});
         var result=new List<object>();int count=0;bool bounded=false;
         while(queue.Count>0){
             if(timer.ElapsedMilliseconds>=3000||count>=512||!Current()){bounded=true;break;}
-            var item=queue.Dequeue();count++;
+            var item=queue.Dequeue();count++;inspectStage="element-properties";
             if(item.depth>0){
                 var x=item.e.Current;bool button=x.ControlType==ControlType.Button,edit=x.ControlType==ControlType.Edit;
                 if(button||edit){
-                    object pattern;bool has=!x.IsPassword&&item.e.TryGetCurrentPattern(button?InvokePattern.Pattern:ValuePattern.Pattern,out pattern);
-                    result.Add(new{runtime=Runtime(item.e),type=button?"ControlType.Button":"ControlType.Edit",depth=item.depth,
+                    inspectStage="element-pattern";object pattern;bool has=!x.IsPassword&&item.e.TryGetCurrentPattern(button?InvokePattern.Pattern:ValuePattern.Pattern,out pattern);
+                    inspectStage="element-runtime";result.Add(new{runtime=Runtime(item.e),type=button?"ControlType.Button":"ControlType.Edit",depth=item.depth,
                         samePid=x.ProcessId==(int)pid,nativeHandle=x.NativeWindowHandle!=0,automationIdPresent=!String.IsNullOrEmpty(x.AutomationId),
                         supported=has,password=x.IsPassword,enabled=x.IsEnabled,offscreen=x.IsOffscreen});
                 }
             }
             if(item.depth>=32){bounded=true;continue;}
+            inspectStage="control-view-walk";
             for(var e=walker.GetFirstChild(item.e);e!=null;e=walker.GetNextSibling(e)){
                 if(timer.ElapsedMilliseconds>=3000||queue.Count+count>=512||!Current()){bounded=true;break;}
                 queue.Enqueue(new Item{e=e,depth=item.depth+1});
             }
         }
-        Need(Current());
+        inspectStage="foreground-after";Need(Current());
         return new{kind="inspect",rootClass=cls.ToString().StartsWith("Chrome_WidgetWin_",StringComparison.Ordinal)?"chromium":cls.ToString().StartsWith("WindowsForms10.",StringComparison.Ordinal)?"winforms":"other",
             rootWindow=c.ControlType==ControlType.Window,visited=count,bounded=bounded,elapsedMs=timer.ElapsedMilliseconds,items=result};
     }
@@ -152,7 +159,15 @@ internal static class AD1ProviderGuard {
                     hwnd=h;pid=p;born=t;armed=true;
                     Need(Current());Send(new{kind="armed",fixtureTitle=true,windowId=hwnd.ToInt64().ToString(),processId=pid.ToString(),startedAtTicks=born.ToString()});
                 }else if(cmd=="check"){Send(new{kind="check",ok=Current()});}
-                else if(cmd=="inspect"){Send(Inspect());}
+                else if(cmd=="inspect"){
+                    try{Send(Inspect());}
+                    catch(Exception e){
+                        string kind=e is ElementNotAvailableException?"element-not-available":
+                            e is COMException?"com-error":e is InvalidOperationException?"invalid-operation":
+                            e is UnauthorizedAccessException?"access-denied":"other";
+                        Send(new{kind="inspect-error",stage=inspectStage,error=kind});
+                    }
+                }
                 else if(cmd=="stop"){bool closed=Stop();Send(new{kind="stopped",jobEmpty=closed});return closed?0:3;}
                 else return 2;
             }

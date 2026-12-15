@@ -130,6 +130,11 @@ async function runCase(app){
     check(allowed(),'provider-not-foreground');
     stage=app+'-inspect';await proof();
     const inspected=await command('inspect',10000);
+    if(inspected.kind==='inspect-error'){
+      check(['foreground-before','root-from-handle','root-runtime','root-pid','root-hwnd','root-runtime-id','element-properties','element-pattern','element-runtime','control-view-walk','foreground-after'].includes(inspected.stage)&&['element-not-available','com-error','invalid-operation','access-denied','other'].includes(inspected.error),'inspect-error-contract');
+      row.inspectFailure={stage:inspected.stage,error:inspected.error};
+      throw Object.assign(Error('provider-inspector-failed'),{safeCode:'provider-inspector-failed'});
+    }
     check(inspected.kind==='inspect'&&inspected.rootClass!=='winforms'&&Array.isArray(inspected.items)&&inspected.items.length<=512,'inspect-contract');
     row.provider={rootClass:inspected.rootClass,rootWindow:inspected.rootWindow,visited:inspected.visited,bounded:inspected.bounded,elapsedMs:inspected.elapsedMs,
       counts:{button:0,edit:0,nested:0,samePid:0,nativeHandle:0,automationId:0,pattern:0,password:0}};

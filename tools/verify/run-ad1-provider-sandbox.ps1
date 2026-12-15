@@ -2,7 +2,9 @@
 # AD-1.2m3b: candidate-pinned isolated real provider inventory in isolated Windows Sandbox.
 param(
     [Parameter(Mandatory=$true)][string]$Node,
-    [string]$OutputRoot = 'M:\AI\CapriAD1Providers'
+    [string]$OutputRoot = 'M:\AI\CapriAD1Providers',
+    [switch]$NoPublish,
+    [ValidateRange(60,3600)][int]$PublishTimeoutSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
@@ -22,7 +24,8 @@ try {
         'tools/verify/run-ad1-provider-sandbox.ps1',
         'tools/verify/ad1-provider-guest.ps1',
         'tools/verify/ad1-provider-live.mjs',
-        'tools/verify/native/AD1ProviderGuard.cs'
+        'tools/verify/native/AD1ProviderGuard.cs',
+        'tools/verify/publish-ad1-provider-report.mjs'
     )
     $unexpected = @($changed | Where-Object { $_ -cnotin $allowedChanges })
     if ($unexpected.Count -ne 0) {
@@ -140,4 +143,12 @@ Copy-Item -LiteralPath 'C:\AD1Input\START.cmd' -Destination (Join-Path $desktop 
     Write-Host "Inside Sandbox: double-click START AD1 PROVIDERS.cmd on the desktop (fallback: C:\AD1Input\START.cmd)."
     Write-Host "Press Enter in the guest console separately before launching each application."
     Start-Process -FilePath $sandbox.Source -ArgumentList ('"' + $wsb + '"')
+    if (-not $NoPublish) {
+        Write-Host 'Host publisher: waiting for terminal guest report; keep this PowerShell open.'
+        & $Node .\tools\verify\publish-ad1-provider-report.mjs $out $head $PublishTimeoutSeconds
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Automatic publication failed. Local results retained: $out"
+            throw 'Provider report publication failed; retry publisher without rerunning Sandbox'
+        }
+    }
 } finally { Pop-Location }
