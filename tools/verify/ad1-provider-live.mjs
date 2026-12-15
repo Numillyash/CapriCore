@@ -27,8 +27,12 @@ const studyFlag=readFileSync(path.join(input,'identity-study.txt'),'utf8').trim(
 const identityStudy=studyFlag==='yes';
 const diagFlag=readFileSync(path.join(input,'l3-diagnostics.txt'),'utf8').trim();assert(['yes','no'].includes(diagFlag));
 const l3Diagnostics=diagFlag==='yes';
+const reliabilityFlag=readFileSync(path.join(input,'reliability-study.txt'),'utf8').trim();assert(['yes','no'].includes(reliabilityFlag));
+const reliabilityStudy=reliabilityFlag==='yes';
+assert(!reliabilityStudy||(requestedProvider==='code'&&identityStudy&&!l3Diagnostics),'Invalid reliability study scope');
+let activeDiagnostics=l3Diagnostics;
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -42,9 +46,9 @@ function command(cmd,ms=5000){
   const p=new Promise((resolve,reject)=>{pending={resolve,reject};guard.stdin.write(cmd+'\n');});
   return within(p,ms).finally(()=>{pending=null;});
 }
-function startGuard(app){
+function startGuard(app,trial){
   guardClosed=false;guardExit=null;identity=null;armed=false;
-  guard=spawn(exe,[app,String(process.pid)],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+  guard=spawn(exe,[app,String(process.pid),...(trial?[String(trial)]:[])],{windowsHide:true,stdio:['pipe','pipe','pipe']});
   guardClosure=new Promise(resolve=>guard.once('close',code=>{guardClosed=true;guardExit=code;if(pending){pending.reject(Error('guard-closed'));pending=null;}if(armed)fail('guard-closed');resolve();}));
   guard.on('error',()=>fail('guard-spawn'));guard.stdin.on('error',()=>fail('guard-stdin'));guard.stderr.on('data',()=>fail('guard-stderr'));
   const ready=new Promise((resolve,reject)=>{pending={resolve,reject};});
@@ -170,9 +174,9 @@ function spawnMeasured(file,args,opts){
   const child=spawn(file,args,opts),record={kind:metadata?'metadata':'l3',requests:0,replies:0,closed:false,exitCode:null};records.push(record);
   const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{record.requests++;return write(...a);};
   let diagnosticText='',diagnosticInvalid=false;
-  if(l3Diagnostics&&!metadata)child.stderr.on('data',chunk=>{if(diagnosticText.length+chunk.length>256){diagnosticInvalid=true;return;}diagnosticText+=chunk.toString('utf8');});
+  if(activeDiagnostics&&!metadata)child.stderr.on('data',chunk=>{if(diagnosticText.length+chunk.length>256){diagnosticInvalid=true;return;}diagnosticText+=chunk.toString('utf8');});
   child.once('close',code=>{record.closed=true;record.exitCode=code;
-    if(l3Diagnostics&&!metadata&&diagnosticText){const d=diagnosticInvalid?null:parseL3Diagnostic(diagnosticText.replace(/\r?\n$/,''));if(d)record.l3Failure=d;else record.diagnosticRejected=true;}
+    if(activeDiagnostics&&!metadata&&diagnosticText){const d=diagnosticInvalid?null:parseL3Diagnostic(diagnosticText.replace(/\r?\n$/,''));if(d)record.l3Failure=d;else record.diagnosticRejected=true;}
   });
   let buffered='';
   child.stdout.on('data',chunk=>{
@@ -231,13 +235,17 @@ function studySnapshot(s){
   return {s,multiplicity,items};
 }
 function studyCompare(initial,next,selected){
-  const result={selected:0,stable:0,missing:0,ambiguous:0,changed:0,uncovered:0};
+  const result={selected:0,stable:0,missing:0,ambiguous:0,changed:0,uncovered:0,scanUncovered:0,baselineAbsent:0,baselineNotSampled:0,baselineTypeMismatch:0};
   for(const target of selected){
     result.selected++;
     const old=initial.items.get(target.id)??[],now=next.items.get(target.id)??[];
-    if(!initial.s.traversalComplete||!next.s.traversalComplete){result.uncovered++;continue;}
+    if(!initial.s.traversalComplete||!next.s.traversalComplete){result.uncovered++;result.scanUncovered++;continue;}
     if(initial.multiplicity.get(target.id)>1||next.multiplicity.get(target.id)>1||old.length>1||now.length>1){result.ambiguous++;continue;}
-    if(old.length!==1||old[0].type!==target.type){result.uncovered++;continue;}
+    if(old.length!==1||old[0].type!==target.type){result.uncovered++;
+      if(old.length===1)result.baselineTypeMismatch++;
+      else if(initial.multiplicity.has(target.id))result.baselineNotSampled++;
+      else result.baselineAbsent++;
+      continue;}
     if(now.length===0){result[next.multiplicity.has(target.id)?'changed':'missing']++;continue;}
     if(initial.s.rootRuntime!==next.s.rootRuntime||
       ['chain','type','samePid','nativeHandle','automationIdPresent','supported','password'].some(k=>old[0][k]!==now[0][k])){result.changed++;continue;}
@@ -266,14 +274,14 @@ async function collectStudy(row,first){
   row.identityStudyComplete=row.identitySamples.length===3&&row.identitySamples.every(s=>s.traversalComplete&&s.sameRoot&&s.stable===s.selected&&s.selected>0);
 }
 
-async function runCase(app){
-  const row={app,pass:false,status:'incomplete'};report.cases.push(row);
+async function runCase(app,trial=0){
+  const row={app,pass:false,status:'incomplete',...(trial?{trial,artifactMode:activeDiagnostics?'diagnostic':'original',candidateSha256:receipt.executableSha256}:{})};report.cases.push(row);
   records=[];frames=[];evidenceCounts=[];rawSecond=null;forbiddenDispatches=0;
   stage=app+'-manual-arm';
   const prompt=createPrompt({input:process.stdin,output:process.stdout});
-  try{await prompt.question('Press Enter to launch isolated '+app+'; then keep its window focused. Escape cancels. ',{signal});}finally{prompt.close();}
+  try{await prompt.question('Press Enter to launch isolated '+app+(trial?' trial '+trial+'/4 ('+row.artifactMode+')':'')+'; then keep its window focused. Escape cancels. ',{signal});}finally{prompt.close();}
   try{
-    stage=app+'-launch';const ready=await startGuard(app);check(ready.kind==='ready','provider-launch');
+    stage=app+'-launch';const ready=await startGuard(app,trial);check(ready.kind==='ready','provider-launch');
     const end=Date.now()+90000;row.armWait={unowned:0,ownedWithoutFixtureTitle:0};
     while(Date.now()<end&&!signal.aborted){
       const p=await command('arm');
@@ -289,7 +297,9 @@ async function runCase(app){
       bridge:async()=>{throw Object.assign(Error('legacy-forbidden'),{safeCode:'legacy-forbidden'});},visionAvailable:()=>false,
       registerEscape:()=>true,unregisterEscape:()=>{},showBorder:async()=>{},hideBorder:async()=>{}});
     await control.begin('Observe isolated synthetic provider fixture',{signal});
-    const at=performance.now(),v=await control.execute({action:'observe',vision:false},signal);row.observeMs=performance.now()-at;
+    const at=performance.now();let v;
+    try{v=await control.execute({action:'observe',vision:false},signal);row.observeMs=performance.now()-at;}
+    finally{row.observeAttemptMs=performance.now()-at;}
     check(v.ok===true&&v.readOnly===true&&v.window.windowId===identity.windowId&&control.session.target===null&&
       v.targets.every(t=>!Object.hasOwn(t,'targetId')&&!Object.hasOwn(t,'clickKind'))&&!/l2Evidence|foregroundEpoch|monitorGeneration|callbackLagMs/.test(JSON.stringify(v)),'public-contract');
     await proof();
@@ -352,7 +362,7 @@ async function runCase(app){
     if(identityStudy){stage=app+'-identity-study';await collectStudy(row,inspected);}
     row.status='collected';
     row.sampleCoverage=row.l3.exclusions.some(x=>x.independentMatch===true)&&row.l3.exclusions.every(x=>x.status==='no-selected-target'||(x.independentMatch===true&&x.status==='OBSERVATION_L2_UNSUPPORTED'));
-  }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);if(signal.aborted)row.abortReason=report.firstAbort?.reason??'unknown';}
+  }catch(e){row.failedStage=stage;row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);if(signal.aborted)row.abortReason=report.firstAbort?.reason??'unknown';}
   finally{
     try{await endControl();}catch{row.backendCleanupFailed=true;}
     row.workers=records;row.proofs=frames.length;row.evidenceCounts=evidenceCounts;row.forbiddenDispatches=forbiddenDispatches;
@@ -363,7 +373,7 @@ async function runCase(app){
     row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.sampleCoverage===true&&
       (!identityStudy||row.identityStudyComplete===true)&&row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
     console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
-    writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:requestedProvider==='all'?2:1})+'\n');
+    writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:reliabilityStudy?4:requestedProvider==='all'?2:1})+'\n');
   }
 }
 try{
@@ -377,7 +387,9 @@ try{
   let candidateError=false;try{receipt=buildResidentObservation(root,path.join(folder,'candidate'));}catch{candidateError=true;}
   const results=await builds;report.buildMs=performance.now()-at;report.buildResults={candidate:!candidateError,stock:results[0].status,guard:results[1].status};
   check(!candidateError&&results.every(r=>r.status==='fulfilled'),'parallel-build-failed');
-  if(l3Diagnostics){report.originalCandidateSha256=receipt.executableSha256;const diagAt=performance.now();receipt=await diagnosticReceipt(receipt,csc,references);report.diagnosticBuildMs=performance.now()-diagAt;}
+  const original=receipt;let diagnostic=null;
+  if(l3Diagnostics||reliabilityStudy){report.originalCandidateSha256=original.executableSha256;const diagAt=performance.now();diagnostic=await diagnosticReceipt(original,csc,references);report.diagnosticBuildMs=performance.now()-diagAt;report.diagnosticCandidateSha256=diagnostic.executableSha256;}
+  if(l3Diagnostics)receipt=diagnostic;
   report.candidateSha256=receipt.executableSha256;
   mkdirSync('C:\\AD1\\fixture\\AD1-Synthetic-Workspace',{recursive:true});mkdirSync('C:\\AD1\\code-profile\\User',{recursive:true});
   writeFileSync('C:\\AD1\\fixture\\index.html','<!doctype html><meta charset="utf-8"><title>AD1 Synthetic Provider</title><h1>AD1 Synthetic Provider</h1><button id="sample-button">Fixture button</button><label>Fixture input <input id="sample-input" value="synthetic"></label><label>Read only <input readonly value="synthetic"></label><label>Secret fixture <input type="password" value="dummy"></label>');
@@ -386,8 +398,30 @@ try{
   escape=new NativeEscapeStop({root,durationMs:600000});
   check(await escape.start({onEscape:()=>fail('escape'),onFailure:()=>fail('escape-watcher')}),'escape-arm');
   const selectedProviders=requestedProvider==='all'?['edge','code']:[requestedProvider];
-  for(const app of selectedProviders){if(signal.aborted)break;await runCase(app);}
-  report.status=report.cases.length===selectedProviders.length&&report.cases.every(c=>c.pass)?'pass':signal.aborted?'incomplete':'completed-with-findings';
+  if(reliabilityStudy){
+    // Predeclared balanced order. Each trial has a fresh guest-local profile,
+    // a separate job and backend owner. No retry within a failed observation.
+    const plan=['original','diagnostic','diagnostic','original'];
+    for(const [index,mode] of plan.entries()){
+      if(signal.aborted)break;
+      const trial=index+1;
+      const profile='C:\\AD1\\code-profile-'+trial;
+      check(!existsSync(profile),'trial-profile-already-exists');
+      mkdirSync(path.join(profile,'User'),{recursive:true});
+      writeFileSync(path.join(profile,'User','settings.json'),readFileSync('C:\\AD1\\code-profile\\User\\settings.json'));
+      activeDiagnostics=mode==='diagnostic';receipt=activeDiagnostics?diagnostic:original;
+      await runCase('code',trial);
+      const last=report.cases.at(-1);
+      if(last.jobEmpty!==true||last.guardClosed!==true||last.guardExit!==0||last.backendCleanupFailed||last.forbiddenDispatches!==0||
+        !last.workers?.every(w=>w.closed)){report.cleanupFailed=true;break;}
+    }
+    report.reliabilitySummary=['original','diagnostic'].map(artifactMode=>{
+      const cases=report.cases.filter(c=>c.artifactMode===artifactMode);
+      return {artifactMode,planned:2,attempted:cases.length,l3Successes:cases.filter(c=>c.l3Observed===true&&c.protocolComplete===true).length,
+        identityPasses:cases.filter(c=>c.identityStudyComplete===true).length,strictPasses:cases.filter(c=>c.pass===true).length};
+    });
+  }else for(const app of selectedProviders){if(signal.aborted)break;await runCase(app);}
+  report.status=report.cases.length===(reliabilityStudy?4:selectedProviders.length)&&report.cases.every(c=>c.pass)&&!report.cleanupFailed?'pass':signal.aborted||report.cleanupFailed?'incomplete':'completed-with-findings';
 }catch(e){report.failedStage=stage;report.reason=e.safeCode??(signal.aborted?'cancelled':'stage-failed');}
 finally{
   try{await endControl();}catch{report.status='incomplete';}

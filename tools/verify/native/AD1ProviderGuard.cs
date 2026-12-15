@@ -163,7 +163,7 @@ internal static class AD1ProviderGuard {
             staleElements=walk.staleElements,staleBranches=walk.staleBranches,traversalComplete=!walk.bounded&&walk.staleElements==0&&walk.staleBranches==0,items=walk.items,
             rootRuntime=study?rootId:null,runtimes=walk.runtimes};
     }
-    static void Start(string app){
+    static void Start(string app,string suffix){
         appRoot=@"C:\AD1\apps\"+app;
         marker=app=="edge"?"AD1 Synthetic Provider":"AD1-Synthetic-Workspace";
         string sub=app=="edge"?"159.0.4402.55":"c1c08d4bc3";
@@ -172,7 +172,7 @@ internal static class AD1ProviderGuard {
         Need(File.Exists(appExe));
         string args=app=="edge"?
             @" --user-data-dir=C:\AD1\edge-profile --no-first-run --no-default-browser-check --disable-sync --disable-background-networking --force-renderer-accessibility --new-window file:///C:/AD1/fixture/index.html":
-            @" --user-data-dir C:\AD1\code-profile --extensions-dir C:\AD1\code-extensions --disable-extensions --disable-workspace-trust --skip-welcome --skip-release-notes --force-renderer-accessibility --new-window C:\AD1\fixture\AD1-Synthetic-Workspace";
+            @" --user-data-dir C:\AD1\code-profile"+suffix+@" --extensions-dir C:\AD1\code-extensions"+suffix+@" --disable-extensions --disable-workspace-trust --skip-welcome --skip-release-notes --force-renderer-accessibility --new-window C:\AD1\fixture\AD1-Synthetic-Workspace";
         job=CreateJobObject(IntPtr.Zero,null);Need(job!=IntPtr.Zero);
         var limits=new ExtendedLimits();limits.basic.flags=0x2000; // KILL_ON_JOB_CLOSE, no breakaway
         Need(SetInformationJobObject(job,9,ref limits,(uint)Marshal.SizeOf(typeof(ExtendedLimits))));
@@ -195,10 +195,15 @@ internal static class AD1ProviderGuard {
     [STAThread] static int Main(string[] args){
         try{
             Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);
-            if(args.Length!=2||(args[0]!="edge"&&args[0]!="code"))return 2;
+            if((args.Length!=2&&args.Length!=3)||(args[0]!="edge"&&args[0]!="code"))return 2;
+            string suffix="";
+            if(args.Length==3){
+                if(args[0]!="code"||args[2].Length!=1||args[2][0]<'1'||args[2][0]>'4')return 2;
+                suffix="-"+args[2];
+            }
             int host=Int32.Parse(args[1]);var parent=Process.GetProcessById(host);
             var parentThread=new Thread(()=>{try{parent.WaitForExit();}finally{Environment.Exit(91);}});parentThread.IsBackground=true;parentThread.Start();
-            Start(args[0]);Send(new{kind="ready"});
+            Start(args[0],suffix);Send(new{kind="ready"});
             var watch=new Thread(()=>{while(!stopping){if(armed&&!lost&&!Current()){lost=true;Send(new{kind="lost"});}Thread.Sleep(10);}});
             watch.IsBackground=true;watch.Start();
             string cmd;
