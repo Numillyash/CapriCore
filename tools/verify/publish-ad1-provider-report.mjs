@@ -83,18 +83,19 @@ async function main(){
   assert(path.basename(dir)==='output'&&/^provider-[0-9a-f]{32}$/u.test(run),'provider run path');
   assert(lstatSync(dir).isDirectory()&&!lstatSync(dir).isSymbolicLink(),'output directory');
   const deadline=Date.now()+seconds*1000;
-  let data;
+  let data,terminalSeenAt=null;
   for(;;){
     try{
       const b=readSafe(dir,'bootstrap.json').value;
       if(['finished','failed'].includes(b.status)){
+        terminalSeenAt??=Date.now();
         // Terminal marker is written last by the guest. Verify stable bytes.
         const first=collect(dir,expected);await delay(400);
         const second=collect(dir,expected);
         assert(Object.keys(first).join()===Object.keys(second).join()&&Object.keys(first).every(n=>sha(first[n].bytes)===sha(second[n].bytes)),'report changed after completion');
         data=second;break;
       }
-    }catch(e){if(Date.now()>=deadline)throw Error('terminal report missing, inconsistent or rejected by redaction schema');}
+    }catch(e){if(Date.now()>=deadline||(terminalSeenAt!==null&&Date.now()-terminalSeenAt>=5000))throw Error('terminal report missing, inconsistent or rejected by redaction schema');}
     if(Date.now()>=deadline)throw Error('terminal report timeout; no upload');
     await delay(1000);
   }
@@ -104,6 +105,8 @@ async function main(){
   const tmp=mkdtempSync(path.join(os.tmpdir(),'capri-ad1-publish-'));
   try{
     git(tmp,['init','-q']);
+    git(tmp,['config','--local','core.autocrlf','false']);
+    git(tmp,['config','--local','core.safecrlf','false']);
     git(tmp,['remote','add','origin',remote]);
     // Never use or modify the source checkout or push its branch.
     const exists=git(tmp,['ls-remote','--exit-code','--heads','origin',ref],{allow:[0,2]}).status===0;
@@ -117,7 +120,15 @@ async function main(){
     }
     mkdirSync(dest,{recursive:true});
     for(const [n,b] of Object.entries(payload))writeFileSync(path.join(dest,n),b,{flag:'wx'});
+    // Hash the unfiltered file and compare to the staged Git blob before
+    // publishing; even global attributes/filters cannot silently alter bytes.
     git(tmp,['add','--',folder]);
+    for(const n of Object.keys(payload)){
+      const rel=folder+'/'+n;
+      const raw=git(tmp,['hash-object','--no-filters','--',rel]).stdout.trim();
+      const indexed=git(tmp,['rev-parse',':'+rel]).stdout.trim();
+      assert(raw===indexed,'Git filters changed report bytes');
+    }
     git(tmp,['-c','user.name=CapriCore AD1 Reports','-c','user.email=capricore-ad1-reports@users.noreply.github.com','-c','commit.gpgsign=false','commit','-q','-m','AD1 provider report '+run]);
     git(tmp,['push','origin','HEAD:'+ref]);
     console.log('Published: '+remote.replace(/\.git$/u,'')+'/tree/'+branch+'/'+folder);
