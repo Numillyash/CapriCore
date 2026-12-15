@@ -1,0 +1,4907 @@
+{
+  "schema": 1,
+  "sourceCommit": "4755935de1215d4355df357f238e522dd63ceb5d",
+  "environment": "windows-sandbox",
+  "scope": "paired writable Edit confirmation; legacy versus resident L3 versus resident L2; no input or model",
+  "status": "pass",
+  "phases": [
+    {
+      "block": 1,
+      "rechecks": 1,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2113.034600000001,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 40529920,
+          "workingSetBytes": 58658816
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 125,
+          "privateBytes": 21987328,
+          "workingSetBytes": 50372608
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 10977280,
+          "workingSetBytes": 26591232
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 17739776,
+          "workingSetBytes": 41803776
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 828.125,
+          "privateBytes": 19349504,
+          "workingSetBytes": 42459136
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 765.625,
+          "privateBytes": 17457152,
+          "workingSetBytes": 41566208
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 765.625,
+          "privateBytes": 22261760,
+          "workingSetBytes": 45371392
+        }
+      ],
+      "closed": true,
+      "beginMs": 1.3523000000004686,
+      "observeMs": 2387.5823999999993,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2389.4711000000007,
+      "operationWallMs": 4505.197,
+      "stopMs": 1.403199999998833,
+      "sessionWallMs": 4506.610000000001,
+      "nodeCpuMs": 16,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4190999999991618,
+          "lifetimeMs": 1086.4488999999994,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.8744999999998981,
+          "lifetimeMs": 1288.5402999999997,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 2.3584000000009837,
+          "lifetimeMs": 1069.0235000000011,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4173000000009779,
+          "lifetimeMs": 1038.6329000000005,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 7,
+        "complete": 7,
+        "total": 7
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 1,
+      "rechecks": 1,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 395.66289999999935,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 36655104,
+          "workingSetBytes": 55947264
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "privateBytes": 24289280,
+          "workingSetBytes": 52678656
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11120640,
+          "workingSetBytes": 26796032
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 453.125,
+          "privateBytes": 15118336,
+          "workingSetBytes": 31666176
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 750,
+          "privateBytes": 22335488,
+          "workingSetBytes": 46526464
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.5192000000006374,
+      "observeMs": 1714.312600000001,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 1715.1832000000013,
+      "operationWallMs": 2111.8244000000013,
+      "stopMs": 25.25040000000081,
+      "sessionWallMs": 2137.0766000000003,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 10,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 3.966199999998935,
+          "lifetimeMs": 2119.5529000000006,
+          "shutdownMs": 9.885199999998804,
+          "replyTimesMs": [
+            500.2541000000001,
+            3.3605999999999767,
+            2.633299999999508,
+            3.306799999998475,
+            2.8880000000008295,
+            3.0463999999992666,
+            3.4567000000006374,
+            4.036199999998644,
+            4.634799999999814,
+            3.434499999999389
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 4,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2761999999984255,
+          "lifetimeMs": 1627.1744999999992,
+          "shutdownMs": 23.68499999999949,
+          "replyTimesMs": [
+            1007.5069000000003,
+            182.21590000000106,
+            190.21260000000075,
+            184.09649999999965
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 1,
+      "rechecks": 1,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 64.90669999999955,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 28413952,
+          "workingSetBytes": 50601984
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 78.125,
+          "privateBytes": 27009024,
+          "workingSetBytes": 55283712
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11284480,
+          "workingSetBytes": 26968064
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 531.25,
+          "privateBytes": 15335424,
+          "workingSetBytes": 31920128
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 20234240,
+          "workingSetBytes": 44249088
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 16490496,
+          "workingSetBytes": 39788544
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.299299999998766,
+      "observeMs": 1823.1051000000007,
+      "initialDecision": "writable",
+      "bindMs": 795.4624000000003,
+      "setupMs": 2619.400599999999,
+      "operationWallMs": 2685.1900000000005,
+      "stopMs": 18.168399999998655,
+      "sessionWallMs": 2703.366100000001,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 11,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.566000000000713,
+          "lifetimeMs": 2691.8177000000014,
+          "shutdownMs": 7.918699999998353,
+          "replyTimesMs": [
+            555.5411999999997,
+            3.60819999999876,
+            3.6287000000011176,
+            3.217400000001362,
+            3.1381000000001222,
+            3.5756000000001222,
+            3.7049999999981083,
+            2.738600000000588,
+            2.930899999999383,
+            4.324000000000524,
+            2.855999999999767
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4130000000004657,
+          "lifetimeMs": 2143.7372000000014,
+          "shutdownMs": 17.695999999999913,
+          "replyTimesMs": [
+            1044.969500000001,
+            201.7466999999997
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3898000000008324,
+          "lifetimeMs": 873.3698000000004,
+          "shutdownMs": 16.26339999999982,
+          "replyTimesMs": [
+            782.4249999999993,
+            54.13170000000173
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 2,
+      "rechecks": 2,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 390.7507000000005,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 408.84119999999893,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 28901376,
+          "workingSetBytes": 51339264
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "privateBytes": 30855168,
+          "workingSetBytes": 59043840
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11313152,
+          "workingSetBytes": 27041792
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 578.125,
+          "privateBytes": 16961536,
+          "workingSetBytes": 33497088
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 828.125,
+          "privateBytes": 22491136,
+          "workingSetBytes": 46682112
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.172099999999773,
+      "observeMs": 1840.2829999999994,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 1840.8145000000004,
+      "operationWallMs": 2642.125100000001,
+      "stopMs": 14.675500000001193,
+      "sessionWallMs": 2656.8018999999986,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 15,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1863999999986845,
+          "lifetimeMs": 2648.2286999999997,
+          "shutdownMs": 7.192000000002736,
+          "replyTimesMs": [
+            629.3918000000012,
+            4.420599999997648,
+            2.662399999997433,
+            3.115800000003219,
+            2.740799999999581,
+            2.8650999999990745,
+            4.246800000000803,
+            3.386099999999715,
+            3.561099999998987,
+            3.35030000000188,
+            2.8531000000002678,
+            3.389999999999418,
+            3.2819000000017695,
+            2.8211000000010245,
+            2.949400000001333
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 6,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.5005999999993946,
+          "lifetimeMs": 2023.7852999999996,
+          "shutdownMs": 14.365799999999581,
+          "replyTimesMs": [
+            1009.3983999999982,
+            182.1839,
+            184.33380000000034,
+            186.67510000000038,
+            205.38410000000295,
+            186.29929999999877
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 2,
+      "rechecks": 2,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 62.79569999999876,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 62.46190000000206,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 29179904,
+          "workingSetBytes": 51662848
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 78.125,
+          "privateBytes": 33882112,
+          "workingSetBytes": 62038016
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11378688,
+          "workingSetBytes": 27107328
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 16519168,
+          "workingSetBytes": 33046528
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 828.125,
+          "privateBytes": 20103168,
+          "workingSetBytes": 44240896
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 562.5,
+          "privateBytes": 16896000,
+          "workingSetBytes": 40202240
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.21570000000065193,
+      "observeMs": 1929.9428000000007,
+      "initialDecision": "writable",
+      "bindMs": 787.6383999999998,
+      "setupMs": 2718.1745999999985,
+      "operationWallMs": 2845.1781999999985,
+      "stopMs": 20.0125999999982,
+      "sessionWallMs": 2865.192899999998,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 14,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2969000000011874,
+          "lifetimeMs": 2851.4686,
+          "shutdownMs": 7.405000000002474,
+          "replyTimesMs": [
+            641.757999999998,
+            3.203300000001036,
+            2.892700000000332,
+            3.1798999999991793,
+            3.096400000002177,
+            2.816500000000815,
+            4.558499999999185,
+            2.724899999997433,
+            2.8889000000017404,
+            3.090699999997014,
+            3.040899999999965,
+            3.2066000000013446,
+            2.9448000000011234,
+            2.812900000000809
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 2.0529999999998836,
+          "lifetimeMs": 2219.5747999999985,
+          "shutdownMs": 19.54910000000018,
+          "replyTimesMs": [
+            1069.9009000000005,
+            198.76599999999962
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 3,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1794999999983702,
+          "lifetimeMs": 929.7401999999965,
+          "shutdownMs": 18.128500000002532,
+          "replyTimesMs": [
+            775.2466999999997,
+            53.282100000000355,
+            53.013300000002346
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 2,
+      "rechecks": 2,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2375.6728999999978,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 2427.3173000000024,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 30887936,
+          "workingSetBytes": 53456896
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 109.375,
+          "privateBytes": 38236160,
+          "workingSetBytes": 66269184
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11563008,
+          "workingSetBytes": 27250688
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 875,
+          "privateBytes": 18223104,
+          "workingSetBytes": 42254336
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1015.625,
+          "privateBytes": 17649664,
+          "workingSetBytes": 41472000
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 937.5,
+          "privateBytes": 17301504,
+          "workingSetBytes": 41283584
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 781.25,
+          "privateBytes": 17547264,
+          "workingSetBytes": 41484288
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 734.375,
+          "privateBytes": 19836928,
+          "workingSetBytes": 42979328
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 921.875,
+          "privateBytes": 18874368,
+          "workingSetBytes": 41476096
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.18760000000111177,
+      "observeMs": 2514.519800000002,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2515.1527000000024,
+      "operationWallMs": 7320.202300000001,
+      "stopMs": 0.19809999999415595,
+      "sessionWallMs": 7320.402299999998,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4680999999982305,
+          "lifetimeMs": 1249.2524000000012,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3240000000005239,
+          "lifetimeMs": 1261.0781000000025,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2282999999988533,
+          "lifetimeMs": 1259.456199999997,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 0.989400000005844,
+          "lifetimeMs": 1113.3161000000036,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 2.730999999999767,
+          "lifetimeMs": 1133.6194000000032,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.305000000000291,
+          "lifetimeMs": 1290.4432000000015,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 9,
+        "complete": 9,
+        "total": 9
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 3,
+      "rechecks": 4,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 66.27370000000519,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 70.2635999999984,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 68.28040000000328,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 67.26269999999931,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 30011392,
+          "workingSetBytes": 52056064
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 156.25,
+          "privateBytes": 39292928,
+          "workingSetBytes": 67530752
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11657216,
+          "workingSetBytes": 27357184
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 17416192,
+          "workingSetBytes": 34119680
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 875,
+          "privateBytes": 20090880,
+          "workingSetBytes": 44187648
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 656.25,
+          "privateBytes": 17874944,
+          "workingSetBytes": 41279488
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.16849999999976717,
+      "observeMs": 1956.3654999999999,
+      "initialDecision": "writable",
+      "bindMs": 788.2407999999996,
+      "setupMs": 2745.3097999999954,
+      "operationWallMs": 3020.7149999999965,
+      "stopMs": 25.106299999999464,
+      "sessionWallMs": 3045.8234999999986,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 20,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1647999999986496,
+          "lifetimeMs": 3028.8357000000033,
+          "shutdownMs": 9.278600000005099,
+          "replyTimesMs": [
+            665.0247999999992,
+            3.2260000000023865,
+            2.6630000000004657,
+            2.6325999999971827,
+            2.6638999999995576,
+            2.900999999998021,
+            4.113600000004226,
+            3.1745000000009895,
+            2.74029999999766,
+            3.1978000000017346,
+            3.6097000000008848,
+            3.4968000000008033,
+            4.304099999993923,
+            2.581400000002759,
+            2.965199999998731,
+            3.0720000000001164,
+            2.9346000000005006,
+            2.774700000001758,
+            2.6106999999974505,
+            2.5706999999965774
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.738999999994121,
+          "lifetimeMs": 2372.3652999999977,
+          "shutdownMs": 19.679000000003725,
+          "replyTimesMs": [
+            1074.0996000000014,
+            200.15350000000035
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 5,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1728000000002794,
+          "lifetimeMs": 1085.3214000000007,
+          "shutdownMs": 24.785499999998137,
+          "replyTimesMs": [
+            775.8974999999991,
+            56.078999999997905,
+            59.18830000000162,
+            58.74960000000283,
+            58.77440000000206
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 3,
+      "rechecks": 4,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2397.114600000001,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 2203.4861999999994,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 2192.9127999999982,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 2182.388700000003,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 32256000,
+          "workingSetBytes": 54984704
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 281.25,
+          "privateBytes": 42037248,
+          "workingSetBytes": 70230016
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11759616,
+          "workingSetBytes": 27455488
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1062.5,
+          "privateBytes": 17498112,
+          "workingSetBytes": 41562112
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 968.75,
+          "privateBytes": 18001920,
+          "workingSetBytes": 41361408
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 921.875,
+          "privateBytes": 17657856,
+          "workingSetBytes": 41558016
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 843.75,
+          "privateBytes": 17870848,
+          "workingSetBytes": 41996288
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 18763776,
+          "workingSetBytes": 41857024
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 765.625,
+          "privateBytes": 17494016,
+          "workingSetBytes": 41635840
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 734.375,
+          "privateBytes": 17821696,
+          "workingSetBytes": 41807872
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 734.375,
+          "privateBytes": 17719296,
+          "workingSetBytes": 41721856
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 796.875,
+          "privateBytes": 21798912,
+          "workingSetBytes": 44871680
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 843.75,
+          "privateBytes": 17608704,
+          "workingSetBytes": 41725952
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.1315000000031432,
+      "observeMs": 2555.0761000000057,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2555.528900000005,
+      "operationWallMs": 11535.089899999999,
+      "stopMs": 0.14540000000124564,
+      "sessionWallMs": 11535.239699999998,
+      "nodeCpuMs": 15,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.7771000000066124,
+          "lifetimeMs": 1292.4792000000016,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2413999999989755,
+          "lifetimeMs": 1259.1329000000042,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 2.036000000000058,
+          "lifetimeMs": 1204.1166000000012,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2808999999979278,
+          "lifetimeMs": 1189.4989999999962,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.087599999998929,
+          "lifetimeMs": 1127.871500000001,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.557199999995646,
+          "lifetimeMs": 1072.5368999999992,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2565000000031432,
+          "lifetimeMs": 1066.4915000000037,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0345999999990454,
+          "lifetimeMs": 1123.818299999999,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1801999999952386,
+          "lifetimeMs": 1113.2762999999977,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0668000000005122,
+          "lifetimeMs": 1065.6854999999996,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 13,
+        "complete": 13,
+        "total": 13
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 3,
+      "rechecks": 4,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 408.52479999999923,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 405.71600000000035,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 384.2017999999953,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 391.26860000000306,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "privateBytes": 30732288,
+          "workingSetBytes": 53190656
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 45383680,
+          "workingSetBytes": 73482240
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11919360,
+          "workingSetBytes": 27607040
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 453.125,
+          "privateBytes": 17240064,
+          "workingSetBytes": 33951744
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 734.375,
+          "privateBytes": 23343104,
+          "workingSetBytes": 47828992
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.24500000000261934,
+      "observeMs": 1728.1380999999965,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 1728.7479999999996,
+      "operationWallMs": 3321.6805999999997,
+      "stopMs": 18.256500000003143,
+      "sessionWallMs": 3339.946600000003,
+      "nodeCpuMs": 32,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 25,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.159299999999348,
+          "lifetimeMs": 3328.1829999999973,
+          "shutdownMs": 7.478399999999965,
+          "replyTimesMs": [
+            505.5679999999993,
+            3.785600000002887,
+            2.5878999999986263,
+            3.6472999999969034,
+            3.0975999999936903,
+            3.2004999999990105,
+            2.952100000002247,
+            2.6515999999974156,
+            3.6792999999961467,
+            2.8122000000003027,
+            3.210899999998219,
+            3.7555000000065775,
+            2.670299999997951,
+            3.0142000000050757,
+            3.049800000000687,
+            3.039100000001781,
+            3.549299999998766,
+            2.490300000004936,
+            2.6370000000024447,
+            2.642199999994773,
+            2.5587000000014086,
+            2.5645999999978812,
+            2.3909999999959837,
+            2.61540000000241,
+            2.947999999996682
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 10,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2565000000031432,
+          "lifetimeMs": 2831.2090000000026,
+          "shutdownMs": 17.809300000000803,
+          "replyTimesMs": [
+            998.1920000000027,
+            206.05849999999919,
+            189.95090000000346,
+            201.41799999999785,
+            203.00570000000153,
+            185.0161999999982,
+            183.787900000003,
+            183.9953999999998,
+            193.0442000000039,
+            183.60169999999925
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 4,
+      "rechecks": 8,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2176.401899999997,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 2132.2657000000036,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 2113.700100000002,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 2074.917300000001,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 5,
+          "kind": "recheck",
+          "elapsedMs": 2095.1829,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 6,
+          "kind": "recheck",
+          "elapsedMs": 2092.4320000000007,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 7,
+          "kind": "recheck",
+          "elapsedMs": 2092.7747999999992,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 8,
+          "kind": "recheck",
+          "elapsedMs": 2123.975099999996,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 46.875,
+          "privateBytes": 32710656,
+          "workingSetBytes": 54693888
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 343.75,
+          "privateBytes": 51322880,
+          "workingSetBytes": 79233024
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 11907072,
+          "workingSetBytes": 27652096
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 17317888,
+          "workingSetBytes": 41230336
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 781.25,
+          "privateBytes": 17457152,
+          "workingSetBytes": 41357312
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 781.25,
+          "privateBytes": 17686528,
+          "workingSetBytes": 41897984
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 750,
+          "privateBytes": 17432576,
+          "workingSetBytes": 41418752
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 828.125,
+          "privateBytes": 19767296,
+          "workingSetBytes": 42942464
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 734.375,
+          "privateBytes": 17444864,
+          "workingSetBytes": 41324544
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 750,
+          "privateBytes": 17448960,
+          "workingSetBytes": 41357312
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 765.625,
+          "privateBytes": 17391616,
+          "workingSetBytes": 41336832
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 687.5,
+          "privateBytes": 17575936,
+          "workingSetBytes": 41791488
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 703.125,
+          "privateBytes": 17371136,
+          "workingSetBytes": 41299968
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 781.25,
+          "privateBytes": 17477632,
+          "workingSetBytes": 41431040
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 750,
+          "privateBytes": 17539072,
+          "workingSetBytes": 41754624
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 734.375,
+          "privateBytes": 18161664,
+          "workingSetBytes": 41492480
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 765.625,
+          "privateBytes": 22552576,
+          "workingSetBytes": 41287680
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 718.75,
+          "privateBytes": 17498112,
+          "workingSetBytes": 41508864
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 718.75,
+          "privateBytes": 17768448,
+          "workingSetBytes": 41934848
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 703.125,
+          "privateBytes": 18055168,
+          "workingSetBytes": 42233856
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 750,
+          "privateBytes": 17780736,
+          "workingSetBytes": 41955328
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.17669999999634456,
+      "observeMs": 2222.6614000000045,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2223.171300000002,
+      "operationWallMs": 19131.992000000006,
+      "stopMs": 0.3369000000093365,
+      "sessionWallMs": 19132.331599999998,
+      "nodeCpuMs": 46,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2034000000057858,
+          "lifetimeMs": 1097.3516999999993,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2445999999981723,
+          "lifetimeMs": 1122.0434000000023,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4317000000010012,
+          "lifetimeMs": 1083.6647000000012,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4818999999988591,
+          "lifetimeMs": 1089.4985000000015,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1652999999932945,
+          "lifetimeMs": 1087.2697999999946,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1095000000059372,
+          "lifetimeMs": 1042.293399999995,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0390000000043074,
+          "lifetimeMs": 1056.3534999999974,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0155999999988126,
+          "lifetimeMs": 1054.7013000000006,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2247999999963213,
+          "lifetimeMs": 1040.5095000000001,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1037999999971362,
+          "lifetimeMs": 1031.5196999999898,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 0.9815999999991618,
+          "lifetimeMs": 1043.6477999999915,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.099900000001071,
+          "lifetimeMs": 1048.6503999999986,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0335000000050059,
+          "lifetimeMs": 1043.8378999999986,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1367000000027474,
+          "lifetimeMs": 1045.7618999999977,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0399000000033993,
+          "lifetimeMs": 1039.545100000003,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2489000000059605,
+          "lifetimeMs": 1049.9000000000087,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2189000000071246,
+          "lifetimeMs": 1059.7715000000026,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3597999999910826,
+          "lifetimeMs": 1060.8947999999946,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 21,
+        "complete": 21,
+        "total": 21
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 4,
+      "rechecks": 8,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 67.56970000000729,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 73.31059999999707,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 68.71150000000489,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 64.23859999999695,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 5,
+          "kind": "recheck",
+          "elapsedMs": 63.33719999999448,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 6,
+          "kind": "recheck",
+          "elapsedMs": 63.0170000000071,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 7,
+          "kind": "recheck",
+          "elapsedMs": 63.03830000000016,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 8,
+          "kind": "recheck",
+          "elapsedMs": 70.9027999999962,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 31068160,
+          "workingSetBytes": 53350400
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 140.625,
+          "privateBytes": 51326976,
+          "workingSetBytes": 78999552
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12132352,
+          "workingSetBytes": 27893760
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 500,
+          "privateBytes": 17604608,
+          "workingSetBytes": 34275328
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 20058112,
+          "workingSetBytes": 44171264
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 671.875,
+          "privateBytes": 20197376,
+          "workingSetBytes": 43618304
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.23589999999967404,
+      "observeMs": 1734.8661999999895,
+      "initialDecision": "writable",
+      "bindMs": 786.814200000008,
+      "setupMs": 2522.2464000000036,
+      "operationWallMs": 3063.034500000009,
+      "stopMs": 34.23500000000058,
+      "sessionWallMs": 3097.2716999999975,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 32,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.106499999994412,
+          "lifetimeMs": 3070.8099999999977,
+          "shutdownMs": 8.87609999999404,
+          "replyTimesMs": [
+            501.76480000000447,
+            2.9623000000137836,
+            2.5731999999989057,
+            2.6149999999906868,
+            2.943199999994249,
+            2.562100000010105,
+            4.059899999992922,
+            2.8007999999972526,
+            4.291199999992386,
+            3.2105000000010477,
+            3.2911999999923864,
+            2.7488000000012107,
+            4.32029999999213,
+            3.631699999998091,
+            3.892099999997299,
+            2.9596000000019558,
+            3.0244000000093365,
+            3.4571999999898253,
+            2.6300999999948544,
+            2.4698999999964144,
+            2.6239000000059605,
+            2.495999999999185,
+            2.4866000000038184,
+            2.3206999999965774,
+            3.058900000003632,
+            2.455199999996694,
+            2.3364999999903375,
+            3.754899999999907,
+            2.979800000000978,
+            3.5760000000009313,
+            2.6630000000004657,
+            2.416400000001886
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2728000000061002,
+          "lifetimeMs": 2578.834600000002,
+          "shutdownMs": 20.314100000003236,
+          "replyTimesMs": [
+            1019.8132000000041,
+            197.10680000000866
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 9,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.235899999999674,
+          "lifetimeMs": 1358.699099999998,
+          "shutdownMs": 33.934599999993225,
+          "replyTimesMs": [
+            775.145199999999,
+            56.16680000000633,
+            62.05760000000009,
+            58.15480000000389,
+            55.19460000000254,
+            55.369899999990594,
+            54.80019999999786,
+            53.502900000006775,
+            61.724300000001676
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 4,
+      "rechecks": 8,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 381.7601999999897,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 386.2219000000041,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 381.96609999999055,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 423.8787000000011,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 5,
+          "kind": "recheck",
+          "elapsedMs": 412.55809999999474,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 6,
+          "kind": "recheck",
+          "elapsedMs": 423.0888999999879,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 7,
+          "kind": "recheck",
+          "elapsedMs": 395.3286999999982,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 8,
+          "kind": "recheck",
+          "elapsedMs": 412.15290000000095,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 31023104,
+          "workingSetBytes": 53325824
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 51363840,
+          "workingSetBytes": 76861440
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12234752,
+          "workingSetBytes": 27987968
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 17432576,
+          "workingSetBytes": 34181120
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 890.625,
+          "privateBytes": 24334336,
+          "workingSetBytes": 48553984
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.1434000000008382,
+      "observeMs": 1855.2537000000011,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 1855.7419000000082,
+      "operationWallMs": 5079.6731,
+      "stopMs": 17.490399999995134,
+      "sessionWallMs": 5097.165099999998,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 45,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4253000000026077,
+          "lifetimeMs": 5086.010800000004,
+          "shutdownMs": 7.281200000012177,
+          "replyTimesMs": [
+            632.4615000000049,
+            3.7238000000070315,
+            2.607800000012503,
+            2.8825999999971827,
+            2.7915999999968335,
+            2.5433000000048196,
+            3.184499999988475,
+            2.5117999999929452,
+            2.760500000003958,
+            2.5724000000045635,
+            2.6895999999978812,
+            2.720400000005611,
+            2.7916999999870313,
+            2.636999999987893,
+            3.349800000010873,
+            2.873200000001816,
+            2.514899999994668,
+            2.604799999986426,
+            3.0562000000063563,
+            2.369300000005751,
+            2.3232999999891035,
+            3.7767000000021653,
+            2.4492999999929452,
+            4.133799999995972,
+            4.099100000006729,
+            3.0071999999927357,
+            2.517999999996391,
+            2.4470000000001164,
+            3.0270999999920605,
+            5.0570000000006985,
+            4.984599999996135,
+            2.635500000003958,
+            2.386499999993248,
+            2.644700000004377,
+            2.713400000007823,
+            2.4442000000126427,
+            2.7093999999924563,
+            2.5626000000047497,
+            3.5786000000080094,
+            2.619200000001001,
+            4.376699999993434,
+            2.6872000000003027,
+            2.5754000000015367,
+            2.4752000000007683,
+            2.542699999990873
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 18,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.651800000006915,
+          "lifetimeMs": 4461.157999999996,
+          "shutdownMs": 17.0908999999956,
+          "replyTimesMs": [
+            1019.9907999999996,
+            184.57800000000861,
+            183.11269999999786,
+            183.50310000000172,
+            189.47950000000128,
+            180.83729999999923,
+            181.33430000000226,
+            185.42989999998827,
+            214.72819999999774,
+            190.5069999999978,
+            206.5685999999987,
+            187.77449999999953,
+            218.9716000000044,
+            186.80369999998948,
+            190.60749999999825,
+            189.1548999999941,
+            189.53369999999995,
+            206.33020000001125
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 5,
+      "rechecks": 8,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 430.13880000000063,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 406.7485000000015,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 382.02820000000065,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 405.7479999999923,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 5,
+          "kind": "recheck",
+          "elapsedMs": 381.8335000000079,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 6,
+          "kind": "recheck",
+          "elapsedMs": 394.2259000000049,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 7,
+          "kind": "recheck",
+          "elapsedMs": 379.3283999999985,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 8,
+          "kind": "recheck",
+          "elapsedMs": 388.34619999999995,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 30957568,
+          "workingSetBytes": 53612544
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 46.875,
+          "privateBytes": 52109312,
+          "workingSetBytes": 77643776
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12263424,
+          "workingSetBytes": 28037120
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 500,
+          "privateBytes": 17412096,
+          "workingSetBytes": 34172928
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 796.875,
+          "privateBytes": 24281088,
+          "workingSetBytes": 48463872
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.2032000000035623,
+      "observeMs": 1825.7262000000046,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 1826.2295000000013,
+      "operationWallMs": 5000.7065,
+      "stopMs": 18.47509999999602,
+      "sessionWallMs": 5019.183399999994,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 45,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.088900000002468,
+          "lifetimeMs": 5007.113299999997,
+          "shutdownMs": 7.26830000001064,
+          "replyTimesMs": [
+            571.3801999999996,
+            4.316599999991013,
+            2.78530000000319,
+            4.341399999990244,
+            3.021900000007008,
+            2.763699999995879,
+            3.3135999999940395,
+            3.6965999999956694,
+            3.9737000000022817,
+            2.9764999999897555,
+            3.5714999999909196,
+            2.929099999993923,
+            2.9376999999949476,
+            2.736000000004424,
+            3.260999999998603,
+            2.881099999998696,
+            2.639100000000326,
+            2.376799999998184,
+            2.596899999989546,
+            2.382500000006985,
+            6.3267999999952735,
+            3.2335999999922933,
+            2.601599999994505,
+            3.001399999993737,
+            2.4306999999971595,
+            2.3812999999936437,
+            2.9853000000002794,
+            2.4906000000046333,
+            2.612699999997858,
+            3.1767000000108965,
+            2.5886000000027707,
+            2.64429999999993,
+            2.3932999999960884,
+            2.7593999999953667,
+            2.4342000000033295,
+            2.705500000010943,
+            2.6618000000016764,
+            3.2722000000067055,
+            2.6291000000055647,
+            3.049299999998766,
+            2.5973999999987427,
+            2.628999999986263,
+            2.7003999999869848,
+            3.74560000000929,
+            2.482900000002701
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 18,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4561000000103377,
+          "lifetimeMs": 4444.716800000009,
+          "shutdownMs": 17.99099999999453,
+          "replyTimesMs": [
+            1032.1943000000028,
+            202.21289999999863,
+            214.03919999999925,
+            197.5387000000046,
+            205.88400000000547,
+            183.76050000000396,
+            182.0060000000085,
+            183.9716000000044,
+            203.30629999999655,
+            183.24760000000242,
+            182.45669999999518,
+            184.30949999998847,
+            199.03330000001006,
+            180.89370000000054,
+            182.04309999999532,
+            181.03119999999763,
+            189.08869999999297,
+            183.6091000000015
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 5,
+      "rechecks": 8,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 61.51380000000063,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 64.67199999999139,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 63.52760000000126,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 62.55100000000675,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 5,
+          "kind": "recheck",
+          "elapsedMs": 62.19550000000163,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 6,
+          "kind": "recheck",
+          "elapsedMs": 63.707299999994575,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 7,
+          "kind": "recheck",
+          "elapsedMs": 63.39449999999488,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 8,
+          "kind": "recheck",
+          "elapsedMs": 64.21959999999672,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 31023104,
+          "workingSetBytes": 53751808
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 78.125,
+          "privateBytes": 54505472,
+          "workingSetBytes": 79921152
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12328960,
+          "workingSetBytes": 28110848
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 593.75,
+          "privateBytes": 17436672,
+          "workingSetBytes": 34217984
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 796.875,
+          "privateBytes": 20135936,
+          "workingSetBytes": 44265472
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 593.75,
+          "privateBytes": 19992576,
+          "workingSetBytes": 43237376
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.1342000000004191,
+      "observeMs": 1918.541499999992,
+      "initialDecision": "writable",
+      "bindMs": 810.9735999999975,
+      "setupMs": 2729.982600000003,
+      "operationWallMs": 3241.3687000000064,
+      "stopMs": 31.7045000000071,
+      "sessionWallMs": 3273.074900000007,
+      "nodeCpuMs": 16,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 32,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4426000000094064,
+          "lifetimeMs": 3248.131500000003,
+          "shutdownMs": 7.684800000002724,
+          "replyTimesMs": [
+            634.0673000000097,
+            5.110000000000582,
+            3.2238999999972293,
+            4.175600000002305,
+            2.854299999991781,
+            2.5452000000077533,
+            4.658100000000559,
+            3.2597999999998137,
+            2.5613000000012107,
+            2.848599999997532,
+            2.6336999999912223,
+            4.306800000005751,
+            2.8175999999948544,
+            2.7189999999973224,
+            2.917299999986426,
+            2.986399999994319,
+            2.6616999999969266,
+            2.530299999998533,
+            3.278599999990547,
+            2.8423000000038883,
+            2.530899999997928,
+            2.6762000000016997,
+            2.604699999996228,
+            2.4873999999981606,
+            2.736300000004121,
+            2.493499999996857,
+            2.615799999999581,
+            3.0812000000005355,
+            2.4113999999972293,
+            2.884300000005169,
+            3.399199999999837,
+            2.41809999999532
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.460399999996298,
+          "lifetimeMs": 2622.0304999999935,
+          "shutdownMs": 17.85130000000936,
+          "replyTimesMs": [
+            1063.9120000000112,
+            199.5011000000086
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 9,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2548999999999069,
+          "lifetimeMs": 1351.0304000000033,
+          "shutdownMs": 31.405400000003283,
+          "replyTimesMs": [
+            798.4640999999974,
+            53.06480000000738,
+            54.43839999999909,
+            54.60139999999956,
+            53.458700000002864,
+            53.86800000000221,
+            55.61139999999432,
+            54.89969999999448,
+            55.13649999999325
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 5,
+      "rechecks": 8,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2517.9832000000024,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 2291.0376000000106,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 2557.0880999999936,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 2379.751900000003,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 5,
+          "kind": "recheck",
+          "elapsedMs": 2611.0495999999985,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 6,
+          "kind": "recheck",
+          "elapsedMs": 2623.7544999999955,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 7,
+          "kind": "recheck",
+          "elapsedMs": 2617.5466999999917,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 8,
+          "kind": "recheck",
+          "elapsedMs": 2423.9245999999985,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "privateBytes": 33894400,
+          "workingSetBytes": 56791040
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 218.75,
+          "privateBytes": 63197184,
+          "workingSetBytes": 88379392
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12496896,
+          "workingSetBytes": 28209152
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 21118976,
+          "workingSetBytes": 43565056
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 19902464,
+          "workingSetBytes": 42991616
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 906.25,
+          "privateBytes": 17252352,
+          "workingSetBytes": 41205760
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 953.125,
+          "privateBytes": 17440768,
+          "workingSetBytes": 41336832
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 843.75,
+          "privateBytes": 17367040,
+          "workingSetBytes": 41242624
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 17616896,
+          "workingSetBytes": 41558016
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 953.125,
+          "privateBytes": 17395712,
+          "workingSetBytes": 41254912
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 890.625,
+          "privateBytes": 17592320,
+          "workingSetBytes": 41594880
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 921.875,
+          "privateBytes": 17375232,
+          "workingSetBytes": 41312256
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 765.625,
+          "privateBytes": 17432576,
+          "workingSetBytes": 41332736
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1062.5,
+          "privateBytes": 22274048,
+          "workingSetBytes": 43393024
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 17670144,
+          "workingSetBytes": 41844736
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1015.625,
+          "privateBytes": 17571840,
+          "workingSetBytes": 41820160
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1046.875,
+          "privateBytes": 17485824,
+          "workingSetBytes": 41697280
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1062.5,
+          "privateBytes": 22536192,
+          "workingSetBytes": 45563904
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 17494016,
+          "workingSetBytes": 41684992
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 828.125,
+          "privateBytes": 17387520,
+          "workingSetBytes": 41627648
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1000,
+          "privateBytes": 17338368,
+          "workingSetBytes": 41394176
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.1103000000002794,
+      "observeMs": 2611.0938000000024,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2611.529400000014,
+      "operationWallMs": 22640.90460000001,
+      "stopMs": 0.1090999999869382,
+      "sessionWallMs": 22641.015400000004,
+      "nodeCpuMs": 31,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3047000000078697,
+          "lifetimeMs": 1285.8831000000064,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2468000000080792,
+          "lifetimeMs": 1322.0253999999986,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1380999999964843,
+          "lifetimeMs": 1254.537400000001,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2285000000119908,
+          "lifetimeMs": 1260.5118000000075,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 0.9760999999998603,
+          "lifetimeMs": 1125.2859000000026,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0192000000097323,
+          "lifetimeMs": 1163.189000000013,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3022999999957392,
+          "lifetimeMs": 1258.412599999996,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2555000000138534,
+          "lifetimeMs": 1295.6926000000094,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2927999999956228,
+          "lifetimeMs": 1267.9514000000054,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.013699999995879,
+          "lifetimeMs": 1108.604800000001,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1514999999926658,
+          "lifetimeMs": 1308.1015999999945,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2606999999989057,
+          "lifetimeMs": 1300.042499999996,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.162899999995716,
+          "lifetimeMs": 1304.3969999999972,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2892999999894528,
+          "lifetimeMs": 1316.392200000002,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.213900000002468,
+          "lifetimeMs": 1328.0831000000035,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.5852000000013504,
+          "lifetimeMs": 1286.347900000008,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0173000000067987,
+          "lifetimeMs": 1117.767200000002,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.367499999993015,
+          "lifetimeMs": 1303.2727999999915,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 21,
+        "complete": 21,
+        "total": 21
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 6,
+      "rechecks": 4,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 377.94209999998566,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 392.54140000001644,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 385.6872999999905,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 390.8420000000042,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 32186368,
+          "workingSetBytes": 55181312
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 63410176,
+          "workingSetBytes": 88588288
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12722176,
+          "workingSetBytes": 28463104
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 609.375,
+          "privateBytes": 17371136,
+          "workingSetBytes": 34086912
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 23302144,
+          "workingSetBytes": 47562752
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.21270000000367872,
+      "observeMs": 2035.8525000000081,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2036.4273000000103,
+      "operationWallMs": 3586.608899999992,
+      "stopMs": 16.600299999990966,
+      "sessionWallMs": 3603.2109000000055,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 25,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2284999999974389,
+          "lifetimeMs": 3592.449900000007,
+          "shutdownMs": 7.027399999991758,
+          "replyTimesMs": [
+            676.3087000000232,
+            2.7409999999799766,
+            2.4728999999933876,
+            2.4598000000114553,
+            2.5668000000005122,
+            2.390800000022864,
+            2.925099999993108,
+            2.4078000000154134,
+            2.9077000000106636,
+            2.3885000000009313,
+            2.2973999999812804,
+            2.5358999999880325,
+            2.2666000000026543,
+            2.801500000001397,
+            2.75099999998929,
+            2.4640000000072177,
+            3.036000000021886,
+            2.268099999986589,
+            2.4588999999978114,
+            2.427300000010291,
+            3.0143000000098255,
+            2.926500000001397,
+            2.1846000000077765,
+            3.0489999999990687,
+            2.2096000000019558
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 10,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.650999999983469,
+          "lifetimeMs": 2923.434899999993,
+          "shutdownMs": 16.31909999999334,
+          "replyTimesMs": [
+            1161.1962000000058,
+            182.43959999998333,
+            181.25800000000163,
+            182.0123999999778,
+            195.74160000000848,
+            182.5230000000156,
+            183.22520000001532,
+            188.16079999998328,
+            194.96019999997225,
+            181.02409999998054
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 6,
+      "rechecks": 4,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2729.4424,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 2628.2056999999913,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 2640.9553000000014,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 2615.2198999999964,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 34029568,
+          "workingSetBytes": 57335808
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 93.75,
+          "privateBytes": 66547712,
+          "workingSetBytes": 91648000
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12705792,
+          "workingSetBytes": 28499968
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 937.5,
+          "privateBytes": 17465344,
+          "workingSetBytes": 41467904
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 859.375,
+          "privateBytes": 19873792,
+          "workingSetBytes": 42946560
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1000,
+          "privateBytes": 17260544,
+          "workingSetBytes": 41365504
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1046.875,
+          "privateBytes": 17473536,
+          "workingSetBytes": 41562112
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1031.25,
+          "privateBytes": 17154048,
+          "workingSetBytes": 41181184
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 968.75,
+          "privateBytes": 17555456,
+          "workingSetBytes": 41660416
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1000,
+          "privateBytes": 17260544,
+          "workingSetBytes": 41332736
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 18120704,
+          "workingSetBytes": 41283584
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1015.625,
+          "privateBytes": 17035264,
+          "workingSetBytes": 40951808
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 906.25,
+          "privateBytes": 22458368,
+          "workingSetBytes": 42831872
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.17819999999483116,
+      "observeMs": 2459.137400000007,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2459.6371999999974,
+      "operationWallMs": 13077.251900000003,
+      "stopMs": 0.08460000000195578,
+      "sessionWallMs": 13077.337700000004,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.247799999982817,
+          "lifetimeMs": 1316.708500000008,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3000000000174623,
+          "lifetimeMs": 1139.578600000008,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2264000000141095,
+          "lifetimeMs": 1354.0195999999996,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4900999999954365,
+          "lifetimeMs": 1371.7773999999918,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2480999999970663,
+          "lifetimeMs": 1326.1101000000199,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2239000000117812,
+          "lifetimeMs": 1298.8804000000237,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2603999999992084,
+          "lifetimeMs": 1306.6008000000147,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.9917000000132248,
+          "lifetimeMs": 1331.3394000000262,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3352000000013504,
+          "lifetimeMs": 1321.3759000000136,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1449000000138767,
+          "lifetimeMs": 1290.9885000000068,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 13,
+        "complete": 13,
+        "total": 13
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 6,
+      "rechecks": 4,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 62.60510000001523,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 62.514500000019325,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 3,
+          "kind": "recheck",
+          "elapsedMs": 62.44269999998505,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 4,
+          "kind": "recheck",
+          "elapsedMs": 60.84549999999581,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 33697792,
+          "workingSetBytes": 55816192
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 234.375,
+          "privateBytes": 69365760,
+          "workingSetBytes": 94388224
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 12836864,
+          "workingSetBytes": 28667904
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 671.875,
+          "privateBytes": 17133568,
+          "workingSetBytes": 33898496
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 921.875,
+          "privateBytes": 20070400,
+          "workingSetBytes": 44261376
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 17879040,
+          "workingSetBytes": 41295872
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.10940000001573935,
+      "observeMs": 2071.390700000018,
+      "initialDecision": "writable",
+      "bindMs": 811.2115999999805,
+      "setupMs": 2883.0403000000224,
+      "operationWallMs": 3134.540800000017,
+      "stopMs": 23.3526000000129,
+      "sessionWallMs": 3157.8966000000073,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 20,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2378000000026077,
+          "lifetimeMs": 3140.7723000000115,
+          "shutdownMs": 7.260500000003958,
+          "replyTimesMs": [
+            717.5855999999912,
+            3.3228999999992084,
+            2.4510000000009313,
+            2.9213999999919906,
+            2.418099999980768,
+            2.3439999999827705,
+            3.556400000001304,
+            2.6926999999850523,
+            2.6696999999985565,
+            2.480699999985518,
+            2.4730999999737833,
+            2.6217999999935273,
+            2.571300000010524,
+            2.4271999999764375,
+            2.9016000000119675,
+            2.4064999999827705,
+            2.207399999984773,
+            2.2211999999999534,
+            2.349400000006426,
+            2.340600000025006
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4825000000128057,
+          "lifetimeMs": 2433.1413000000175,
+          "shutdownMs": 19.150499999988824,
+          "replyTimesMs": [
+            1134.4737000000023,
+            202.44519999998738
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 5,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1962999999814201,
+          "lifetimeMs": 1083.2016000000003,
+          "shutdownMs": 23.137199999997392,
+          "replyTimesMs": [
+            800.369399999996,
+            54.59529999998631,
+            54.56940000000759,
+            54.576700000005076,
+            53.61200000002282
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 7,
+      "rechecks": 2,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2385.531400000007,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 2574.437799999985,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "privateBytes": 34414592,
+          "workingSetBytes": 57217024
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 46.875,
+          "privateBytes": 72790016,
+          "workingSetBytes": 97718272
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13004800,
+          "workingSetBytes": 28770304
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1015.625,
+          "privateBytes": 21164032,
+          "workingSetBytes": 44269568
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 17235968,
+          "workingSetBytes": 41426944
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 937.5,
+          "privateBytes": 19755008,
+          "workingSetBytes": 42856448
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 843.75,
+          "privateBytes": 17403904,
+          "workingSetBytes": 41377792
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 921.875,
+          "privateBytes": 21602304,
+          "workingSetBytes": 44691456
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 17252352,
+          "workingSetBytes": 41152512
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.10370000000693835,
+      "observeMs": 2514.6824000000197,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2515.1143000000156,
+      "operationWallMs": 7477.660100000008,
+      "stopMs": 0.0804000000061933,
+      "sessionWallMs": 7477.741500000004,
+      "nodeCpuMs": 32,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2982000000192784,
+          "lifetimeMs": 1323.429300000018,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.478400000021793,
+          "lifetimeMs": 1188.1584000000148,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.274600000004284,
+          "lifetimeMs": 1235.5831999999937,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.5415999999968335,
+          "lifetimeMs": 1146.7430999999924,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.449800000002142,
+          "lifetimeMs": 1286.2831000000006,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1869000000006054,
+          "lifetimeMs": 1285.0529999999853,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 9,
+        "complete": 9,
+        "total": 9
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 7,
+      "rechecks": 2,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 62.01679999998305,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 78.17879999999423,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 33529856,
+          "workingSetBytes": 56426496
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 78.125,
+          "privateBytes": 74944512,
+          "workingSetBytes": 99876864
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13033472,
+          "workingSetBytes": 28868608
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 16445440,
+          "workingSetBytes": 32976896
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 859.375,
+          "privateBytes": 20008960,
+          "workingSetBytes": 44134400
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 16928768,
+          "workingSetBytes": 40169472
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.12119999999413267,
+      "observeMs": 1966.4521999999997,
+      "initialDecision": "writable",
+      "bindMs": 803.6375000000116,
+      "setupMs": 2770.7041999999783,
+      "operationWallMs": 2915.117899999983,
+      "stopMs": 17.521799999987707,
+      "sessionWallMs": 2932.641099999979,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 14,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4630999999935739,
+          "lifetimeMs": 2921.689299999998,
+          "shutdownMs": 7.9375,
+          "replyTimesMs": [
+            660.2644000000146,
+            2.697599999984959,
+            2.3337999999930616,
+            3.894000000000233,
+            2.4808000000193715,
+            2.2564999999885913,
+            3.1449000000138767,
+            2.6869999999762513,
+            2.754399999976158,
+            2.633800000010524,
+            2.4060000000172295,
+            2.7292000000015832,
+            2.591099999990547,
+            2.524700000009034
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.766700000007404,
+          "lifetimeMs": 2268.643000000011,
+          "shutdownMs": 17.28540000002249,
+          "replyTimesMs": [
+            1094.8048999999883,
+            193.61780000000726
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 3,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3690000000060536,
+          "lifetimeMs": 962.6529999999912,
+          "shutdownMs": 17.15030000000843,
+          "replyTimesMs": [
+            793.364499999996,
+            53.883499999996275,
+            70.01800000001094
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 7,
+      "rechecks": 2,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 391.5487000000139,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "recheck",
+          "elapsedMs": 464.502999999997,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 32907264,
+          "workingSetBytes": 55734272
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 74944512,
+          "workingSetBytes": 99876864
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13168640,
+          "workingSetBytes": 28950528
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 718.75,
+          "privateBytes": 17432576,
+          "workingSetBytes": 34099200
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 812.5,
+          "privateBytes": 22261760,
+          "workingSetBytes": 46538752
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.23649999999906868,
+      "observeMs": 2153.1080000000075,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2153.8403999999864,
+      "operationWallMs": 3011.438599999994,
+      "stopMs": 14.895799999998417,
+      "sessionWallMs": 3026.3361999999906,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 15,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.8056999999971595,
+          "lifetimeMs": 3017.058799999999,
+          "shutdownMs": 7.208100000018021,
+          "replyTimesMs": [
+            824.2547999999952,
+            2.5627000000094995,
+            3.5179000000061933,
+            2.820799999986775,
+            2.2422000000078697,
+            2.2287999999825843,
+            2.5852000000013504,
+            2.666800000006333,
+            2.5002000000094995,
+            2.4737000000022817,
+            3.4636999999929685,
+            2.623699999996461,
+            2.8554000000003725,
+            2.4389000000082888,
+            2.6604999999981374
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 6,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.602100000018254,
+          "lifetimeMs": 2197.652700000006,
+          "shutdownMs": 14.633800000010524,
+          "replyTimesMs": [
+            1125.9628000000084,
+            185.17189999998664,
+            187.49889999997686,
+            190.11129999998957,
+            218.61540000000969,
+            230.28130000000237
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 8,
+      "rechecks": 1,
+      "mode": "l2",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 63.1362000000081,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 32903168,
+          "workingSetBytes": 55926784
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 109.375,
+          "privateBytes": 74944512,
+          "workingSetBytes": 99880960
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13271040,
+          "workingSetBytes": 29032448
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 593.75,
+          "privateBytes": 15278080,
+          "workingSetBytes": 31821824
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 906.25,
+          "privateBytes": 19939328,
+          "workingSetBytes": 44023808
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 593.75,
+          "privateBytes": 16371712,
+          "workingSetBytes": 39718912
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.12189999999827705,
+      "observeMs": 2082.125,
+      "initialDecision": "writable",
+      "bindMs": 809.791899999982,
+      "setupMs": 2892.3652,
+      "operationWallMs": 2956.28820000001,
+      "stopMs": 19.43189999999595,
+      "sessionWallMs": 2975.721900000004,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 11,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4941999999864493,
+          "lifetimeMs": 2962.9256999999925,
+          "shutdownMs": 7.599300000001676,
+          "replyTimesMs": [
+            661.5169000000169,
+            3.4385999999940395,
+            2.802800000004936,
+            2.4028000000107568,
+            2.3193999999784864,
+            3.513699999981327,
+            3.0368000000016764,
+            2.4684999999881256,
+            2.982300000003306,
+            2.9226000000198837,
+            2.473100000002887
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.5518000000156462,
+          "lifetimeMs": 2310.6511000000173,
+          "shutdownMs": 19.115200000000186,
+          "replyTimesMs": [
+            1207.4688000000024,
+            196.42600000000675
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4807999999902677,
+          "lifetimeMs": 886.2027999999991,
+          "shutdownMs": 16.46020000000135,
+          "replyTimesMs": [
+            798.3060000000114,
+            54.33150000000023
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 6,
+        "complete": 6,
+        "total": 6
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 8,
+      "rechecks": 1,
+      "mode": "l3",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 390.53549999999814,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 32907264,
+          "workingSetBytes": 55951360
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "privateBytes": 74981376,
+          "workingSetBytes": 99823616
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13299712,
+          "workingSetBytes": 29097984
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 578.125,
+          "privateBytes": 15736832,
+          "workingSetBytes": 32862208
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 875,
+          "privateBytes": 22294528,
+          "workingSetBytes": 46505984
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.16889999998966232,
+      "observeMs": 2016.428500000009,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2016.9862999999896,
+      "operationWallMs": 2408.313999999984,
+      "stopMs": 21.27170000001206,
+      "sessionWallMs": 2429.587599999999,
+      "nodeCpuMs": 16,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 10,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2615999999979977,
+          "lifetimeMs": 2415.165800000017,
+          "shutdownMs": 8.004699999990407,
+          "replyTimesMs": [
+            662.090200000006,
+            2.789500000013504,
+            2.473100000002887,
+            2.809099999984028,
+            2.404599999979837,
+            2.347299999993993,
+            3.0865000000048894,
+            2.5284000000101514,
+            2.6163999999989755,
+            2.4334000000089873
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 4,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.6093000000109896,
+          "lifetimeMs": 1764.0877000000037,
+          "shutdownMs": 20.988699999987148,
+          "replyTimesMs": [
+            1151.7031000000134,
+            186.25989999997546,
+            188.59360000002198,
+            187.5046999999904
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 8,
+      "rechecks": 1,
+      "mode": "legacy",
+      "recovery": false,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2921.725999999995,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 34992128,
+          "workingSetBytes": 58245120
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 74948608,
+          "workingSetBytes": 99655680
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13365248,
+          "workingSetBytes": 29163520
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1078.125,
+          "privateBytes": 17600512,
+          "workingSetBytes": 41869312
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 796.875,
+          "privateBytes": 18096128,
+          "workingSetBytes": 41451520
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1218.75,
+          "privateBytes": 22568960,
+          "workingSetBytes": 45707264
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1062.5,
+          "privateBytes": 18350080,
+          "workingSetBytes": 41168896
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.10460000002058223,
+      "observeMs": 2428.0616000000155,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2428.458100000018,
+      "operationWallMs": 5351.184900000022,
+      "stopMs": 0.09919999999692664,
+      "sessionWallMs": 5351.285300000018,
+      "nodeCpuMs": 16,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.3814000000129454,
+          "lifetimeMs": 1305.9618999999948,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0278000000107568,
+          "lifetimeMs": 1118.9790000000212,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1931000000040513,
+          "lifetimeMs": 1550.5809000000008,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 2.1657999999879394,
+          "lifetimeMs": 1367.4573999999848,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 7,
+        "complete": 7,
+        "total": 7
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 9,
+      "rechecks": 2,
+      "mode": "l3",
+      "recovery": true,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 381.13710000002175,
+          "decision": "unknown",
+          "truth": "readonly",
+          "verdict": "unknown"
+        },
+        {
+          "index": 2,
+          "kind": "fresh-observe",
+          "elapsedMs": 398.59090000001015,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 34660352,
+          "workingSetBytes": 57794560
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 109.375,
+          "privateBytes": 74985472,
+          "workingSetBytes": 99696640
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13467648,
+          "workingSetBytes": 29270016
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 609.375,
+          "privateBytes": 16805888,
+          "workingSetBytes": 33370112
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 921.875,
+          "privateBytes": 22265856,
+          "workingSetBytes": 46456832
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.12589999998454005,
+      "observeMs": 1991.9586000000127,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 1992.776899999997,
+      "rebindMs": 0,
+      "recoveryMs": 399.4703000000154,
+      "operationWallMs": 4209.513799999986,
+      "stopMs": 15.731700000003912,
+      "sessionWallMs": 4225.261200000008,
+      "nodeCpuMs": 15,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 15,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2397000000055414,
+          "lifetimeMs": 4215.278300000005,
+          "shutdownMs": 7.179999999993015,
+          "replyTimesMs": [
+            656.4008000000031,
+            2.6542999999946915,
+            2.3539999999920838,
+            2.845600000000559,
+            2.799799999978859,
+            3.6987000000081025,
+            2.4517000000050757,
+            2.261999999987893,
+            2.4372000000148546,
+            2.2498000000196043,
+            2.7682999999960884,
+            2.9288999999989755,
+            2.5825999999942724,
+            2.6780000000144355,
+            2.6247000000148546
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 6,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.483299999992596,
+          "lifetimeMs": 3565.2686000000103,
+          "shutdownMs": 15.47609999999986,
+          "replyTimesMs": [
+            1126.74960000001,
+            192.61770000000251,
+            184.05669999998645,
+            182.37769999998272,
+            201.90540000001783,
+            181.61559999999008
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 9,
+      "rechecks": 2,
+      "mode": "legacy",
+      "recovery": true,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 2599.804300000018,
+          "decision": "unknown",
+          "truth": "readonly",
+          "verdict": "unknown"
+        },
+        {
+          "index": 2,
+          "kind": "fresh-observe",
+          "elapsedMs": 2521.9024999999965,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 46.875,
+          "privateBytes": 34942976,
+          "workingSetBytes": 57978880
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 78.125,
+          "privateBytes": 74977280,
+          "workingSetBytes": 99618816
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 13533184,
+          "workingSetBytes": 29343744
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1015.625,
+          "privateBytes": 17674240,
+          "workingSetBytes": 41885696
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 984.375,
+          "privateBytes": 18104320,
+          "workingSetBytes": 41287680
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1062.5,
+          "privateBytes": 17301504,
+          "workingSetBytes": 41320448
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1000,
+          "privateBytes": 20135936,
+          "workingSetBytes": 43307008
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 1000,
+          "privateBytes": 18153472,
+          "workingSetBytes": 41648128
+        },
+        {
+          "kind": "legacy",
+          "resourceComplete": true,
+          "cpuMs": 906.25,
+          "privateBytes": 17440768,
+          "workingSetBytes": 41553920
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.271100000012666,
+      "observeMs": 2548.0112999999837,
+      "initialDecision": "writable",
+      "bindMs": 0,
+      "setupMs": 2548.6828000000096,
+      "rebindMs": 0,
+      "recoveryMs": 2523.142900000006,
+      "operationWallMs": 9464.711700000014,
+      "stopMs": 0.09919999999692664,
+      "sessionWallMs": 9464.812000000005,
+      "nodeCpuMs": 47,
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4187999999849126,
+          "lifetimeMs": 1321.354800000001,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0832999999984168,
+          "lifetimeMs": 1221.6510000000126,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.4095999999844935,
+          "lifetimeMs": 1320.5193999999901,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0609999999869615,
+          "lifetimeMs": 1276.0638999999792,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.235000000015134,
+          "lifetimeMs": 1345.8452000000107,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.0783999999985099,
+          "lifetimeMs": 1171.2048999999824,
+          "shutdownMs": 0,
+          "replyTimesMs": []
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 9,
+        "complete": 9,
+        "total": 9
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "block": 9,
+      "rechecks": 2,
+      "mode": "l2",
+      "recovery": true,
+      "rows": [
+        {
+          "index": 1,
+          "kind": "recheck",
+          "elapsedMs": 62.908499999990454,
+          "decision": "readonly",
+          "truth": "readonly",
+          "verdict": "correct"
+        },
+        {
+          "index": 2,
+          "kind": "fresh-observe",
+          "elapsedMs": 438.83129999999073,
+          "decision": "writable",
+          "truth": "writable",
+          "verdict": "correct"
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 0,
+          "privateBytes": 34009088,
+          "workingSetBytes": 56803328
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 156.25,
+          "privateBytes": 75755520,
+          "workingSetBytes": 100311040
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 15.625,
+          "privateBytes": 13627392,
+          "workingSetBytes": 29442048
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 609.375,
+          "privateBytes": 17235968,
+          "workingSetBytes": 34541568
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 953.125,
+          "privateBytes": 22265856,
+          "workingSetBytes": 46616576
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 593.75,
+          "privateBytes": 16637952,
+          "workingSetBytes": 40087552
+        },
+        {
+          "kind": "l2",
+          "resourceComplete": true,
+          "cpuMs": 625,
+          "privateBytes": 15945728,
+          "workingSetBytes": 39161856
+        }
+      ],
+      "closed": true,
+      "beginMs": 0.11950000000069849,
+      "observeMs": 2030.4090000000142,
+      "initialDecision": "writable",
+      "bindMs": 807.2815000000119,
+      "setupMs": 2838.1456999999937,
+      "rebindMs": 810.0364999999874,
+      "recoveryMs": 1249.751900000003,
+      "operationWallMs": 5609.403699999995,
+      "stopMs": 13.362699999997858,
+      "sessionWallMs": 5622.778200000001,
+      "nodeCpuMs": 0,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 19,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.2289999999920838,
+          "lifetimeMs": 5615.9712,
+          "shutdownMs": 7.556700000015553,
+          "replyTimesMs": [
+            680.4447000000218,
+            3.3597000000008848,
+            2.2802000000083353,
+            2.644399999990128,
+            2.250499999994645,
+            2.851699999999255,
+            3.1740999999747146,
+            2.7216999999945983,
+            3.118400000006659,
+            2.391399999993155,
+            2.527299999987008,
+            3.3211000000010245,
+            2.8676000000268687,
+            2.367599999997765,
+            2.935700000001816,
+            2.4878000000026077,
+            2.38200000001234,
+            3.607900000002701,
+            2.3818000000028405
+          ]
+        },
+        {
+          "kind": "l3",
+          "requests": 4,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.553699999989476,
+          "lifetimeMs": 4939.0495999999985,
+          "shutdownMs": 13.103499999997439,
+          "replyTimesMs": [
+            1126.528099999996,
+            207.2115000000049,
+            204.14610000001267,
+            203.9492999999784
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 2,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.5025000000023283,
+          "lifetimeMs": 2340.7179999999935,
+          "shutdownMs": 14.74179999998887,
+          "replyTimesMs": [
+            795.9751999999862,
+            54.4429999999993
+          ]
+        },
+        {
+          "kind": "l2",
+          "requests": 1,
+          "closed": true,
+          "exitCode": 0,
+          "dispatchMs": 1.1773000000102911,
+          "lifetimeMs": 820.4991000000155,
+          "shutdownMs": 13.053899999998976,
+          "replyTimesMs": [
+            799.7644000000146
+          ]
+        }
+      ],
+      "resourceCoverage": {
+        "registered": 7,
+        "complete": 7,
+        "total": 7
+      },
+      "protocolComplete": true,
+      "providerTruth": true
+    }
+  ],
+  "system": {
+    "osRelease": "10.0.22621",
+    "logicalCpus": 16,
+    "memoryBytes": 4293865472,
+    "node": "v24.22.3"
+  },
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "candidate": 503.70939999999996,
+    "stock": 518.576,
+    "fixture": 512.7797,
+    "total": 518.6533000000001
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled",
+    "candidate": "fulfilled"
+  },
+  "samplerBuild": {
+    "exitCode": 0
+  },
+  "candidateSha256": "7d33c5b990f8fd7c0c65e967c3ddb154bbcec29e2e3086f377725e7d7e50f9dc",
+  "samplerClosed": true,
+  "samplerExit": 0,
+  "fixtureExit": 0,
+  "findings": {
+    "falseAccept": 0,
+    "falseReject": 0,
+    "unknown": 2,
+    "resourceMissing": 0
+  }
+}
