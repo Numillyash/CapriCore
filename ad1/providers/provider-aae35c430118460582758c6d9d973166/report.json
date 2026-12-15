@@ -1,0 +1,464 @@
+{
+  "schema": 1,
+  "sourceCommit": "b0837111abcb3822fe3eb8eea562dfe8cfeba147",
+  "environment": "windows-sandbox",
+  "scope": "actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only",
+  "status": "completed-with-findings",
+  "requestedProvider": "code",
+  "identityStudy": true,
+  "l3Diagnostics": false,
+  "reliabilityStudy": true,
+  "startupStudy": true,
+  "cases": [
+    {
+      "app": "code",
+      "pass": false,
+      "status": "incomplete",
+      "trial": 1,
+      "artifactMode": "diagnostic",
+      "candidateSha256": "7ed52a4d3e39557fc8603a231cfcf30ff3f6fe1ef981c27c6ed4fd22d0bcde93",
+      "settleMs": 0,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 9
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 2.8555999999998676,
+      "observeAttemptMs": 3230.6550000000007,
+      "failedStage": "code-observe",
+      "reason": "provider-stage-failed",
+      "errorCode": "OBSERVATION_READ_FAILED",
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 1,
+          "replies": 0,
+          "closed": true,
+          "exitCode": null,
+          "l3Failure": {
+            "stage": "element-pattern",
+            "error": "element-not-available"
+          }
+        }
+      ],
+      "proofs": 1,
+      "evidenceCounts": [],
+      "forbiddenDispatches": 0,
+      "protocolComplete": false,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": true,
+      "status": "collected",
+      "trial": 2,
+      "artifactMode": "diagnostic",
+      "candidateSha256": "7ed52a4d3e39557fc8603a231cfcf30ff3f6fe1ef981c27c6ed4fd22d0bcde93",
+      "settleMs": 3000,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 10
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 3003.0867,
+      "observeMs": 4016.9398,
+      "observeAttemptMs": 4016.9438999999984,
+      "l3": {
+        "controls": 108,
+        "truncated": false,
+        "button": 46,
+        "edit": 1,
+        "independentMatches": 47,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 14,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "l3Observed": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1411.3809,
+          "status": "collected"
+        }
+      ],
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 195,
+        "bounded": false,
+        "elapsedMs": 1401,
+        "staleElements": 0,
+        "staleBranches": 0,
+        "traversalComplete": true,
+        "counts": {
+          "button": 49,
+          "edit": 1,
+          "nested": 50,
+          "samePid": 50,
+          "nativeHandle": 0,
+          "automationId": 0,
+          "pattern": 31,
+          "password": 0
+        }
+      },
+      "identitySamples": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1401,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 1123.2926000000007,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 1076.6614999999983,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        }
+      ],
+      "identityStudyComplete": true,
+      "sampleCoverage": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": true,
+      "status": "collected",
+      "trial": 3,
+      "artifactMode": "diagnostic",
+      "candidateSha256": "7ed52a4d3e39557fc8603a231cfcf30ff3f6fe1ef981c27c6ed4fd22d0bcde93",
+      "settleMs": 3000,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 10
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 3010.742400000003,
+      "observeMs": 3729.945599999999,
+      "observeAttemptMs": 3729.9469000000026,
+      "l3": {
+        "controls": 108,
+        "truncated": false,
+        "button": 46,
+        "edit": 1,
+        "independentMatches": 47,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 14,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": false,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "l3Observed": true,
+      "inspectAttempts": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1913.890099999997,
+          "status": "collected"
+        }
+      ],
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 195,
+        "bounded": false,
+        "elapsedMs": 1900,
+        "staleElements": 0,
+        "staleBranches": 0,
+        "traversalComplete": true,
+        "counts": {
+          "button": 49,
+          "edit": 1,
+          "nested": 50,
+          "samePid": 50,
+          "nativeHandle": 0,
+          "automationId": 0,
+          "pattern": 31,
+          "password": 0
+        }
+      },
+      "identitySamples": [
+        {
+          "attempt": 1,
+          "elapsedMs": 1900,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 2,
+          "elapsedMs": 1487.4189000000042,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        },
+        {
+          "attempt": 3,
+          "elapsedMs": 1184.8257999999987,
+          "traversalComplete": true,
+          "visited": 195,
+          "staleElements": 0,
+          "staleBranches": 0,
+          "duplicateRuntimeIds": 0,
+          "sameRoot": true,
+          "selected": 47,
+          "stable": 47,
+          "missing": 0,
+          "ambiguous": 0,
+          "changed": 0,
+          "uncovered": 0,
+          "scanUncovered": 0,
+          "baselineAbsent": 0,
+          "baselineNotSampled": 0,
+          "baselineTypeMismatch": 0
+        }
+      ],
+      "identityStudyComplete": true,
+      "sampleCoverage": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": false,
+      "status": "incomplete",
+      "trial": 4,
+      "artifactMode": "diagnostic",
+      "candidateSha256": "7ed52a4d3e39557fc8603a231cfcf30ff3f6fe1ef981c27c6ed4fd22d0bcde93",
+      "settleMs": 0,
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 12
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 2.686199999996461,
+      "observeAttemptMs": 4444.695800000001,
+      "failedStage": "code-observe",
+      "reason": "provider-stage-failed",
+      "errorCode": "OBSERVATION_READ_FAILED",
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 3,
+          "replies": 3,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 1,
+          "closed": true,
+          "exitCode": null,
+          "l3Failure": {
+            "stage": "element-ancestry",
+            "error": "element-not-available"
+          }
+        }
+      ],
+      "proofs": 3,
+      "evidenceCounts": [
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": false,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    }
+  ],
+  "buildMs": 574.1417,
+  "buildResults": {
+    "candidate": true,
+    "stock": "fulfilled",
+    "guard": "fulfilled"
+  },
+  "originalCandidateSha256": "5b3b7c272f7790126314bde2ef11ff804162aa75e635f978c5fc50cdd3dd7557",
+  "diagnosticBuildMs": 248.9253000000001,
+  "diagnosticCandidateSha256": "7ed52a4d3e39557fc8603a231cfcf30ff3f6fe1ef981c27c6ed4fd22d0bcde93",
+  "candidateSha256": "5b3b7c272f7790126314bde2ef11ff804162aa75e635f978c5fc50cdd3dd7557",
+  "startupSummary": [
+    {
+      "settleMs": 0,
+      "planned": 2,
+      "attempted": 2,
+      "l3Successes": 0,
+      "identityPasses": 0,
+      "strictPasses": 0
+    },
+    {
+      "settleMs": 3000,
+      "planned": 2,
+      "attempted": 2,
+      "l3Successes": 2,
+      "identityPasses": 2,
+      "strictPasses": 2
+    }
+  ]
+}
