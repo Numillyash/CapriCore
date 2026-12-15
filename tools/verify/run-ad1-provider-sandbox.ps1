@@ -9,12 +9,14 @@ param(
     [switch]$ReliabilityStudy,
     [switch]$StartupStudy,
     [switch]$OriginalStartupStudy,
+    [switch]$DynamicStudy,
     [switch]$NoPublish,
     [ValidateRange(60,3600)][int]$PublishTimeoutSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
 try {
+    if ($DynamicStudy -and ($Provider -ne 'edge' -or -not $IdentityStudy -or $ReliabilityStudy -or $L3Diagnostics)) { throw 'DynamicStudy requires Edge IdentityStudy only' }
     if ($OriginalStartupStudy -and -not $StartupStudy) { throw 'OriginalStartupStudy requires StartupStudy' }
     if ($StartupStudy -and (-not $ReliabilityStudy -or $Provider -ne 'code')) { throw 'StartupStudy requires Code ReliabilityStudy' }
     if ($ReliabilityStudy -and ($Provider -ne 'code' -or -not $IdentityStudy -or $L3Diagnostics)) { throw 'ReliabilityStudy requires -Provider code -IdentityStudy without -L3Diagnostics' }
@@ -110,7 +112,7 @@ try {
     $nodeTimer.Stop()
     @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
         archiveBytes = (Get-Item -LiteralPath $archive).Length
-        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2; startupStudy = [bool]$StartupStudy; originalStartupStudy = [bool]$OriginalStartupStudy } |
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2; startupStudy = [bool]$StartupStudy; originalStartupStudy = [bool]$OriginalStartupStudy; dynamicStudy = [bool]$DynamicStudy } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-provider-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
@@ -120,6 +122,7 @@ try {
     Set-Content -LiteralPath (Join-Path $in 'reliability-study.txt') -Value $(if ($ReliabilityStudy) {'yes'} else {'no'}) -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $in 'startup-study.txt') -Value $(if ($StartupStudy) {'yes'} else {'no'}) -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $in 'original-startup-study.txt') -Value $(if ($OriginalStartupStudy) {'yes'} else {'no'}) -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $in 'dynamic-study.txt') -Value $(if ($DynamicStudy) {'yes'} else {'no'}) -Encoding ASCII
     @'
 @echo off
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\AD1Input\guest.ps1

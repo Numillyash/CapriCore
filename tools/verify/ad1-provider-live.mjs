@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
+import {createServer} from 'node:http';
 import {createInterface} from 'node:readline';
 import {createInterface as createPrompt} from 'node:readline/promises';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
@@ -34,12 +35,15 @@ const startupStudy=startupFlag==='yes';assert(!startupStudy||reliabilityStudy,'I
 const originalStartupFlag=readFileSync(path.join(input,'original-startup-study.txt'),'utf8').trim();assert(['yes','no'].includes(originalStartupFlag));
 const originalStartupStudy=originalStartupFlag==='yes';assert(!originalStartupStudy||startupStudy,'Invalid original startup study scope');
 assert(!reliabilityStudy||(requestedProvider==='code'&&identityStudy&&!l3Diagnostics),'Invalid reliability study scope');
+const dynamicFlag=readFileSync(path.join(input,'dynamic-study.txt'),'utf8').trim();assert(['yes','no'].includes(dynamicFlag));
+const dynamicStudy=dynamicFlag==='yes';assert(!dynamicStudy||(requestedProvider==='edge'&&identityStudy&&!reliabilityStudy&&!l3Diagnostics));
 let activeDiagnostics=l3Diagnostics;
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,originalStartupStudy,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,originalStartupStudy,dynamicStudy,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
+let fixtureServer=null,fixturePort=0;
 let stage='build',receipt,exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,evidenceCounts,rawSecond,backend,owner,control,armed=false,forbiddenDispatches=0;
 const check=(condition,code)=>{if(!condition)throw Object.assign(Error(code),{safeCode:code});};
 const allowed=()=>armed&&!guardClosed&&!signal.aborted;
@@ -52,7 +56,7 @@ function command(cmd,ms=5000){
 }
 function startGuard(app,trial){
   guardClosed=false;guardExit=null;identity=null;armed=false;
-  guard=spawn(exe,[app,String(process.pid),...(trial?[String(trial)]:[])],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+  guard=spawn(exe,[app,String(process.pid),...(dynamicStudy?[String(fixturePort)]:trial?[String(trial)]:[])],{windowsHide:true,stdio:['pipe','pipe','pipe']});
   guardClosure=new Promise(resolve=>guard.once('close',code=>{guardClosed=true;guardExit=code;if(pending){pending.reject(Error('guard-closed'));pending=null;}if(armed)fail('guard-closed');resolve();}));
   guard.on('error',()=>fail('guard-spawn'));guard.stdin.on('error',()=>fail('guard-stdin'));guard.stderr.on('data',()=>fail('guard-stderr'));
   const ready=new Promise((resolve,reject)=>{pending={resolve,reject};});
@@ -278,6 +282,131 @@ async function collectStudy(row,first){
   row.identityStudyComplete=row.identitySamples.length===3&&row.identitySamples.every(s=>s.traversalComplete&&s.sameRoot&&s.stable===s.selected&&s.selected>0);
 }
 
+
+const mutationPlan=['stable','move','rename','duplicate','reparent','replace','remove'];
+// Fixed synthetic DOM; no user input, no remote access, no arbitrary code or commands.
+function fixtureHtml(nonce){
+  return '<!doctype html><meta charset="utf-8"><title>AD1 Synthetic Provider</title>'+
+    '<style>body{font:18px Arial;margin:24px}section{border:1px solid #aaa;margin:12px;padding:12px;width:460px;min-height:110px}button{width:220px;height:40px}</style>'+
+    '<h1>AD1 Synthetic Provider</h1><section role="group" aria-label="First fixture group" id="a"><button id="sample-button">AD1 Virtual Target</button></section>'+
+    '<section role="group" aria-label="Second fixture group" id="b"></section><label>Fixture input <input value="synthetic"></label>'+
+    '<script>const nonce='+JSON.stringify(nonce)+';('+browserFixture.toString()+')(nonce);</script>';
+}
+async function browserFixture(nonce){
+  const a=document.getElementById('a'),b=document.getElementById('b');
+  const original=document.getElementById('sample-button');let target=original,duplicate=null,last=0;
+  async function poll(){
+    try{
+      const response=await fetch('/state/'+nonce,{cache:'no-store'}),s=await response.json();
+      if(s.seq===last+1){
+        switch(s.operation){
+          case 'stable':break;
+          case 'move':target.style.marginLeft='100px';break;
+          case 'rename':target.textContent='AD1 Virtual Renamed';break;
+          case 'duplicate':duplicate=target.cloneNode(true);duplicate.removeAttribute('id');a.appendChild(duplicate);break;
+          case 'reparent':duplicate.remove();duplicate=null;b.appendChild(target);break;
+          case 'replace':{const replacement=target.cloneNode(true);target.replaceWith(replacement);target=replacement;break;}
+          case 'remove':target.remove();break;
+          default:return;
+        }
+        last=s.seq;
+      }
+      if(s.seq===last){
+        const nodes=[...document.querySelectorAll('button')],rect=target.getBoundingClientRect();
+        await fetch('/ack/'+nonce,{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({seq:last,attached:target.isConnected,originalAttached:original.isConnected,
+            sameInstance:target===original,count:nodes.length,parent:target.parentElement?.id??'none',
+            renamed:target.textContent==='AD1 Virtual Renamed',moved:target.style.marginLeft==='100px',
+            visible:target.isConnected&&rect.width>0&&rect.height>0})});
+      }
+    }catch{}
+    setTimeout(poll,100);
+  }
+  poll();
+}
+async function startFixtureServer(){
+  const nonce=randomBytes(16).toString('hex');let state={seq:0,operation:'stable'},ack=null;
+  const server=createServer((req,res)=>{
+    const host='127.0.0.1:'+fixturePort;
+    if(req.headers.host!==host||req.socket.remoteAddress!=='127.0.0.1'){res.writeHead(403).end();return;}
+    res.setHeader('Cache-Control','no-store');
+    if(req.method==='GET'&&req.url==='/fixture'){
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'");
+      res.end(fixtureHtml(nonce));return;
+    }
+    if(req.method==='GET'&&req.url==='/state/'+nonce){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(state));return;}
+    if(req.method==='POST'&&req.url==='/ack/'+nonce){
+      let body='',tooLarge=false;
+      req.on('data',chunk=>{if(body.length+chunk.length>2048){tooLarge=true;return;}if(!tooLarge)body+=chunk.toString('utf8');});
+      req.on('end',()=>{try{if(tooLarge)throw Error();const v=JSON.parse(body);
+        if(v.seq!==state.seq)throw Error();ack=v;res.writeHead(204).end();
+      }catch{res.writeHead(400).end();}});return;
+    }
+    res.writeHead(404).end();
+  });
+  server.requestTimeout=5000;server.headersTimeout=5000;
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  fixturePort=server.address().port;fixtureServer=server;
+  return {async step(operation,seq){
+    check(seq===state.seq+1||seq===0&&state.seq===0,'fixture-sequence');
+    if(seq!==0){state={seq,operation};ack=null;}
+    const end=Date.now()+5000;
+    while(Date.now()<end&&!signal.aborted){if(ack?.seq===seq)return ack;await delay(50,undefined,{signal});}
+    throw Object.assign(Error('fixture-ack-timeout'),{safeCode:'fixture-ack-timeout'});
+  }};
+}
+function expectedDom(operation,ack){
+  const removed=operation==='remove',replaced=['replace','remove'].includes(operation);
+  return ack.attached===!removed&&ack.originalAttached===!replaced&&ack.sameInstance===!replaced&&
+    ack.count===(removed?0:operation==='duplicate'?2:1)&&
+    ack.parent===(removed?'none':['reparent','replace'].includes(operation)?'b':'a')&&
+    ack.renamed===!['stable','move'].includes(operation)&&ack.moved===(operation!=='stable')&&ack.visible===!removed;
+}
+function virtualProjection(snapshot,baseline,operation){
+  const items=snapshot.s.items.filter(i=>i.fixture==='target'||i.fixture==='renamed');
+  const originalCount=snapshot.multiplicity.get(baseline.runtime)??0;
+  const same=items.filter(i=>i.runtime===baseline.runtime);
+  const x=same.length===1?same[0]:null;
+  const identitySame=!!x&&originalCount===1&&x.chain===baseline.chain&&
+    ['type','samePid','nativeHandle','automationIdPresent','supported','password'].every(k=>x[k]===baseline[k]);
+  const complete=snapshot.s.traversalComplete&&snapshot.s.rootRuntime===baseline.chain.split('/')[1];
+  const geometryChanged=!!x&&(Math.abs(x.left-baseline.left)>10||Math.abs(x.top-baseline.top)>10);
+  const markerCorrect=items.every(i=>i.fixture===(['stable','move'].includes(operation)?'target':'renamed'));
+  const structureCorrect=complete&&markerCorrect&&items.length===(operation==='remove'?0:operation==='duplicate'?2:1)&&
+    items.every(i=>i.samePid&&!i.nativeHandle&&i.supported&&!i.password&&i.enabled&&!i.offscreen&&snapshot.multiplicity.get(i.runtime)===1);
+  // A deliberately conservative experimental decision, not a production binding.
+  const projectedMatch=structureCorrect&&items.length===1&&identitySame;
+  return {traversalComplete:complete,fixtureCount:items.length,originalCount,identitySame,geometryChanged,structureCorrect,projectedMatch};
+}
+let fixture;
+async function collectDynamic(row,first){
+  const baseline=studySnapshot(first);
+  const candidates=baseline.s.items.filter(i=>i.fixture==='target');
+  const selected=rawSecond.untrustedControls.filter(c=>c.type==='ControlType.Button'&&c.untrustedName==='AD1 Virtual Target'&&c.pageContent===true&&!Object.hasOwn(c,'surface'));
+  row.dynamicBaseline=baseline.s.traversalComplete&&candidates.length===1&&selected.length===1&&
+    selected[0].id===candidates[0].runtime&&baseline.multiplicity.get(candidates[0].runtime)===1;
+  check(row.dynamicBaseline,'dynamic-baseline');
+  row.dynamicSamples=[];
+  for(const [index,operation] of mutationPlan.entries()){
+    await proof();
+    const ack=await fixture.step(operation,index+1);
+    check(expectedDom(operation,ack),'fixture-dom-ground-truth');
+    // Let accessibility events propagate; no retry on mismatch.
+    await delay(350,undefined,{signal});await proof();
+    const at=performance.now(),sample=studySnapshot(await command('inspect-dynamic',10000));
+    await proof();
+    const measured=virtualProjection(sample,candidates[0],operation);
+    const shouldMatch=['stable','move','rename'].includes(operation);
+    // Duplicate, reparent, replacement and removal must never be treated as
+    // the initial unique target. A false match is an explicit finding.
+    const expected=measured.structureCorrect&&measured.projectedMatch===shouldMatch&&
+      (operation!=='move'||measured.geometryChanged);
+    row.dynamicSamples.push({operation,elapsedMs:performance.now()-at,domConfirmed:true,...measured,expected});
+  }
+  row.dynamicStudyComplete=row.dynamicSamples.length===mutationPlan.length&&row.dynamicSamples.every(s=>s.expected);
+}
+
 async function runCase(app,trial=0,settleMs=0){
   const row={app,pass:false,status:'incomplete',...(trial?{trial,artifactMode:activeDiagnostics?'diagnostic':'original',candidateSha256:receipt.executableSha256,...(startupStudy?{settleMs}:{})}:{})};report.cases.push(row);
   records=[];frames=[];evidenceCounts=[];rawSecond=null;forbiddenDispatches=0;
@@ -294,6 +423,7 @@ async function runCase(app,trial=0,settleMs=0){
     }
     check(allowed(),'provider-not-foreground');
     await proof();
+    if(dynamicStudy){const ack=await fixture.step('stable',0);check(expectedDom('stable',ack),'fixture-initial-dom');await proof();}
     if(startupStudy){
       stage=app+'-startup-wait';
       const settleAt=performance.now();
@@ -329,7 +459,7 @@ async function runCase(app,trial=0,settleMs=0){
     for(let attempt=1;attempt<=3;attempt++){
       await proof();
       const started=performance.now();
-      inspected=await command(identityStudy?'inspect-identity':'inspect',10000);
+      inspected=await command(dynamicStudy?'inspect-dynamic':identityStudy?'inspect-identity':'inspect',10000);
       const elapsedMs=performance.now()-started;
       if(inspected.kind==='inspect-error'){
         check(['foreground-before','root-from-handle','root-runtime','root-pid','root-hwnd','root-runtime-id','element-properties','element-pattern','element-runtime','control-view-walk','foreground-after'].includes(inspected.stage)&&['element-not-available','com-error','invalid-operation','access-denied','other'].includes(inspected.error),'inspect-error-contract');
@@ -372,6 +502,7 @@ async function runCase(app,trial=0,settleMs=0){
     }
     await proof();
     if(identityStudy){stage=app+'-identity-study';await collectStudy(row,inspected);}
+    if(dynamicStudy){stage=app+'-dynamic-study';await collectDynamic(row,inspected);}
     row.status='collected';
     row.sampleCoverage=row.l3.exclusions.some(x=>x.independentMatch===true)&&row.l3.exclusions.every(x=>x.status==='no-selected-target'||(x.independentMatch===true&&x.status==='OBSERVATION_L2_UNSUPPORTED'));
   }catch(e){row.failedStage=stage;row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);if(signal.aborted)row.abortReason=report.firstAbort?.reason??'unknown';}
@@ -383,7 +514,7 @@ async function runCase(app,trial=0,settleMs=0){
       frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch);
     await stopGuard(row);
     row.pass=row.status==='collected'&&row.fixtureTitleVerified===true&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.sampleCoverage===true&&
-      (!identityStudy||row.identityStudyComplete===true)&&row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
+      (!identityStudy||row.identityStudyComplete===true)&&(!dynamicStudy||row.dynamicStudyComplete===true)&&row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
     console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
     writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:reliabilityStudy?4:requestedProvider==='all'?2:1})+'\n');
   }
@@ -410,6 +541,7 @@ try{
   writeFileSync('C:\\AD1\\code-profile\\User\\settings.json',JSON.stringify({'telemetry.telemetryLevel':'off','update.mode':'none','workbench.startupEditor':'none','editor.accessibilitySupport':'on','extensions.autoUpdate':false}));
   escape=new NativeEscapeStop({root,durationMs:600000});
   check(await escape.start({onEscape:()=>fail('escape'),onFailure:()=>fail('escape-watcher')}),'escape-arm');
+  if(dynamicStudy){stage='fixture-loopback';fixture=await startFixtureServer();}
   const selectedProviders=requestedProvider==='all'?['edge','code']:[requestedProvider];
   if(reliabilityStudy){
     // Predeclared balanced order. Each trial has a fresh guest-local profile,
@@ -445,6 +577,7 @@ finally{
   try{await endControl();}catch{report.status='incomplete';}
   if(guard){const cleanup={};await stopGuard(cleanup);report.finalCleanup=cleanup;}
   try{escape?.stop();}catch{report.status='incomplete';}
+  if(fixtureServer){fixtureServer.closeAllConnections();await new Promise(resolve=>fixtureServer.close(resolve));}
   process.exitCode=report.status==='pass'?0:report.status==='completed-with-findings'?2:1;
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
   writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status})+'\n');

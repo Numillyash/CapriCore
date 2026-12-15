@@ -80,7 +80,7 @@ internal static class AD1ProviderGuard {
         public readonly Stopwatch timer=Stopwatch.StartNew();
         public readonly List<object> items=new List<object>();
         public int visited,staleElements,staleBranches;
-        public bool study;
+        public bool study,dynamicStudy;
         public readonly List<string> runtimes=new List<string>();
         public bool bounded;
         public bool CanVisit(){
@@ -114,7 +114,14 @@ internal static class AD1ProviderGuard {
                         inspectStage="element-runtime";
                         var runtime=Runtime(e);
                         if(study&&runtime!=localRuntime){staleElements++;return;}
-                        var sample=new{runtime=runtime,chain=study?chain:null,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
+                        string fixture=null;double left=0,top=0;
+                        if(dynamicStudy&&button){
+                            string name=x.Name;
+                            if(name=="AD1 Virtual Target")fixture="target";
+                            else if(name=="AD1 Virtual Renamed")fixture="renamed";
+                            if(fixture!=null){var rect=x.BoundingRectangle;left=rect.Left;top=rect.Top;}
+                        }
+                        var sample=new{runtime=runtime,chain=study?chain:null,fixture=fixture,left=left,top=top,type=button?"ControlType.Button":"ControlType.Edit",depth=depth,
                             samePid=x.ProcessId==(int)pid,nativeHandle=x.NativeWindowHandle!=0,automationIdPresent=!String.IsNullOrEmpty(x.AutomationId),
                             supported=has,password=x.IsPassword,enabled=x.IsEnabled,offscreen=x.IsOffscreen};
                         if(!String.IsNullOrEmpty(runtime))items.Add(sample);
@@ -140,9 +147,9 @@ internal static class AD1ProviderGuard {
             }
         }
     }
-    static object Inspect(bool study){
+    static object Inspect(bool study,bool dynamicStudy=false){
         inspectStage="foreground-before";Need(Current());
-        var walk=new LiveWalk{study=study};
+        var walk=new LiveWalk{study=study,dynamicStudy=dynamicStudy};
         inspectStage="root-from-handle";var r=AutomationElement.FromHandle(hwnd);
         inspectStage="root-runtime";var rootId=Runtime(r);var c=r.Current;
         inspectStage="root-pid";Need(c.ProcessId==(int)pid);
@@ -163,7 +170,7 @@ internal static class AD1ProviderGuard {
             staleElements=walk.staleElements,staleBranches=walk.staleBranches,traversalComplete=!walk.bounded&&walk.staleElements==0&&walk.staleBranches==0,items=walk.items,
             rootRuntime=study?rootId:null,runtimes=walk.runtimes};
     }
-    static void Start(string app,string suffix){
+    static void Start(string app,string suffix,int fixturePort){
         appRoot=@"C:\AD1\apps\"+app;
         marker=app=="edge"?"AD1 Synthetic Provider":"AD1-Synthetic-Workspace";
         string sub=app=="edge"?"159.0.4402.55":"c1c08d4bc3";
@@ -171,7 +178,7 @@ internal static class AD1ProviderGuard {
         appExe=Path.Combine(appRoot,name);subExe=Path.Combine(appRoot,sub,name);
         Need(File.Exists(appExe));
         string args=app=="edge"?
-            @" --user-data-dir=C:\AD1\edge-profile --no-first-run --no-default-browser-check --disable-sync --disable-background-networking --force-renderer-accessibility --new-window file:///C:/AD1/fixture/index.html":
+            @" --user-data-dir=C:\AD1\edge-profile --no-first-run --no-default-browser-check --disable-sync --disable-background-networking --force-renderer-accessibility --new-window "+(fixturePort==0?"file:///C:/AD1/fixture/index.html":"http://127.0.0.1:"+fixturePort.ToString(System.Globalization.CultureInfo.InvariantCulture)+"/fixture") :
             @" --user-data-dir C:\AD1\code-profile"+suffix+@" --extensions-dir C:\AD1\code-extensions"+suffix+@" --disable-extensions --disable-workspace-trust --skip-welcome --skip-release-notes --force-renderer-accessibility --new-window C:\AD1\fixture\AD1-Synthetic-Workspace";
         job=CreateJobObject(IntPtr.Zero,null);Need(job!=IntPtr.Zero);
         var limits=new ExtendedLimits();limits.basic.flags=0x2000; // KILL_ON_JOB_CLOSE, no breakaway
@@ -196,14 +203,18 @@ internal static class AD1ProviderGuard {
         try{
             Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);
             if((args.Length!=2&&args.Length!=3)||(args[0]!="edge"&&args[0]!="code"))return 2;
-            string suffix="";
+            string suffix="";int fixturePort=0;
             if(args.Length==3){
-                if(args[0]!="code"||args[2].Length!=1||args[2][0]<'1'||args[2][0]>'4')return 2;
-                suffix="-"+args[2];
+                if(args[0]=="edge"){
+                    if(!Int32.TryParse(args[2],out fixturePort)||fixturePort<1024||fixturePort>65535)return 2;
+                }else{
+                    if(args[2].Length!=1||args[2][0]<'1'||args[2][0]>'4')return 2;
+                    suffix="-"+args[2];
+                }
             }
             int host=Int32.Parse(args[1]);var parent=Process.GetProcessById(host);
             var parentThread=new Thread(()=>{try{parent.WaitForExit();}finally{Environment.Exit(91);}});parentThread.IsBackground=true;parentThread.Start();
-            Start(args[0],suffix);Send(new{kind="ready"});
+            Start(args[0],suffix,fixturePort);Send(new{kind="ready"});
             var watch=new Thread(()=>{while(!stopping){if(armed&&!lost&&!Current()){lost=true;Send(new{kind="lost"});}Thread.Sleep(10);}});
             watch.IsBackground=true;watch.Start();
             string cmd;
@@ -215,8 +226,8 @@ internal static class AD1ProviderGuard {
                     hwnd=h;pid=p;born=t;armed=true;
                     Need(Current());Send(new{kind="armed",fixtureTitle=true,windowId=hwnd.ToInt64().ToString(),processId=pid.ToString(),startedAtTicks=born.ToString()});
                 }else if(cmd=="check"){Send(new{kind="check",ok=Current()});}
-                else if(cmd=="inspect"||cmd=="inspect-identity"){
-                    try{Send(Inspect(cmd=="inspect-identity"));}
+                else if(cmd=="inspect"||cmd=="inspect-identity"||(cmd=="inspect-dynamic"&&fixturePort!=0)){
+                    try{Send(Inspect(cmd!="inspect",cmd=="inspect-dynamic"));}
                     catch(Exception e){
                         string kind=e is ElementNotAvailableException?"element-not-available":
                             e is COMException?"com-error":e is InvalidOperationException?"invalid-operation":
