@@ -16,7 +16,7 @@ const hash40=/^[a-f0-9]{40}$/u,hash64=/^[a-f0-9]{64}$/u;
 const token=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/u;
 const scope='actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only';
 const stringKeys=new Set('sourceCommit sha256 candidateSha256 originalCandidateSha256 diagnosticCandidateSha256 artifactMode environment scope status app name executable version sub kind type stage reason error errorCode abortReason rootClass errorType failedStage requestedProvider'.split(' '));
-const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches selected stable missing ambiguous changed uncovered duplicateRuntimeIds diagnosticBuildMs trial observeAttemptMs scanUncovered baselineAbsent baselineNotSampled baselineTypeMismatch planned attempted l3Successes identityPasses strictPasses'.split(' '));
+const numericKeys=new Set('schema elapsedMs exitCode archiveMs nodeCopyMs appStageMs archiveBytes applicationCopy extract archiveCopy unowned ownedWithoutFixtureTitle visited button edit nested samePid nativeHandle automationId pattern password observeMs controls independentMatches depth requests replies proofs forbiddenDispatches guardExit buildMs completed total attempt staleElements staleBranches selected stable missing ambiguous changed uncovered duplicateRuntimeIds diagnosticBuildMs trial observeAttemptMs scanUncovered baselineAbsent baselineNotSampled baselineTypeMismatch planned attempted l3Successes identityPasses strictPasses publicationProtocol'.split(' '));
 const boolKeys=new Set('pass fixtureTitleVerified rootWindow bounded truncated independentMatch samePid nativeHandle automationIdPresent pattern closed protocolComplete jobEmpty guardClosed candidate backendCleanupFailed cleanupFailed traversalComplete l3Observed sampleCoverage identityStudy identityStudyComplete sameRoot l3Diagnostics diagnosticRejected reliabilityStudy'.split(' '));
 const objectKeys=new Set('timingsMs apps cases armWait provider counts l3 exclusions workers evidenceCounts buildResults firstAbort inspectFailure inspectAttempts identitySamples finalCleanup l3Failure reliabilitySummary'.split(' '));
 const buildKeys=new Set(['stock','guard']);
@@ -65,6 +65,19 @@ function casePlanMatches(r,host,selected){
     hash64.test(c.candidateSha256??'')&&c.candidateSha256===(c.artifactMode==='original'?r.originalCandidateSha256:r.diagnosticCandidateSha256));
 }
 
+
+function terminalReadable(protocol,hasReadyDirectory){
+  assert(protocol===1||protocol===2,'unsupported publication protocol');
+  return protocol===1||hasReadyDirectory();
+}
+function readyDirectory(dir){
+  const marker=path.join(dir,'publication-ready');
+  if(!existsSync(marker))return false;
+  const stat=lstatSync(marker);
+  assert(stat.isDirectory()&&!stat.isSymbolicLink(),'invalid publication-ready marker');
+  return true;
+}
+
 function collect(dir,expected){
   const data={};
   for(const name of files)if(existsSync(path.join(dir,name)))data[name]=readSafe(dir,name);
@@ -98,11 +111,21 @@ async function main(){
   const dir=path.resolve(dirArg),run=path.basename(path.dirname(dir));
   assert(path.basename(dir)==='output'&&/^provider-[0-9a-f]{32}$/u.test(run),'provider run path');
   assert(lstatSync(dir).isDirectory()&&!lstatSync(dir).isSymbolicLink(),'output directory');
+  // Host setup is immutable and written before the guest starts.
+  const setup=readSafe(dir,'host-setup.json').value;
+  assert(setup.sourceCommit===expected,'host provenance');
+  const protocol=setup.publicationProtocol??1;
+  assert(protocol===1||protocol===2,'unsupported publication protocol');
   const deadline=Date.now()+seconds*1000;
   let data,terminalSeenAt=null;
   for(;;){
     try{
+      if(!terminalReadable(protocol,()=>readyDirectory(dir))){
+        if(Date.now()>=deadline)throw Error('publication-ready timeout');
+      }else{
+      if(protocol===2)terminalSeenAt??=Date.now();
       const b=readSafe(dir,'bootstrap.json').value;
+      if(protocol===2)assert(['finished','failed'].includes(b.status),'nonterminal ready marker');
       if(['finished','failed'].includes(b.status)){
         terminalSeenAt??=Date.now();
         // Terminal marker is written last by the guest. Verify stable bytes.
@@ -110,6 +133,7 @@ async function main(){
         const second=collect(dir,expected);
         assert(Object.keys(first).join()===Object.keys(second).join()&&Object.keys(first).every(n=>sha(first[n].bytes)===sha(second[n].bytes)),'report changed after completion');
         data=second;break;
+      }
       }
     }catch(e){if(Date.now()>=deadline||(terminalSeenAt!==null&&Date.now()-terminalSeenAt>=5000))throw Error('terminal report missing, inconsistent or rejected by redaction schema');}
     if(Date.now()>=deadline)throw Error('terminal report timeout; no upload');
@@ -153,5 +177,12 @@ async function main(){
 if(process.argv[2]==='--self-test'){
   validate({schema:1,scope,status:'incomplete',cases:[{app:'edge',pass:false,workers:[{kind:'metadata',exitCode:null}],inspectFailure:{stage:'root-hwnd',error:'invalid-operation'}}]});
   for(const v of [{rawPayload:'secret'},{reason:'C:\\Users\\someone'},{sourceCommit:'wrong'},{status:'anything'}])assert.throws(()=>validate(v));
-  console.log('Publisher schema self-test PASS');
+  let markerChecks=0;
+  assert.equal(terminalReadable(1,()=>{throw Error('legacy marker probe');}),true);
+  assert.equal(terminalReadable(2,()=>{markerChecks++;return false;}),false);
+  assert.equal(terminalReadable(2,()=>{markerChecks++;return true;}),true);
+  assert.equal(markerChecks,2);
+  assert.throws(()=>terminalReadable(3,()=>true));
+  validate({publicationProtocol:2});
+  console.log('Publisher schema and publication gate self-test PASS');
 }else main().catch(e=>{console.error('AD1 publish failed: '+e.message);process.exitCode=1;});

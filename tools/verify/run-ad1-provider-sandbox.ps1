@@ -106,7 +106,7 @@ try {
     $nodeTimer.Stop()
     @{ sourceCommit = $head; archiveMs = $archiveTimer.ElapsedMilliseconds
         archiveBytes = (Get-Item -LiteralPath $archive).Length
-        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy } |
+        nodeCopyMs = $nodeTimer.ElapsedMilliseconds; appStageMs = $stageTimer.ElapsedMilliseconds; apps = $appReport; requestedProvider = $Provider; identityStudy = [bool]$IdentityStudy; l3Diagnostics = [bool]$L3Diagnostics; reliabilityStudy = [bool]$ReliabilityStudy; publicationProtocol = 2 } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'host-setup.json') -Encoding UTF8
     Copy-Item -LiteralPath .\tools\verify\ad1-provider-guest.ps1 -Destination (Join-Path $in 'guest.ps1')
     Set-Content -LiteralPath (Join-Path $in 'commit.txt') -Value $head -Encoding ASCII
@@ -155,7 +155,7 @@ Copy-Item -LiteralPath 'C:\AD1Input\START.cmd' -Destination (Join-Path $desktop 
     if ($ReliabilityStudy) { Write-Host "Reliability study: four fresh VS Code launches; original / diagnostic / diagnostic / original." }
     Start-Process -FilePath $sandbox.Source -ArgumentList ('"' + $wsb + '"')
     if (-not $NoPublish) {
-        Write-Host 'Host publisher: waiting for terminal guest report; keep this PowerShell open.'
+        Write-Host 'Host publisher: waiting for guest publication-ready marker; keep this PowerShell open.'
         & $Node .\tools\verify\publish-ad1-provider-report.mjs $out $head $PublishTimeoutSeconds
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "Automatic publication failed. Local results retained: $out"

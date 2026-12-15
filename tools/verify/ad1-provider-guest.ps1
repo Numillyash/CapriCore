@@ -10,9 +10,33 @@ $stage = 'bootstrap-start'
 $bootstrapTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $timings = @{}
 function Write-Bootstrap([string]$Status, [int]$Code = -1, [string]$ErrorType = '') {
-    @{ stage = $stage; status = $Status; exitCode = $Code; errorType = $ErrorType
-        timingsMs = $timings; elapsedMs = $bootstrapTimer.ElapsedMilliseconds } |
-        ConvertTo-Json | Set-Content -LiteralPath 'C:\AD1Output\bootstrap.json' -Encoding UTF8
+    $json = @{ stage = $stage; status = $Status; exitCode = $Code; errorType = $ErrorType
+        timingsMs = $timings; elapsedMs = $bootstrapTimer.ElapsedMilliseconds } | ConvertTo-Json
+    $encoding = New-Object System.Text.UTF8Encoding($true)
+    if ($Status -eq 'running') {
+        # Running status is guest-local: the host must never read a file
+        # while it is being rewritten through the Sandbox folder mapping.
+        [IO.File]::WriteAllText('C:\AD1-run-lock\bootstrap.json', $json + [Environment]::NewLine, $encoding)
+        return
+    }
+    if ($Status -cnotin @('finished','failed')) { throw 'Invalid terminal status' }
+    $terminal = 'C:\AD1Output\bootstrap.json'
+    $ready = 'C:\AD1Output\publication-ready'
+    if (Test-Path -LiteralPath $ready) { throw 'Terminal report already published' }
+    # WriteAllText closes its handle before returning. Only then create a
+    # directory marker. Host polls directory metadata, never live file bytes.
+    for ($attempt = 1; $attempt -le 8; $attempt++) {
+        try {
+            [IO.File]::WriteAllText($terminal, $json + [Environment]::NewLine, $encoding)
+            break
+        } catch {
+            $cause = $_.Exception
+            while ($cause.InnerException) { $cause = $cause.InnerException }
+            if ($attempt -eq 8 -or $cause -isnot [IO.IOException]) { throw }
+            Start-Sleep -Milliseconds (100 * $attempt)
+        }
+    }
+    New-Item -ItemType Directory -Path $ready -ErrorAction Stop | Out-Null
 }
 try {
     Write-Bootstrap 'running'
