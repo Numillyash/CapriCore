@@ -116,7 +116,20 @@ async function runCase(name,expectedMatch){
   check(reset.present&&reset.sameInstance&&reset.sameHandle&&reset.direct&&reset.visible&&reset.enabled,'reset');
   const original=await inspect(reset);
   row.baselineEligible=Boolean(stableTruth(original));
-  if(!row.baselineEligible){row.reason='provider-baseline-unsupported';report.cases.push(row);return;}
+  // Persist only predicates/counts, never the identity strings or coordinates.
+  row.baseline={present:original.present===true,direct:original.direct===true,button:original.button===true,
+    invoke:original.invoke===true,enabled:original.enabled===true,onscreen:original.offscreen===false,
+    nonpassword:original.password===false,rootWindow:original.rootWindow===true,nativeHandle:original.nativeHandle===true,
+    runtimePresent:typeof original.runtime==='string'&&original.runtime.length>0,
+    rootRuntimePresent:typeof original.rootRuntime==='string'&&original.rootRuntime.length>0,
+    automationIdPresent:typeof original.automation==='string'&&original.automation.length>0,
+    automationIdLength:typeof original.automation==='string'?original.automation.length:null,
+    sameId:original.sameId??null};
+  if(!row.baselineEligible){
+    row.reason='provider-baseline-unsupported';report.cases.push(row);console.log(name+' UNCOVERED');
+    writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:name,completed:report.cases.length,total:cases.length})+'\n');
+    return;
+  }
   const facade={requiresObservationEpoch:true,begin:o=>{owner=o;backend.begin(o);},end:o=>backend.end(o),
     abandonObservation:o=>backend.abandonObservation(o),
     read:async(o,opts)=>{
@@ -161,11 +174,12 @@ async function runCase(name,expectedMatch){
       const sameIdentity=inspected&&after.runtime===original.runtime&&after.automation===original.automation&&after.rootRuntime===original.rootRuntime;
       row.truth={sameInstance:state.sameInstance,sameHandle:state.sameHandle,direct:state.direct,visible:state.visible,enabled:state.enabled,
         sameProviderIdentity:Boolean(sameIdentity),duplicateProviderId:after?.duplicateId??null,providerDirect:after?.direct??null,
-        providerDuplicateRuntime:after?.duplicateRuntime??null,providerSameId:after?.sameId??null};
+        providerDuplicateRuntime:after?.duplicateRuntime??null,providerSameId:after?.sameId??null,
+        providerRenamed:after?.renamed??null,providerMoved:inspected?after.x!==original.x||after.y!==original.y:null};
       switch(name){
         case 'stable':row.covered=state.sameInstance&&state.sameHandle&&sameIdentity&&stableTruth(after);break;
-        case 'move':row.covered=state.moved&&state.sameInstance&&state.sameHandle&&sameIdentity&&stableTruth(after);break;
-        case 'rename':row.covered=state.renamed&&state.sameInstance&&state.sameHandle&&sameIdentity&&stableTruth(after);break;
+        case 'move':row.covered=state.moved&&state.sameInstance&&state.sameHandle&&sameIdentity&&stableTruth(after)&&row.truth.providerMoved;break;
+        case 'rename':row.covered=state.renamed&&state.sameInstance&&state.sameHandle&&sameIdentity&&stableTruth(after)&&row.truth.providerRenamed;break;
         case 'duplicate-name':row.covered=state.duplicate!=='0'&&sameIdentity&&stableTruth(after)&&after.duplicateId===false;break;
         case 'duplicate-id':row.covered=state.duplicate!=='0'&&sameIdentity&&after.duplicateId===true&&!after.duplicateRuntime&&after.sameId>=2;break;
         case 'change-id':row.covered=state.changedName&&inspected&&after.runtime===original.runtime&&after.automation!==original.automation;break;
@@ -246,6 +260,10 @@ try{
   backend=new NativeObservationBackend({receipt,policy,enableTargetedRead:true,spawnChild:spawnMeasured});
   report.candidateSha256=receipt.executableSha256;
   for(const [name,expected] of cases)await runCase(name,expected);
+  report.totals={l3Reads:report.cases.reduce((n,c)=>n+(c.workers??[]).filter(w=>w.kind==='l3').reduce((m,w)=>m+w.requests,0),0),
+    l2Requests:report.cases.reduce((n,c)=>n+(c.workers??[]).filter(w=>w.kind==='l2').reduce((m,w)=>m+w.requests,0),0),
+    proofs:report.cases.reduce((n,c)=>n+(c.proofReplies??0),0),
+    ownedWorkers:report.cases.reduce((n,c)=>n+(c.workers??[]).length,0)};
   report.findings={
     uncovered:report.cases.filter(c=>!c.covered).length,
     falseAccepts:report.cases.filter(c=>c.covered&&!c.expectedMatch&&c.matched).length,
@@ -264,7 +282,8 @@ try{
     catch{try{fixture.kill();await within(closure,3000);}catch{}}}
   report.fixtureClosed=fixtureClosed;report.fixtureExit=fixtureExit;
   const complete=report.status==='collected'&&report.cases.length===cases.length&&fixtureClosed&&fixtureExit===0&&!report.cleanupFailed;
-  report.status=complete?(report.cases.every(c=>c.pass)?'pass':'completed-with-findings'):'incomplete';
+  const fullCounts=report.totals?.l3Reads===24&&report.totals?.l2Requests===23&&report.totals?.proofs===130&&report.totals?.ownedWorkers===47;
+  report.status=complete?(report.cases.every(c=>c.pass)&&fullCounts?'pass':'completed-with-findings'):'incomplete';
   process.exitCode=report.status==='pass'?0:report.status==='completed-with-findings'?2:1;
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
   writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status,reason:report.reason??null})+'\n');

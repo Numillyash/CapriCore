@@ -149,7 +149,8 @@ class AD1L2Fixture {
             direct=Runtime(TreeWalker.ControlViewWalker.GetParent(e))==rootRuntime&&sameRuntime==1,
             sameId=sameId,duplicateId=duplicateId,duplicateRuntime=duplicateRuntime,
             button=c.ControlType==ControlType.Button,invoke=supported,enabled=c.IsEnabled,offscreen=c.IsOffscreen,password=c.IsPassword,
-            rootWindow=r.Current.ControlType==ControlType.Window,nativeHandle=c.NativeWindowHandle!=0});
+            rootWindow=r.Current.ControlType==ControlType.Window,nativeHandle=c.NativeWindowHandle!=0,
+            renamed=c.Name=="L2 renamed",x=c.BoundingRectangle.X,y=c.BoundingRectangle.Y});
         return 0;
     }
     [STAThread] static int Main(string[] args){
