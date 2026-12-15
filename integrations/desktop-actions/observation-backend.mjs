@@ -95,7 +95,7 @@ export class NativeObservationBackend{
     if(this.#session||this.#closing||this.#quarantined)
       throw error('OBSERVATION_SESSION_UNAVAILABLE');
     this.#coordinator.begin(owner);
-    this.#session={owner,controller:new AbortController(),active:null,probe:null,metadata:null,metadataRetiring:false,retirement:null,stopping:false,invalid:false,logical:null,monitorGeneration:null,lastEpoch:null,lastCallbackLagMs:0,latest:null,binding:null,l2:null,l2Retiring:false,l2Timer:null,l2Reads:0};
+    this.#session={owner,controller:new AbortController(),active:null,probe:null,metadata:null,metadataRetiring:false,retirement:null,stopping:false,invalid:false,logical:null,monitorGeneration:null,lastEpoch:null,lastCallbackLagMs:0,latest:null,binding:null,l2:null,l2Retiring:false,l2Timer:null,l2Deadline:null,l2Reads:0};
   }
   #metadataFault(s){
     if(this.#session!==s||s.stopping||s.metadataRetiring||s.invalid)return;
@@ -165,7 +165,7 @@ export class NativeObservationBackend{
     try{
       await lane.close();
       if(!lane.closed||(clean&&lane.exitCode!==0))throw error('OBSERVATION_CLOSE_UNCONFIRMED');
-      if(s.l2===lane){s.l2=null;s.l2Reads=0;}
+      if(s.l2===lane){s.l2=null;s.l2Reads=0;s.l2Deadline=null;}
     }catch{this.#quarantined=true;throw error('OBSERVATION_CLOSE_UNCONFIRMED');}
   }
   #retire(s){
@@ -301,13 +301,14 @@ export class NativeObservationBackend{
     }else{
       if(!s.binding||selector.token!==s.binding.token)throw error('OBSERVATION_L2_UNAVAILABLE');
       ({runtimeId,digest,type}=s.binding);
-      if(this.#l2Mode==='resident'&&(!s.l2?.usable||s.l2Reads>=this.#l2MaxReads)){
+      if(this.#l2Mode==='resident'&&(!s.l2?.usable||s.l2Reads>=this.#l2MaxReads||performance.now()>=s.l2Deadline)){
         await this.#invalidate(s);throw error('OBSERVATION_L2_UNAVAILABLE');
       }
     }
     const combined=AbortSignal.any([s.controller.signal,...(signal?[signal]:[])]);
     const guard=()=>this.#session===s&&!s.invalid&&!s.stopping&&!this.#quarantined&&!combined.aborted&&
-      s.latest===latest&&performance.now()-latest.at<30000&&s.metadata?.usable===true&&allowed(stillAllowed);
+      s.latest===latest&&performance.now()-latest.at<30000&&s.metadata?.usable===true&&
+      (s.l2Deadline===null||performance.now()<s.l2Deadline)&&allowed(stillAllowed);
     s.logical={proof:latest.proof};
     const options={signal:combined,stillAllowed:guard};
     const p=(async()=>{
@@ -319,11 +320,13 @@ export class NativeObservationBackend{
         if(resident&&!bind)throw error('OBSERVATION_L2_UNAVAILABLE');
         const mode=(type==='edit'?'--l2-edit':'--l2')+(resident?'-resident':'');
         s.l2Retiring=false;
+        const startedAt=performance.now();
         s.l2=this.#launch([mode,identity.windowId,identity.processId,identity.startedAtTicks,this.#hostPid,this.#hostBorn,runtimeId,digest],resident?()=>this.#l2Fault(s):undefined);
         s.l2Reads=0;
         if(resident){
           // Absolute bound on idle lifetime, never extend the accepted L3 lease.
-          const remaining=Math.max(1,Math.min(this.#l2LifetimeMs,30000-(performance.now()-latest.at)));
+          s.l2Deadline=Math.min(startedAt+this.#l2LifetimeMs,latest.at+30000);
+          const remaining=Math.max(1,s.l2Deadline-performance.now());
           s.l2Timer=setTimeout(()=>this.#l2Fault(s),remaining);
           s.l2Timer.unref?.();
         }

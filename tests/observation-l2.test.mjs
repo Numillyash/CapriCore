@@ -301,3 +301,24 @@ test('resident L2 uncertain closure on rebind quarantines and independently reti
   assert(f.b.status().quarantined&&f.workers.filter(w=>w.kind!=='l2').every(w=>w.closed));assert.equal(f.workers.length,3);
   await assert.rejects(f.b.end(o),{code:'OBSERVATION_CLOSE_UNCONFIRMED'});assert.throws(()=>f.b.begin({}));
 });
+
+test('resident blocked recheck obeys abort and permission revocation',async()=>{
+  for(const abort of [true,false]){
+    const f=fixture({resident:true,l2Replies:[result,'hang']}),o={},controller=new AbortController();let allowed=true;f.b.begin(o);
+    try{
+      await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);
+      const denied=assert.rejects(f.b.readTarget(o,v.token,{signal:controller.signal,stillAllowed:()=>allowed}));
+      await waitFor(()=>f.workers[2]?.requests===2);
+      if(abort)controller.abort();else allowed=false;
+      await denied;assert(f.b.status().invalid&&f.workers.every(w=>w.closed));assert.equal(f.workers.length,3);
+    }finally{await f.b.end(o);}
+  }
+});
+test('idle metadata death also closes bound resident L2 and denies reuse',async()=>{
+  const f=fixture({resident:true}),o={};f.b.begin(o);
+  try{
+    await observe(f,o);const v=await f.b.bindTarget(o,runtimeId,opts);f.workers[0].child.kill();
+    await waitFor(()=>f.b.status().invalid&&f.workers.every(w=>w.closed));
+    await assert.rejects(f.b.readTarget(o,v.token,opts));assert.equal(f.workers.length,3);
+  }finally{await f.b.end(o);}
+});
