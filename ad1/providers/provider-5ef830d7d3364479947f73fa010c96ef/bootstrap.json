@@ -1,0 +1,10 @@
+﻿{
+    "elapsedMs":  513,
+    "exitCode":  1,
+    "stage":  "archive-copy",
+    "timingsMs":  {
+
+                  },
+    "errorType":  "System.IO.IOException",
+    "status":  "failed"
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "sourceCommit": "36c74a2ff409c53b1b8d47dedaee890a3bd20f26",
+  "run": "provider-5ef830d7d3364479947f73fa010c96ef",
+  "files": {
+    "host-setup.json": {
+      "bytes": 657,
+      "sha256": "cee28cea706aaad2713d8374b904d37bb022c6d3630a9b0ffc726ce3c575dc3e"
+    },
+    "bootstrap.json": {
+      "bytes": 199,
+      "sha256": "5ec5a57214c56edd90c8d5be2695a24f054ce470ccdde3576081ee76ec197db9"
+    }
+  }
+}

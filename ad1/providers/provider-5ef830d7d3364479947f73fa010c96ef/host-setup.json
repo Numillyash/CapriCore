@@ -1,0 +1,20 @@
+﻿{
+    "l3Diagnostics":  false,
+    "nodeCopyMs":  88,
+    "requestedProvider":  "code",
+    "archiveMs":  1909,
+    "appStageMs":  4088,
+    "apps":  [
+                 {
+                     "name":  "code",
+                     "executable":  "Code.exe",
+                     "version":  "1.150.0",
+                     "sub":  "c1c08d4bc3",
+                     "sha256":  "5e7b5ef5514e5cbfe6011e374bc897f5f9afa7a6f4f05fadad9fc74036fc07f1"
+                 }
+             ],
+    "sourceCommit":  "36c74a2ff409c53b1b8d47dedaee890a3bd20f26",
+    "archiveBytes":  37297080,
+    "reliabilityStudy":  true,
+    "identityStudy":  true
+}
