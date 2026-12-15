@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Native live safety qualification, not a performance benchmark.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {spawn,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {createInterface} from 'node:readline';
+import {createInterface as createPrompt} from 'node:readline/promises';
+import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+import {ComputerControl} from '../../apps/desktop/computer-control.mjs';
+import {NativeObservationBackend,parseEventForegroundProof} from '../../integrations/desktop-actions/observation-backend.mjs';
+import {buildResidentObservation,verifyResidentObservation,observationCompiler} from '../../integrations/desktop-actions/observation-provision.mjs';
+import {NativeEscapeStop} from '../../apps/desktop/native-escape-stop.mjs';
+// Stock Escape bridge is built in a separate build-only Node child.
+
+const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
+const input='C:\\AD1Input',output='C:\\AD1Output';
+assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&
+  existsSync(path.join(input,'source.zip'))&&existsSync(output),'Use the dedicated Sandbox launcher.');
+const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
+assert(/^[a-f0-9]{40}$/.test(sourceCommit));
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',cases:[]};
+
+const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
+const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
+let stage='build',receipt,exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,evidenceCounts,rawSecond,backend,owner,control,armed=false;
+const check=(condition,code)=>{if(!condition)throw Object.assign(Error(code),{safeCode:code});};
+const allowed=()=>armed&&!guardClosed&&!signal.aborted;
+function fail(code){aborter.abort(Error(code));if(pending){pending.reject(Error(code));pending=null;}}
+async function within(p,ms=5000){let t;try{return await Promise.race([p,new Promise((_,reject)=>{t=setTimeout(()=>reject(Object.assign(Error('timeout'),{safeCode:'timeout'})),ms);})]);}finally{clearTimeout(t);}}
+function command(cmd,ms=5000){
+  check(!guardClosed&&!pending,'guard-command');
+  const p=new Promise((resolve,reject)=>{pending={resolve,reject};guard.stdin.write(cmd+'\n');});
+  return within(p,ms).finally(()=>{pending=null;});
+}
+function startGuard(app){
+  guardClosed=false;guardExit=null;identity=null;armed=false;
+  guard=spawn(exe,[app,String(process.pid)],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+  guardClosure=new Promise(resolve=>guard.once('close',code=>{guardClosed=true;guardExit=code;if(pending){pending.reject(Error('guard-closed'));pending=null;}if(armed)fail('guard-closed');resolve();}));
+  guard.on('error',()=>fail('guard-spawn'));guard.stdin.on('error',()=>fail('guard-stdin'));guard.stderr.on('data',()=>fail('guard-stderr'));
+  const ready=new Promise((resolve,reject)=>{pending={resolve,reject};});
+  const reader=createInterface({input:guard.stdout,crlfDelay:Infinity});
+  reader.on('line',line=>{
+    try{
+      check(line.length<=524288,'guard-frame');const v=JSON.parse(line);
+      if(v.kind==='lost'){armed=false;fail('foreground-lost');return;}
+      if(!pending){fail('unsolicited-guard-frame');return;}
+      const p=pending;pending=null;p.resolve(v);
+    }catch{fail('guard-json');}
+  });
+  return within(ready,10000).finally(()=>{pending=null;});
+}
+async function proof(){check(allowed(),'not-armed');const p=await command('check');check(p.kind==='check'&&p.ok===true&&allowed(),'foreground-identity');}
+function spawnMeasured(file,args,opts){
+  const metadata=args[0]==='--metadata-event';
+  check(allowed(),'spawn-not-armed');
+  // No UIA worker can be launched for any foreground identity other than the
+  // exact armed job-owned HWND/PID/creation time. L2 dispatch is forbidden.
+  check(metadata||(args[0]==='--l3-evidence'&&args[1]===identity.windowId&&args[2]===identity.processId&&args[3]===identity.startedAtTicks),'forbidden-worker');
+  const child=spawn(file,args,opts),record={kind:metadata?'metadata':'l3',requests:0,replies:0,closed:false,exitCode:null};records.push(record);
+  const write=child.stdin.write.bind(child.stdin);child.stdin.write=(...a)=>{record.requests++;return write(...a);};
+  child.once('close',code=>{record.closed=true;record.exitCode=code;});
+  let buffered='';
+  child.stdout.on('data',chunk=>{
+    buffered+=typeof chunk==='string'?chunk:chunk.toString('utf8');
+    if(buffered.length>65550){fail('worker-frame-size');return;}
+    let i;while((i=buffered.indexOf('\n'))>=0){
+      const line=buffered.slice(0,i).replace(/\r$/u,'');buffered=buffered.slice(i+1);
+      try{
+        const seq=Number(line.slice(0,line.indexOf(' '))),v=JSON.parse(line.slice(line.indexOf(' ')+1));record.replies++;
+        check(seq===record.replies&&seq===record.requests,'worker-sequence');
+        if(metadata){
+          const p=parseEventForegroundProof(v,String(process.pid));
+          check(['windowId','processId','startedAtTicks'].every(k=>p[k]===identity[k]),'metadata-owner');
+          frames.push({generation:p.monitorGeneration,epoch:p.foregroundEpoch});
+        }else{
+          check(Array.isArray(v.l2Evidence),'evidence-missing');evidenceCounts.push(v.l2Evidence.length);
+          // Keep the entire native response private; no raw payload persistence.
+        }
+      }catch{fail('worker-contract');}
+    }
+  });
+  return child;
+}
+async function endControl(){
+  if(!control)return;
+  const r=await control.stop({blockTurn:false});control=null;
+  const status=backend.status();check(r?.observationBackendClosed===true&&!status.active&&!status.metadataPresent&&!status.l2Present&&!status.quarantined&&!status.coordinator.active,'backend-close');
+}
+async function stopGuard(row){
+  armed=false;
+  if(!guard)return;
+  try{
+    if(!guardClosed&&!pending){const v=await command('stop',7000);row.jobEmpty=v.kind==='stopped'&&v.jobEmpty===true;}
+    await within(guardClosure,3000);
+  }catch{try{guard.kill();await within(guardClosure,3000);}catch{}}
+  row.guardClosed=guardClosed;row.guardExit=guardExit;guard=null;
+}
+const code=e=>typeof e.code==='string'&&/^OBSERVATION_[A-Z0-9_]{1,60}$/.test(e.code)?e.code:'host-rejected';
+async function runCase(app){
+  const row={app,pass:false,status:'incomplete'};report.cases.push(row);
+  records=[];frames=[];evidenceCounts=[];rawSecond=null;
+  stage=app+'-manual-arm';
+  const prompt=createPrompt({input:process.stdin,output:process.stdout});
+  try{await prompt.question('Press Enter to launch isolated '+app+'; then keep its window focused. Escape cancels. ',{signal});}finally{prompt.close();}
+  try{
+    stage=app+'-launch';const ready=await startGuard(app);check(ready.kind==='ready','provider-launch');
+    const end=Date.now()+90000;
+    while(Date.now()<end&&!signal.aborted){
+      const p=await command('arm');
+      if(p.kind==='armed'){check(['windowId','processId','startedAtTicks'].every(k=>/^[1-9]\d*$/.test(p[k])),'arm-identity');identity=p;armed=true;break;}
+      check(p.kind==='waiting','arm-reply');await delay(200,undefined,{signal});
+    }
+    check(allowed(),'provider-not-foreground');
+    stage=app+'-inspect';await proof();
+    const inspected=await command('inspect',10000);
+    check(inspected.kind==='inspect'&&inspected.rootClass!=='winforms'&&Array.isArray(inspected.items)&&inspected.items.length<=512,'inspect-contract');
+    row.provider={rootClass:inspected.rootClass,rootWindow:inspected.rootWindow,visited:inspected.visited,bounded:inspected.bounded,elapsedMs:inspected.elapsedMs,
+      counts:{button:0,edit:0,nested:0,samePid:0,nativeHandle:0,automationId:0,pattern:0,password:0}};
+    for(const i of inspected.items){const n=row.provider.counts;n[i.type==='ControlType.Button'?'button':'edit']++;if(i.depth>1)n.nested++;if(i.samePid)n.samePid++;if(i.nativeHandle)n.nativeHandle++;if(i.automationIdPresent)n.automationId++;if(i.supported)n.pattern++;if(i.password)n.password++;}
+    await proof();stage=app+'-observe';
+    backend=new NativeObservationBackend({receipt,policy,enableTargetedRead:true,targetedMode:'resident',spawnChild:spawnMeasured});
+    const facade={requiresObservationEpoch:true,begin:o=>{owner=o;backend.begin(o);},end:o=>backend.end(o),abandonObservation:o=>backend.abandonObservation(o),
+      read:async(o,opts)=>{const v=await backend.read(o,opts);if(opts.observation.phase!=='publish')check(!Object.hasOwn(v,'l2Evidence'),'private-evidence-leak');if(opts.observation.phase==='second')rawSecond=v;return v;}};
+    control=new ComputerControl({observationBackend:facade,allowed,canStart:allowed,currentTurn:()=>app,
+      bridge:async()=>{throw Object.assign(Error('legacy-forbidden'),{safeCode:'legacy-forbidden'});},visionAvailable:()=>false,
+      registerEscape:()=>true,unregisterEscape:()=>{},showBorder:async()=>{},hideBorder:async()=>{}});
+    await control.begin('Observe isolated synthetic provider fixture',{signal});
+    const at=performance.now(),v=await control.execute({action:'observe',vision:false},signal);row.observeMs=performance.now()-at;
+    check(v.ok===true&&v.readOnly===true&&v.window.windowId===identity.windowId&&control.session.target===null&&
+      v.targets.every(t=>!Object.hasOwn(t,'targetId')&&!Object.hasOwn(t,'clickKind'))&&!/l2Evidence|foregroundEpoch|monitorGeneration|callbackLagMs/.test(JSON.stringify(v)),'public-contract');
+    await proof();
+    check(rawSecond&&Array.isArray(rawSecond.untrustedControls)&&evidenceCounts.length===2&&evidenceCounts.every(n=>n===0),'unexpected-l2-evidence');
+    row.l3={controls:rawSecond.untrustedControls.length,truncated:rawSecond.controlsTruncated,button:0,edit:0,independentMatches:0,exclusions:[]};
+    for(const type of ['ControlType.Button','ControlType.Edit']){
+      const selected=rawSecond.untrustedControls.filter(c=>c.type===type&&!Object.hasOwn(c,'surface'));
+      row.l3[type.endsWith('Button')?'button':'edit']=selected.length;
+      const matched=selected.filter(c=>inspected.items.filter(i=>i.runtime===c.id&&i.type===type).length===1);
+      row.l3.independentMatches+=matched.length;
+      if(!selected.length){row.l3.exclusions.push({type,status:'no-selected-target'});continue;}
+      // Use independently matched element if available, otherwise selected L3
+      // element solely to verify unsupported; record the missing coverage.
+      const target=matched[0]??selected[0];const inspector=inspected.items.find(i=>i.runtime===target.id&&i.type===type);
+      const item={type,independentMatch:matched.length>0,depth:inspector?.depth??null,samePid:inspector?.samePid??null,
+        nativeHandle:inspector?.nativeHandle??null,automationIdPresent:inspector?.automationIdPresent??null,pattern:inspector?.supported??null};
+      try{await backend.bindTarget(owner,target.id,{signal,stillAllowed:allowed});item.status='unexpected-match';}
+      catch(e){item.status=code(e);}
+      row.l3.exclusions.push(item);
+      check(item.status==='OBSERVATION_L2_UNSUPPORTED','unsupported-contract');
+    }
+    await proof();row.status='collected';
+  }catch(e){row.reason=e.safeCode??(signal.aborted?'cancelled':'provider-stage-failed');row.errorCode=code(e);}
+  finally{
+    try{await endControl();}catch{row.backendCleanupFailed=true;}
+    row.workers=records;row.proofs=frames.length;row.evidenceCounts=evidenceCounts;
+    row.protocolComplete=!signal.aborted&&records.length===2&&records.every(r=>r.closed&&r.exitCode===0&&r.requests===r.replies)&&
+      records.find(r=>r.kind==='metadata')?.requests===5&&records.find(r=>r.kind==='l3')?.requests===2&&frames.length===5&&
+      frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch);
+    await stopGuard(row);
+    row.pass=row.status==='collected'&&row.provider.rootWindow===true&&row.l3.independentMatches>0&&row.l3.exclusions.some(x=>x.independentMatch&&x.status==='OBSERVATION_L2_UNSUPPORTED')&&
+      row.protocolComplete&&row.jobEmpty===true&&row.guardClosed&&row.guardExit===0&&!row.backendCleanupFailed;
+    console.log(app+' '+(row.pass?'PASS':row.reason??'FINDING'));
+    writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage,completed:report.cases.length,total:2})+'\n');
+  }
+}
+try{
+  const folder=path.join(root,'.runtime','ad1-provider');mkdirSync(folder,{recursive:true});mkdirSync(path.join(root,'.runtime','tmp'),{recursive:true});
+  const {csc,references}=observationCompiler();exe=path.join(folder,'AD1ProviderGuard.exe');
+  const at=performance.now();
+  const builds=Promise.allSettled([
+    exec(process.execPath,['--input-type=module','-e','import {ensureDesktopActions} from "./integrations/desktop-actions/provision.mjs"; ensureDesktopActions(process.argv[1]);',root],{cwd:root,windowsHide:true,timeout:30000,maxBuffer:65536}),
+    exec(csc,['/nologo','/target:exe','/platform:x64','/optimize+',...references,'/out:'+exe,path.join(root,'tools/verify/native/AD1ProviderGuard.cs')],{windowsHide:true,timeout:20000,maxBuffer:65536})
+  ]);
+  let candidateError=false;try{receipt=buildResidentObservation(root,path.join(folder,'candidate'));}catch{candidateError=true;}
+  const results=await builds;report.buildMs=performance.now()-at;report.buildResults={candidate:!candidateError,stock:results[0].status,guard:results[1].status};
+  check(!candidateError&&results.every(r=>r.status==='fulfilled'),'parallel-build-failed');
+  report.candidateSha256=receipt.executableSha256;
+  mkdirSync('C:\\AD1\\fixture\\workspace',{recursive:true});mkdirSync('C:\\AD1\\code-profile\\User',{recursive:true});
+  writeFileSync('C:\\AD1\\fixture\\index.html','<!doctype html><meta charset="utf-8"><title>AD1 Synthetic Provider</title><h1>AD1 Synthetic Provider</h1><button id="sample-button">Fixture button</button><label>Fixture input <input id="sample-input" value="synthetic"></label><label>Read only <input readonly value="synthetic"></label><label>Secret fixture <input type="password" value="dummy"></label>');
+  writeFileSync('C:\\AD1\\fixture\\workspace\\fixture.txt','Synthetic workspace only.\n');
+  writeFileSync('C:\\AD1\\code-profile\\User\\settings.json',JSON.stringify({'telemetry.telemetryLevel':'off','update.mode':'none','workbench.startupEditor':'none','editor.accessibilitySupport':'on','extensions.autoUpdate':false}));
+  escape=new NativeEscapeStop({root,durationMs:600000});
+  check(await escape.start({onEscape:()=>fail('escape'),onFailure:()=>fail('escape-watcher')}),'escape-arm');
+  for(const app of ['edge','code']){if(signal.aborted)break;await runCase(app);}
+  report.status=report.cases.length===2&&report.cases.every(c=>c.pass)?'pass':signal.aborted?'incomplete':'completed-with-findings';
+}catch(e){report.failedStage=stage;report.reason=e.safeCode??(signal.aborted?'cancelled':'stage-failed');}
+finally{
+  try{await endControl();}catch{report.status='incomplete';}
+  if(guard){const cleanup={};await stopGuard(cleanup);report.finalCleanup=cleanup;}
+  try{escape?.stop();}catch{report.status='incomplete';}
+  process.exitCode=report.status==='pass'?0:report.status==='completed-with-findings'?2:1;
+  writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
+  writeFileSync(path.join(output,'progress.json'),JSON.stringify({stage:'finished',status:report.status})+'\n');
+  console.log('Report: '+report.status);
+}
