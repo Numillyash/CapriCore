@@ -31,10 +31,12 @@ const reliabilityFlag=readFileSync(path.join(input,'reliability-study.txt'),'utf
 const reliabilityStudy=reliabilityFlag==='yes';
 const startupFlag=readFileSync(path.join(input,'startup-study.txt'),'utf8').trim();assert(['yes','no'].includes(startupFlag));
 const startupStudy=startupFlag==='yes';assert(!startupStudy||reliabilityStudy,'Invalid startup study scope');
+const originalStartupFlag=readFileSync(path.join(input,'original-startup-study.txt'),'utf8').trim();assert(['yes','no'].includes(originalStartupFlag));
+const originalStartupStudy=originalStartupFlag==='yes';assert(!originalStartupStudy||startupStudy,'Invalid original startup study scope');
 assert(!reliabilityStudy||(requestedProvider==='code'&&identityStudy&&!l3Diagnostics),'Invalid reliability study scope');
 let activeDiagnostics=l3Diagnostics;
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only',status:'incomplete',requestedProvider,identityStudy,l3Diagnostics,reliabilityStudy,startupStudy,originalStartupStudy,cases:[]};
 
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
 const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
@@ -398,7 +400,8 @@ try{
   const results=await builds;report.buildMs=performance.now()-at;report.buildResults={candidate:!candidateError,stock:results[0].status,guard:results[1].status};
   check(!candidateError&&results.every(r=>r.status==='fulfilled'),'parallel-build-failed');
   const original=receipt;let diagnostic=null;
-  if(l3Diagnostics||reliabilityStudy){report.originalCandidateSha256=original.executableSha256;const diagAt=performance.now();diagnostic=await diagnosticReceipt(original,csc,references);report.diagnosticBuildMs=performance.now()-diagAt;report.diagnosticCandidateSha256=diagnostic.executableSha256;}
+  if(l3Diagnostics||reliabilityStudy)report.originalCandidateSha256=original.executableSha256;
+  if(l3Diagnostics||(reliabilityStudy&&!originalStartupStudy)){const diagAt=performance.now();diagnostic=await diagnosticReceipt(original,csc,references);report.diagnosticBuildMs=performance.now()-diagAt;report.diagnosticCandidateSha256=diagnostic.executableSha256;}
   if(l3Diagnostics)receipt=diagnostic;
   report.candidateSha256=receipt.executableSha256;
   mkdirSync('C:\\AD1\\fixture\\AD1-Synthetic-Workspace',{recursive:true});mkdirSync('C:\\AD1\\code-profile\\User',{recursive:true});
@@ -411,8 +414,8 @@ try{
   if(reliabilityStudy){
     // Predeclared balanced order. Each trial has a fresh guest-local profile,
     // a separate job and backend owner. No retry within a failed observation.
-    const plan=startupStudy?['diagnostic','diagnostic','diagnostic','diagnostic']:['original','diagnostic','diagnostic','original'];
-    const waits=startupStudy?[0,3000,3000,0]:[0,0,0,0];
+    const plan=originalStartupStudy?['original','original','original','original']:startupStudy?['diagnostic','diagnostic','diagnostic','diagnostic']:['original','diagnostic','diagnostic','original'];
+    const waits=originalStartupStudy?[1000,3000,3000,1000]:startupStudy?[0,3000,3000,0]:[0,0,0,0];
     for(const [index,mode] of plan.entries()){
       if(signal.aborted)break;
       const trial=index+1;
@@ -426,7 +429,7 @@ try{
       if(last.jobEmpty!==true||last.guardClosed!==true||last.guardExit!==0||last.backendCleanupFailed||last.forbiddenDispatches!==0||
         !last.workers?.every(w=>w.closed)){report.cleanupFailed=true;break;}
     }
-    if(startupStudy)report.startupSummary=[0,3000].map(settleMs=>{
+    if(startupStudy)report.startupSummary=[originalStartupStudy?1000:0,3000].map(settleMs=>{
       const cases=report.cases.filter(c=>c.settleMs===settleMs);
       return {settleMs,planned:2,attempted:cases.length,l3Successes:cases.filter(c=>c.l3Observed===true&&c.protocolComplete===true).length,identityPasses:cases.filter(c=>c.identityStudyComplete===true).length,strictPasses:cases.filter(c=>c.pass===true).length};
     });
