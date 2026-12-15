@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "sourceCommit": "edd0c8251a1a44cf93232df4ca7b6c32d71a8f04",
+  "environment": "windows-sandbox",
+  "scope": "actual Edge and VS Code L3; independent bounded provider structure and current L2 exclusion; synthetic content only",
+  "status": "completed-with-findings",
+  "cases": [
+    {
+      "app": "edge",
+      "pass": true,
+      "status": "collected",
+      "armWait": {
+        "unowned": 4,
+        "ownedWithoutFixtureTitle": 2
+      },
+      "fixtureTitleVerified": true,
+      "provider": {
+        "rootClass": "chromium",
+        "rootWindow": true,
+        "visited": 58,
+        "bounded": false,
+        "elapsedMs": 836,
+        "counts": {
+          "button": 16,
+          "edit": 5,
+          "nested": 21,
+          "samePid": 21,
+          "nativeHandle": 0,
+          "automationId": 18,
+          "pattern": 12,
+          "password": 1
+        }
+      },
+      "observeMs": 3978.684800000001,
+      "l3": {
+        "controls": 36,
+        "truncated": false,
+        "button": 16,
+        "edit": 2,
+        "independentMatches": 18,
+        "exclusions": [
+          {
+            "type": "ControlType.Button",
+            "independentMatch": true,
+            "depth": 5,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": true,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          },
+          {
+            "type": "ControlType.Edit",
+            "independentMatch": true,
+            "depth": 8,
+            "samePid": true,
+            "nativeHandle": false,
+            "automationIdPresent": true,
+            "pattern": true,
+            "status": "OBSERVATION_L2_UNSUPPORTED"
+          }
+        ]
+      },
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0
+        }
+      ],
+      "proofs": 5,
+      "evidenceCounts": [
+        0,
+        0
+      ],
+      "forbiddenDispatches": 0,
+      "protocolComplete": true,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": false,
+      "status": "incomplete",
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 14
+      },
+      "fixtureTitleVerified": true,
+      "reason": "inspect-contract",
+      "errorCode": "host-rejected",
+      "workers": [],
+      "proofs": 0,
+      "evidenceCounts": [],
+      "forbiddenDispatches": 0,
+      "protocolComplete": false,
+      "guardClosed": true,
+      "guardExit": 1
+    }
+  ],
+  "buildMs": 757.4489,
+  "buildResults": {
+    "candidate": true,
+    "stock": "fulfilled",
+    "guard": "fulfilled"
+  },
+  "candidateSha256": "6be7f03e804237e6849c550f1f70077640ab870e94c401455622b8292cb8f7f5"
+}
