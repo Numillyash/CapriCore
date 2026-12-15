@@ -106,7 +106,12 @@ function shape(v,bind,button){
   if(!button&&v.status==='matched')check(typeof v.valueIsReadOnly==='boolean','state-type');
   if(bind&&v.status==='matched')check(v.token&&Object.keys(v.token).length===0,'opaque-token');
 }
-function code(e){return typeof e.code==='string'&&/^OBSERVATION_[A-Z_]{1,60}$/.test(e.code)?e.code:'host-rejected';}
+function code(e){return typeof e.code==='string'&&/^OBSERVATION_[A-Z0-9_]{1,60}$/.test(e.code)?e.code:'host-rejected';}
+// Regression for the report classifier: L2 error codes contain a digit.
+assert.equal(code({code:'OBSERVATION_L2_UNSUPPORTED'}),'OBSERVATION_L2_UNSUPPORTED');
+assert.equal(code({code:'OBSERVATION_FOREGROUND_CHANGED'}),'OBSERVATION_FOREGROUND_CHANGED');
+assert.equal(code({code:'OBSERVATION_L2_UNSUPPORTED extra'}),'host-rejected');
+assert.equal(code({code:'arbitrary'}),'host-rejected');
 async function refusal(fn){try{await fn();return null;}catch(e){if(signal.aborted||e.safeCode)throw e;return code(e);}}
 const cases=[
   ['stable',true],['readonly-roundtrip',true],['duplicate-id',false],
@@ -292,7 +297,7 @@ try{
   report.status='collected';
 }catch(e){
   report.failedStage=stage;report.reason=typeof e.safeCode==='string'?e.safeCode:signal.aborted?'cancelled':'stage-failed';
-  if(typeof e.code==='string'&&/^OBSERVATION_[A-Z_]{1,60}$/.test(e.code))report.errorCode=e.code;
+  if(typeof e.code==='string'&&/^OBSERVATION_[A-Z0-9_]{1,60}$/.test(e.code))report.errorCode=e.code;
   console.error(stage+' / '+report.reason);
 }finally{
   try{await endControl();}catch{report.cleanupFailed=true;}
