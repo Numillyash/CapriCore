@@ -1,0 +1,2924 @@
+{
+  "schema": 1,
+  "sourceCommit": "3cd4135005cc2e202abb3fb7594058484e5624db",
+  "environment": "windows-sandbox",
+  "scope": "sustained resident L3 resource comparison; default rotation versus extended diagnostic lifetime; no input or model",
+  "status": "pass",
+  "phases": [
+    {
+      "mode": "default",
+      "observeTimesMs": [
+        2500.5899999999992,
+        544.797700000001,
+        566.1700000000001,
+        563.3449,
+        592.7073,
+        592.7666000000008,
+        573.1360000000004,
+        576.4964999999993,
+        560.0669999999991,
+        578.455899999999,
+        573.8361999999997,
+        539.7888999999996,
+        560.7026999999998,
+        575.8639999999996,
+        555.8774999999987,
+        520.0413000000008,
+        518.5951999999997,
+        537.7678000000014,
+        620.9876999999979,
+        618.1748999999982,
+        639.7837,
+        581.0071000000025,
+        561.973399999999,
+        615.5344000000005,
+        569.127199999999,
+        550.8737999999976,
+        505.71259999999893,
+        561.1764999999978,
+        566.5250999999989,
+        582.3402999999998,
+        538.4652999999998,
+        546.5714000000007,
+        521.6980000000003,
+        527.1548000000003,
+        545.6023000000023,
+        531.7347000000009,
+        547.5550000000003,
+        530.501400000001,
+        548.922599999998,
+        519.2213000000011,
+        564.4904999999999,
+        563.9025000000001,
+        549.7776999999987,
+        524.5821999999971,
+        512.4723000000013,
+        534.1741000000038,
+        512.0778999999966,
+        525.3934000000008,
+        575.4752999999982,
+        573.0170999999973,
+        521.1468999999997,
+        696.7227999999959,
+        2190.107400000001,
+        567.1274000000049,
+        555.630799999999,
+        564.4277000000002,
+        544.7220000000016,
+        530.4623999999967,
+        562.7260000000024,
+        561.0958000000028,
+        561.8653000000049,
+        546.0018999999957,
+        561.5337999999974,
+        587.5786999999982,
+        586.1891000000032,
+        556.3433999999979,
+        558.1734999999971,
+        523.1635999999999,
+        496.24430000000575,
+        608.522100000002,
+        558.9026999999987,
+        567.232799999998,
+        561.9280999999974,
+        577.6984999999986,
+        569.0429000000004,
+        602.8916000000027,
+        555.6203999999998,
+        562.586000000003,
+        558.2844000000041,
+        572.3260999999984,
+        562.3113000000012,
+        568.3264999999956,
+        571.6026000000056,
+        543.9674000000014,
+        538.527900000001,
+        559.4300000000003,
+        549.7171000000017,
+        523.6174000000028,
+        534.3813999999984,
+        507.5332000000053,
+        543.0843999999997,
+        508.505799999999,
+        528.8991000000024,
+        533.2598999999973,
+        588.3761000000013,
+        602.8075000000026,
+        532.3125,
+        541.8038000000015,
+        515.8087999999989,
+        545.9360999999917,
+        527.3798999999999,
+        500.5569000000105,
+        546.5966999999946,
+        1944.639200000005,
+        566.0679000000091,
+        592.4626999999891,
+        534.0210000000079,
+        552.3571999999986,
+        523.7607999999891,
+        541.7451000000001,
+        531.7884999999951,
+        520.389599999995,
+        515.4020000000019,
+        506.6368999999977,
+        544.803899999999,
+        551.1591000000044,
+        547.3674000000028,
+        500.1391999999905,
+        540.1717000000062,
+        488.6049000000057,
+        519.5643999999884,
+        509.46809999999823,
+        494.5323999999964,
+        498.48339999999735,
+        522.344299999997,
+        524.8191000000079,
+        524.9646999999968,
+        613.0604000000021,
+        538.8943999999901,
+        547.2553999999946,
+        539.2727000000014,
+        534.8671999999933,
+        514.0790000000125,
+        543.2332000000024,
+        539.3776000000071,
+        555.8887000000104,
+        527.3241999999882,
+        527.377999999997,
+        514.1552000000083,
+        512.2687000000005,
+        530.8352000000014,
+        470.1768000000011,
+        524.8540000000066,
+        486.1588000000047,
+        543.2295000000013,
+        518.1170000000129,
+        566.8818000000028,
+        550.9116999999969,
+        548.018499999991,
+        515.0659000000014,
+        534.2372000000032,
+        511.86119999999937,
+        527.1429999999964,
+        602.9042999999947,
+        564.6036000000022,
+        561.0531999999948,
+        571.9437999999936,
+        1978.8439000000071,
+        650.8161000000109,
+        653.2622999999876,
+        556.1483999999909,
+        578.2744000000093,
+        602.6591999999946,
+        639.8126000000047,
+        572.3438000000024,
+        544.239699999991,
+        564.4125000000058,
+        566.7973999999958,
+        560.5804000000062,
+        518.1340999999957,
+        530.0605999999971,
+        642.5857000000105,
+        575.4521000000095,
+        548.460500000001,
+        524.0680999999895,
+        510.72129999999015,
+        540.6956000000064,
+        512.2309999999998,
+        523.4486999999936,
+        518.2080999999889,
+        507.45010000000184,
+        513.2716999999975,
+        512.4248999999982,
+        543.9550000000017,
+        531.9143999999942,
+        555.465200000006,
+        532.6886999999988,
+        537.4891999999963,
+        504.93219999999565,
+        520.6949999999924,
+        506.30770000000484,
+        521.5574000000051,
+        512.3319999999949,
+        519.6208999999944,
+        508.5793999999878,
+        561.3390999999974,
+        596.520399999994,
+        576.306700000001,
+        531.9536999999982,
+        518.4348000000027,
+        520.7245000000112,
+        506.07420000000275,
+        558.4775999999983,
+        507.6061999999947,
+        531.2388000000064,
+        548.4122000000061,
+        534.3622999999934,
+        483.5463000000018
+      ],
+      "checkpoints": [
+        {
+          "elapsedMs": 2507.8165,
+          "observes": 1,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 38641664,
+              "workingSetBytes": 50372608,
+              "peakPrivateBytes": 38641664,
+              "cpuMs": 140.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 19673088,
+              "workingSetBytes": 48136192,
+              "peakPrivateBytes": 19673088,
+              "cpuMs": 1296.875
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 10911744,
+              "workingSetBytes": 26525696,
+              "peakPrivateBytes": 10911744,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 13455360,
+              "workingSetBytes": 30244864,
+              "peakPrivateBytes": 13455360,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 19849216,
+              "workingSetBytes": 43819008,
+              "peakPrivateBytes": 19849216,
+              "cpuMs": 1046.875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 7661.2152,
+          "observes": 10,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25018368,
+              "workingSetBytes": 42749952,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 140.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 27451392,
+              "workingSetBytes": 55824384,
+              "peakPrivateBytes": 27451392,
+              "cpuMs": 1343.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 10989568,
+              "workingSetBytes": 26697728,
+              "peakPrivateBytes": 10989568,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17780736,
+              "workingSetBytes": 34529280,
+              "peakPrivateBytes": 17862656,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 24711168,
+              "workingSetBytes": 48939008,
+              "peakPrivateBytes": 24711168,
+              "cpuMs": 1046.875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 12668.943300000003,
+          "observes": 19,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25452544,
+              "workingSetBytes": 43122688,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 140.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 34775040,
+              "workingSetBytes": 63045632,
+              "peakPrivateBytes": 34775040,
+              "cpuMs": 1343.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11116544,
+              "workingSetBytes": 26861568,
+              "peakPrivateBytes": 11153408,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18108416,
+              "workingSetBytes": 34861056,
+              "peakPrivateBytes": 18108416,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 27017216,
+              "workingSetBytes": 51159040,
+              "peakPrivateBytes": 27017216,
+              "cpuMs": 1062.5
+            }
+          ]
+        },
+        {
+          "elapsedMs": 17877.756800000003,
+          "observes": 28,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 24985600,
+              "workingSetBytes": 43311104,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 140.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 37969920,
+              "workingSetBytes": 66351104,
+              "peakPrivateBytes": 37974016,
+              "cpuMs": 1343.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11182080,
+              "workingSetBytes": 26927104,
+              "peakPrivateBytes": 11182080,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18075648,
+              "workingSetBytes": 35016704,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 28758016,
+              "workingSetBytes": 52899840,
+              "peakPrivateBytes": 28758016,
+              "cpuMs": 1093.75
+            }
+          ]
+        },
+        {
+          "elapsedMs": 23319.9504,
+          "observes": 38,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25387008,
+              "workingSetBytes": 46448640,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 156.25
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 42848256,
+              "workingSetBytes": 71090176,
+              "peakPrivateBytes": 42848256,
+              "cpuMs": 1359.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11247616,
+              "workingSetBytes": 26992640,
+              "peakPrivateBytes": 11247616,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18382848,
+              "workingSetBytes": 35180544,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 30543872,
+              "workingSetBytes": 54837248,
+              "peakPrivateBytes": 30543872,
+              "cpuMs": 1109.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 28678.9524,
+          "observes": 48,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25583616,
+              "workingSetBytes": 46555136,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 48902144,
+              "workingSetBytes": 77025280,
+              "peakPrivateBytes": 48902144,
+              "cpuMs": 1359.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11395072,
+              "workingSetBytes": 27095040,
+              "peakPrivateBytes": 11431936,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17858560,
+              "workingSetBytes": 34627584,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 32174080,
+              "workingSetBytes": 56455168,
+              "peakPrivateBytes": 32174080,
+              "cpuMs": 1109.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 33806.4534,
+          "observes": 54,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25169920,
+              "workingSetBytes": 46637056,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 49922048,
+              "workingSetBytes": 78041088,
+              "peakPrivateBytes": 49963008,
+              "cpuMs": 1421.875
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11460608,
+              "workingSetBytes": 27160576,
+              "peakPrivateBytes": 11460608,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17743872,
+              "workingSetBytes": 34676736,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "l3",
+              "generation": 2,
+              "privateBytes": 22351872,
+              "workingSetBytes": 46587904,
+              "peakPrivateBytes": 22351872,
+              "cpuMs": 1359.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 39387.4032,
+          "observes": 64,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25505792,
+              "workingSetBytes": 47116288,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 49922048,
+              "workingSetBytes": 78041088,
+              "peakPrivateBytes": 49963008,
+              "cpuMs": 2031.25
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11526144,
+              "workingSetBytes": 27242496,
+              "peakPrivateBytes": 11526144,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18378752,
+              "workingSetBytes": 35172352,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 781.25
+            },
+            {
+              "kind": "l3",
+              "generation": 2,
+              "privateBytes": 24969216,
+              "workingSetBytes": 49160192,
+              "peakPrivateBytes": 24969216,
+              "cpuMs": 2468.75
+            }
+          ]
+        },
+        {
+          "elapsedMs": 44408.2193,
+          "observes": 73,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26308608,
+              "workingSetBytes": 47235072,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 50081792,
+              "workingSetBytes": 78217216,
+              "peakPrivateBytes": 50118656,
+              "cpuMs": 2500
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11591680,
+              "workingSetBytes": 27316224,
+              "peakPrivateBytes": 11628544,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18378752,
+              "workingSetBytes": 35168256,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 828.125
+            },
+            {
+              "kind": "l3",
+              "generation": 2,
+              "privateBytes": 27193344,
+              "workingSetBytes": 51470336,
+              "peakPrivateBytes": 27193344,
+              "cpuMs": 3187.5
+            }
+          ]
+        },
+        {
+          "elapsedMs": 49541.1173,
+          "observes": 82,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25628672,
+              "workingSetBytes": 47042560,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 51462144,
+              "workingSetBytes": 79544320,
+              "peakPrivateBytes": 51466240,
+              "cpuMs": 2734.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11722752,
+              "workingSetBytes": 27398144,
+              "peakPrivateBytes": 11722752,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17788928,
+              "workingSetBytes": 34594816,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 828.125
+            },
+            {
+              "kind": "l3",
+              "generation": 2,
+              "privateBytes": 28307456,
+              "workingSetBytes": 52690944,
+              "peakPrivateBytes": 28876800,
+              "cpuMs": 3468.75
+            }
+          ]
+        },
+        {
+          "elapsedMs": 54925.35,
+          "observes": 92,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25812992,
+              "workingSetBytes": 47439872,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 55705600,
+              "workingSetBytes": 83730432,
+              "peakPrivateBytes": 55705600,
+              "cpuMs": 3296.875
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11669504,
+              "workingSetBytes": 27422720,
+              "peakPrivateBytes": 11788288,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18051072,
+              "workingSetBytes": 34828288,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 843.75
+            },
+            {
+              "kind": "l3",
+              "generation": 2,
+              "privateBytes": 30650368,
+              "workingSetBytes": 54964224,
+              "peakPrivateBytes": 30650368,
+              "cpuMs": 4281.25
+            }
+          ]
+        },
+        {
+          "elapsedMs": 60348.786499999995,
+          "observes": 102,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 25944064,
+              "workingSetBytes": 47681536,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 171.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 61595648,
+              "workingSetBytes": 89493504,
+              "peakPrivateBytes": 61595648,
+              "cpuMs": 4015.625
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11735040,
+              "workingSetBytes": 27504640,
+              "peakPrivateBytes": 11788288,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18259968,
+              "workingSetBytes": 35119104,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 859.375
+            },
+            {
+              "kind": "l3",
+              "generation": 2,
+              "privateBytes": 32473088,
+              "workingSetBytes": 56819712,
+              "peakPrivateBytes": 32473088,
+              "cpuMs": 5281.25
+            }
+          ]
+        },
+        {
+          "elapsedMs": 65612.01550000001,
+          "observes": 109,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26390528,
+              "workingSetBytes": 47947776,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 187.5
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 62074880,
+              "workingSetBytes": 89927680,
+              "peakPrivateBytes": 62074880,
+              "cpuMs": 4546.875
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11800576,
+              "workingSetBytes": 27586560,
+              "peakPrivateBytes": 11800576,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18259968,
+              "workingSetBytes": 35115008,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 875
+            },
+            {
+              "kind": "l3",
+              "generation": 3,
+              "privateBytes": 23646208,
+              "workingSetBytes": 47783936,
+              "peakPrivateBytes": 23646208,
+              "cpuMs": 1750
+            }
+          ]
+        },
+        {
+          "elapsedMs": 70915.48000000001,
+          "observes": 119,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26370048,
+              "workingSetBytes": 48037888,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 187.5
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 67002368,
+              "workingSetBytes": 94720000,
+              "peakPrivateBytes": 67002368,
+              "cpuMs": 5140.625
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11968512,
+              "workingSetBytes": 27693056,
+              "peakPrivateBytes": 11968512,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17670144,
+              "workingSetBytes": 34541568,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 906.25
+            },
+            {
+              "kind": "l3",
+              "generation": 3,
+              "privateBytes": 26161152,
+              "workingSetBytes": 50343936,
+              "peakPrivateBytes": 26161152,
+              "cpuMs": 3015.625
+            }
+          ]
+        },
+        {
+          "elapsedMs": 76154.6435,
+          "observes": 129,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 27115520,
+              "workingSetBytes": 48357376,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 187.5
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72978432,
+              "workingSetBytes": 100474880,
+              "peakPrivateBytes": 72978432,
+              "cpuMs": 5703.125
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 11997184,
+              "workingSetBytes": 27758592,
+              "peakPrivateBytes": 12034048,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17973248,
+              "workingSetBytes": 34795520,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 906.25
+            },
+            {
+              "kind": "l3",
+              "generation": 3,
+              "privateBytes": 28151808,
+              "workingSetBytes": 52350976,
+              "peakPrivateBytes": 28151808,
+              "cpuMs": 4062.5
+            }
+          ]
+        },
+        {
+          "elapsedMs": 81501.7624,
+          "observes": 139,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26267648,
+              "workingSetBytes": 48070656,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 187.5
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72978432,
+              "workingSetBytes": 100302848,
+              "peakPrivateBytes": 72978432,
+              "cpuMs": 6265.625
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12062720,
+              "workingSetBytes": 27848704,
+              "peakPrivateBytes": 12062720,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17952768,
+              "workingSetBytes": 34967552,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 906.25
+            },
+            {
+              "kind": "l3",
+              "generation": 3,
+              "privateBytes": 29863936,
+              "workingSetBytes": 54177792,
+              "peakPrivateBytes": 29863936,
+              "cpuMs": 5109.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 86757.44050000001,
+          "observes": 149,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26411008,
+              "workingSetBytes": 48275456,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 187.5
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73277440,
+              "workingSetBytes": 98906112,
+              "peakPrivateBytes": 73277440,
+              "cpuMs": 6859.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12230656,
+              "workingSetBytes": 27955200,
+              "peakPrivateBytes": 12230656,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17952768,
+              "workingSetBytes": 34967552,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 953.125
+            },
+            {
+              "kind": "l3",
+              "generation": 3,
+              "privateBytes": 31756288,
+              "workingSetBytes": 56057856,
+              "peakPrivateBytes": 31756288,
+              "cpuMs": 6234.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 93129.2146,
+          "observes": 158,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 27062272,
+              "workingSetBytes": 48668672,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 203.125
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73412608,
+              "workingSetBytes": 98344960,
+              "peakPrivateBytes": 73412608,
+              "cpuMs": 7531.25
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12259328,
+              "workingSetBytes": 28028928,
+              "peakPrivateBytes": 12296192,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17735680,
+              "workingSetBytes": 34586624,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 968.75
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 17960960,
+              "workingSetBytes": 41979904,
+              "peakPrivateBytes": 17960960,
+              "cpuMs": 1296.875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 98495.6964,
+          "observes": 167,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26558464,
+              "workingSetBytes": 48390144,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 218.75
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73412608,
+              "workingSetBytes": 98344960,
+              "peakPrivateBytes": 73412608,
+              "cpuMs": 8187.5
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12390400,
+              "workingSetBytes": 28135424,
+              "peakPrivateBytes": 12390400,
+              "cpuMs": 671.875
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17932288,
+              "workingSetBytes": 34775040,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 968.75
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 24485888,
+              "workingSetBytes": 48664576,
+              "peakPrivateBytes": 24485888,
+              "cpuMs": 2250
+            }
+          ]
+        },
+        {
+          "elapsedMs": 104016.9568,
+          "observes": 177,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 27312128,
+              "workingSetBytes": 48730112,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 234.375
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73490432,
+              "workingSetBytes": 98414592,
+              "peakPrivateBytes": 73527296,
+              "cpuMs": 8687.5
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12455936,
+              "workingSetBytes": 28233728,
+              "peakPrivateBytes": 12492800,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17866752,
+              "workingSetBytes": 34705408,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 984.375
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 26857472,
+              "workingSetBytes": 50987008,
+              "peakPrivateBytes": 26857472,
+              "cpuMs": 3343.75
+            }
+          ]
+        },
+        {
+          "elapsedMs": 109271.8834,
+          "observes": 187,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 27099136,
+              "workingSetBytes": 48713728,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 234.375
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73490432,
+              "workingSetBytes": 98414592,
+              "peakPrivateBytes": 73527296,
+              "cpuMs": 9156.25
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12587008,
+              "workingSetBytes": 28332032,
+              "peakPrivateBytes": 12587008,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17494016,
+              "workingSetBytes": 34504704,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 1015.625
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 28909568,
+              "workingSetBytes": 53116928,
+              "peakPrivateBytes": 28909568,
+              "cpuMs": 4359.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 114565.2331,
+          "observes": 197,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 28520448,
+              "workingSetBytes": 49045504,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 250
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73490432,
+              "workingSetBytes": 98443264,
+              "peakPrivateBytes": 73527296,
+              "cpuMs": 9734.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12652544,
+              "workingSetBytes": 28438528,
+              "peakPrivateBytes": 12652544,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17428480,
+              "workingSetBytes": 34459648,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 1046.875
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 30683136,
+              "workingSetBytes": 54992896,
+              "peakPrivateBytes": 30683136,
+              "cpuMs": 5468.75
+            }
+          ]
+        },
+        {
+          "elapsedMs": 119904.4096,
+          "observes": 207,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 26943488,
+              "workingSetBytes": 48947200,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 250
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73547776,
+              "workingSetBytes": 98496512,
+              "peakPrivateBytes": 73547776,
+              "cpuMs": 10390.625
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12783616,
+              "workingSetBytes": 28536832,
+              "peakPrivateBytes": 12820480,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17690624,
+              "workingSetBytes": 34701312,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 1078.125
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 32436224,
+              "workingSetBytes": 56717312,
+              "peakPrivateBytes": 32436224,
+              "cpuMs": 6593.75
+            }
+          ]
+        },
+        {
+          "elapsedMs": 121505.08420000001,
+          "observes": 208,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 27041792,
+              "workingSetBytes": 49102848,
+              "peakPrivateBytes": 38912000,
+              "cpuMs": 250
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73584640,
+              "workingSetBytes": 98529280,
+              "peakPrivateBytes": 73584640,
+              "cpuMs": 10515.625
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 12849152,
+              "workingSetBytes": 28635136,
+              "peakPrivateBytes": 12849152,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17469440,
+              "workingSetBytes": 34476032,
+              "peakPrivateBytes": 18419712,
+              "cpuMs": 1078.125
+            },
+            {
+              "kind": "l3",
+              "generation": 4,
+              "privateBytes": 32784384,
+              "workingSetBytes": 57020416,
+              "peakPrivateBytes": 32784384,
+              "cpuMs": 6656.25
+            }
+          ]
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 125,
+          "firstPrivateBytes": 38457344,
+          "lastPrivateBytes": 28299264,
+          "privateBytes": 38912000,
+          "workingSetBytes": 50405376
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 9234.375,
+          "firstPrivateBytes": 18890752,
+          "lastPrivateBytes": 73584640,
+          "privateBytes": 73584640,
+          "workingSetBytes": 100499456
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 46.875,
+          "firstPrivateBytes": 10903552,
+          "lastPrivateBytes": 12980224,
+          "privateBytes": 12980224,
+          "workingSetBytes": 28741632
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 1093.75,
+          "firstPrivateBytes": 389120,
+          "lastPrivateBytes": 17469440,
+          "privateBytes": 18419712,
+          "workingSetBytes": 35188736
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 1109.375,
+          "firstPrivateBytes": 389120,
+          "lastPrivateBytes": 32878592,
+          "privateBytes": 32972800,
+          "workingSetBytes": 57282560
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 5484.375,
+          "firstPrivateBytes": 376832,
+          "lastPrivateBytes": 32772096,
+          "privateBytes": 32882688,
+          "workingSetBytes": 57221120
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 7187.5,
+          "firstPrivateBytes": 389120,
+          "lastPrivateBytes": 33173504,
+          "privateBytes": 33267712,
+          "workingSetBytes": 57507840
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 6656.25,
+          "firstPrivateBytes": 389120,
+          "lastPrivateBytes": 32690176,
+          "privateBytes": 32784384,
+          "workingSetBytes": 57020416
+        }
+      ],
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 1040,
+          "replies": 1040,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 121520.8804
+        },
+        {
+          "kind": "l3",
+          "requests": 104,
+          "replies": 104,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 30367.2909
+        },
+        {
+          "kind": "l3",
+          "requests": 103,
+          "replies": 103,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 30092.1653
+        },
+        {
+          "kind": "l3",
+          "requests": 108,
+          "replies": 108,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 30265.099499999997
+        },
+        {
+          "kind": "l3",
+          "requests": 101,
+          "replies": 101,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 30080.824500000002
+        }
+      ],
+      "closed": true,
+      "memoryStop": false,
+      "elapsedMs": 120388.3025,
+      "lifecycle": {
+        "started": 4,
+        "accepted": 416,
+        "planned": 3,
+        "faults": 0,
+        "cancelled": 0,
+        "closed": 3,
+        "unconfirmed": 0
+      },
+      "rotations": [
+        {
+          "kind": "age",
+          "generation": 1
+        },
+        {
+          "kind": "age",
+          "generation": 2
+        },
+        {
+          "kind": "age",
+          "generation": 3
+        }
+      ],
+      "providerTruth": true,
+      "stopMs": 66.43700000000536,
+      "resourceCoverage": {
+        "registered": 8,
+        "complete": 8,
+        "total": 8
+      },
+      "protocolComplete": true
+    },
+    {
+      "mode": "extended",
+      "observeTimesMs": [
+        3088.0536999999895,
+        564.9187000000093,
+        545.8234999999986,
+        527.3522999999986,
+        553.1676999999909,
+        525.8520000000135,
+        553.2480000000214,
+        540.529200000019,
+        540.7472999999882,
+        526.3565000000235,
+        519.0089000000153,
+        517.5640999999887,
+        519.8220999999903,
+        518.7563000000082,
+        497.9279000000097,
+        497.94619999997667,
+        498.57949999999255,
+        536.1642999999749,
+        511.84799999999814,
+        553.9766999999993,
+        522.1437999999907,
+        558.3158000000112,
+        493.7274000000034,
+        496.1512999999977,
+        520.2265999999945,
+        540.5246000000043,
+        526.5763999999908,
+        534.4103999999934,
+        535.4591000000073,
+        525.9201999999932,
+        574.0495999999985,
+        515.231300000014,
+        512.948000000004,
+        510.5193999999901,
+        523.7212,
+        509.8250999999873,
+        536.8390999999829,
+        495.4496999999974,
+        583.2835999999952,
+        585.9853000000003,
+        550.2600000000093,
+        548.3035999999847,
+        518.5586999999941,
+        521.3567000000039,
+        552.7076000000234,
+        539.7905000000028,
+        469.0824000000139,
+        528.3870999999926,
+        506.1551000000036,
+        521.7364999999991,
+        497.453199999989,
+        574.0574999999953,
+        572.4128999999957,
+        563.3044999999984,
+        512.425900000002,
+        515.2486999999965,
+        508.20019999999204,
+        515.4161000000022,
+        546.8203000000212,
+        519.1273000000219,
+        527.2357999999949,
+        545.9101000000082,
+        574.713699999993,
+        552.5439999999944,
+        543.7550000000047,
+        499.6906000000017,
+        508.03959999998915,
+        515.3643000000156,
+        549.4492000000027,
+        525.5076000000117,
+        510.86840000000666,
+        529.7952000000223,
+        491.9533999999985,
+        538.9293999999936,
+        507.4575999999943,
+        526.2270999999892,
+        509.5329999999958,
+        536.7872000000207,
+        514.5960999999952,
+        496.2890999999945,
+        478.40810000000056,
+        507.73400000002584,
+        492.25780000002123,
+        574.4817000000039,
+        504.86980000001495,
+        516.0914000000048,
+        525.0282000000007,
+        551.3182000000088,
+        536.4905000000144,
+        514.5858000000007,
+        526.1470000000263,
+        502.8592999999819,
+        532.0046999999904,
+        502.04469999999856,
+        543.5934999999881,
+        513.214100000012,
+        498.39139999999315,
+        496.3068000000203,
+        528.6465999999782,
+        531.7635000000009,
+        508.7474999999977,
+        540.630600000004,
+        522.7736999999906,
+        495.116399999999,
+        506.4456000000064,
+        553.4077000000107,
+        513.5580999999947,
+        533.7007999999914,
+        502.3322000000044,
+        523.6811999999918,
+        546.1820000000007,
+        509.4353000000119,
+        520.6183000000019,
+        508.7756999999983,
+        487.3135000000184,
+        495.89929999999003,
+        569.2048999999824,
+        578.5909999999858,
+        612.0693999999785,
+        504.31140000000596,
+        534.6922999999952,
+        554.9394999999786,
+        519.911300000007,
+        503.6774999999907,
+        507.57809999998426,
+        526.2380999999878,
+        520.6775999999954,
+        569.8422999999893,
+        504.48259999998845,
+        536.8994000000239,
+        514.3698999999906,
+        596.0585000000137,
+        578.4839999999967,
+        589.6541999999899,
+        546.0298999999941,
+        558.8115000000107,
+        543.3385999999882,
+        568.7870999999868,
+        565.4225999999908,
+        525.1481000000203,
+        514.9120000000112,
+        498.70879999999306,
+        532.0956000000006,
+        498.4174999999814,
+        519.2669999999925,
+        493.3978000000061,
+        517.4712,
+        525.6575000000012,
+        520.2950999999885,
+        522.8527000000176,
+        533.0193000000145,
+        526.4496999999974,
+        501.293399999995,
+        507.7393999999913,
+        504.20840000000317,
+        527.4651999999769,
+        503.7418999999936,
+        529.6731000000145,
+        540.5107999999891,
+        586.6632999999856,
+        502.0383000000147,
+        721.0470999999961,
+        527.7422999999835,
+        543.2836000000243,
+        560.1570000000065,
+        553.3928000000014,
+        584.4907999999996,
+        527.4286999999895,
+        572.545700000017,
+        533.1883999999845,
+        565.5412999999826,
+        561.5887999999977,
+        574.188599999994,
+        540.5114999999932,
+        577.9621000000043,
+        572.5573999999906,
+        645.0610999999917,
+        601.0944000000018,
+        620.2131999999983,
+        562.3956999999937,
+        535.2662000000128,
+        598.2936000000045,
+        517.5718000000052,
+        515.6032000000123,
+        507.8222999999998,
+        506.0246000000043,
+        480.81239999999525,
+        518.7079000000085,
+        514.2226000000082,
+        536.4302000000025,
+        500.31219999998575,
+        507.76919999998063,
+        520.9529999999795,
+        513.5087000000058,
+        529.520199999999,
+        519.017599999992,
+        515.4091999999946,
+        509.7779000000155,
+        531.1730000000098,
+        491.344700000016,
+        545.9184000000241,
+        515.500400000019,
+        517.1156999999948,
+        504.1609999999928,
+        506.4189999999944,
+        517.8050999999978,
+        498.37919999999576,
+        513.9236999999848,
+        517.5077999999921,
+        529.6739999999991,
+        526.6981999999844,
+        550.2636999999813,
+        556.3736999999965,
+        576.6584000000148,
+        539.7356000000145,
+        500.23929999998654,
+        502.1392000000051,
+        522.3491999999969,
+        506.0091000000248,
+        509.8335000000079,
+        527.2603999999992,
+        540.7600000000093
+      ],
+      "checkpoints": [
+        {
+          "elapsedMs": 3090.506400000013,
+          "observes": 1,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29347840,
+              "workingSetBytes": 50712576,
+              "peakPrivateBytes": 29347840,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73650176,
+              "workingSetBytes": 98660352,
+              "peakPrivateBytes": 73650176,
+              "cpuMs": 10687.5
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13045760,
+              "workingSetBytes": 28839936,
+              "peakPrivateBytes": 13045760,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 13668352,
+              "workingSetBytes": 30257152,
+              "peakPrivateBytes": 13668352,
+              "cpuMs": 968.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 19554304,
+              "workingSetBytes": 43638784,
+              "peakPrivateBytes": 19554304,
+              "cpuMs": 1562.5
+            }
+          ]
+        },
+        {
+          "elapsedMs": 8491.141700000007,
+          "observes": 11,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 28770304,
+              "workingSetBytes": 50016256,
+              "peakPrivateBytes": 29347840,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73609216,
+              "workingSetBytes": 98656256,
+              "peakPrivateBytes": 73650176,
+              "cpuMs": 11343.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13070336,
+              "workingSetBytes": 28893184,
+              "peakPrivateBytes": 13115392,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17547264,
+              "workingSetBytes": 34238464,
+              "peakPrivateBytes": 17686528,
+              "cpuMs": 1000
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 24973312,
+              "workingSetBytes": 49188864,
+              "peakPrivateBytes": 24973312,
+              "cpuMs": 2515.625
+            }
+          ]
+        },
+        {
+          "elapsedMs": 13669.341199999995,
+          "observes": 21,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 28295168,
+              "workingSetBytes": 49836032,
+              "peakPrivateBytes": 29347840,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73646080,
+              "workingSetBytes": 98672640,
+              "peakPrivateBytes": 73650176,
+              "cpuMs": 11859.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13099008,
+              "workingSetBytes": 28942336,
+              "peakPrivateBytes": 13135872,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17874944,
+              "workingSetBytes": 34574336,
+              "peakPrivateBytes": 17883136,
+              "cpuMs": 1000
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 26931200,
+              "workingSetBytes": 51232768,
+              "peakPrivateBytes": 26931200,
+              "cpuMs": 3578.125
+            }
+          ]
+        },
+        {
+          "elapsedMs": 18978.48019999999,
+          "observes": 31,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 28528640,
+              "workingSetBytes": 50098176,
+              "peakPrivateBytes": 29347840,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73801728,
+              "workingSetBytes": 98811904,
+              "peakPrivateBytes": 73801728,
+              "cpuMs": 12468.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13164544,
+              "workingSetBytes": 29007872,
+              "peakPrivateBytes": 13164544,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18280448,
+              "workingSetBytes": 35012608,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1031.25
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 28753920,
+              "workingSetBytes": 53080064,
+              "peakPrivateBytes": 28753920,
+              "cpuMs": 4625
+            }
+          ]
+        },
+        {
+          "elapsedMs": 24306.50899999999,
+          "observes": 41,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 28712960,
+              "workingSetBytes": 50262016,
+              "peakPrivateBytes": 29380608,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73838592,
+              "workingSetBytes": 98828288,
+              "peakPrivateBytes": 73838592,
+              "cpuMs": 13093.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13230080,
+              "workingSetBytes": 29065216,
+              "peakPrivateBytes": 13266944,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18280448,
+              "workingSetBytes": 35008512,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1062.5
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 30777344,
+              "workingSetBytes": 55078912,
+              "peakPrivateBytes": 30777344,
+              "cpuMs": 5625
+            }
+          ]
+        },
+        {
+          "elapsedMs": 29513.55290000001,
+          "observes": 51,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29646848,
+              "workingSetBytes": 50855936,
+              "peakPrivateBytes": 29646848,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73801728,
+              "workingSetBytes": 98799616,
+              "peakPrivateBytes": 73838592,
+              "cpuMs": 13703.125
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13295616,
+              "workingSetBytes": 29130752,
+              "peakPrivateBytes": 13295616,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17887232,
+              "workingSetBytes": 34611200,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1078.125
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 32284672,
+              "workingSetBytes": 56627200,
+              "peakPrivateBytes": 32284672,
+              "cpuMs": 6687.5
+            }
+          ]
+        },
+        {
+          "elapsedMs": 34871.3873,
+          "observes": 61,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29212672,
+              "workingSetBytes": 50634752,
+              "peakPrivateBytes": 29917184,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73887744,
+              "workingSetBytes": 98877440,
+              "peakPrivateBytes": 73891840,
+              "cpuMs": 14437.5
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13361152,
+              "workingSetBytes": 29196288,
+              "peakPrivateBytes": 13361152,
+              "cpuMs": 718.75
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18006016,
+              "workingSetBytes": 34746368,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1093.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 34152448,
+              "workingSetBytes": 58470400,
+              "peakPrivateBytes": 34189312,
+              "cpuMs": 7500
+            }
+          ]
+        },
+        {
+          "elapsedMs": 40201.3058,
+          "observes": 71,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29261824,
+              "workingSetBytes": 50749440,
+              "peakPrivateBytes": 29917184,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 73924608,
+              "workingSetBytes": 98893824,
+              "peakPrivateBytes": 73924608,
+              "cpuMs": 14953.125
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13426688,
+              "workingSetBytes": 29253632,
+              "peakPrivateBytes": 13463552,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18276352,
+              "workingSetBytes": 35033088,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1109.375
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 36597760,
+              "workingSetBytes": 60792832,
+              "peakPrivateBytes": 36597760,
+              "cpuMs": 8484.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 45335.359,
+          "observes": 81,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29659136,
+              "workingSetBytes": 50917376,
+              "peakPrivateBytes": 29995008,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 74407936,
+              "workingSetBytes": 99352576,
+              "peakPrivateBytes": 74407936,
+              "cpuMs": 15500
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13492224,
+              "workingSetBytes": 29319168,
+              "peakPrivateBytes": 13492224,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17686528,
+              "workingSetBytes": 34459648,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1109.375
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 38039552,
+              "workingSetBytes": 62287872,
+              "peakPrivateBytes": 38039552,
+              "cpuMs": 9578.125
+            }
+          ]
+        },
+        {
+          "elapsedMs": 50588.15220000001,
+          "observes": 91,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29691904,
+              "workingSetBytes": 51064832,
+              "peakPrivateBytes": 29995008,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 74407936,
+              "workingSetBytes": 99356672,
+              "peakPrivateBytes": 74407936,
+              "cpuMs": 16234.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13557760,
+              "workingSetBytes": 29384704,
+              "peakPrivateBytes": 13557760,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17948672,
+              "workingSetBytes": 34693120,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1125
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 39727104,
+              "workingSetBytes": 63959040,
+              "peakPrivateBytes": 39727104,
+              "cpuMs": 10609.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 55749.331200000015,
+          "observes": 101,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29306880,
+              "workingSetBytes": 51015680,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 74797056,
+              "workingSetBytes": 99770368,
+              "peakPrivateBytes": 74833920,
+              "cpuMs": 16921.875
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13623296,
+              "workingSetBytes": 29442048,
+              "peakPrivateBytes": 13660160,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18276352,
+              "workingSetBytes": 35033088,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1140.625
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 41705472,
+              "workingSetBytes": 65966080,
+              "peakPrivateBytes": 41705472,
+              "cpuMs": 11437.5
+            }
+          ]
+        },
+        {
+          "elapsedMs": 60990.249500000005,
+          "observes": 111,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29769728,
+              "workingSetBytes": 51445760,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 75333632,
+              "workingSetBytes": 100007936,
+              "peakPrivateBytes": 75333632,
+              "cpuMs": 17484.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13688832,
+              "workingSetBytes": 29507584,
+              "peakPrivateBytes": 13688832,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18194432,
+              "workingSetBytes": 35000320,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1140.625
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 43057152,
+              "workingSetBytes": 67260416,
+              "peakPrivateBytes": 43278336,
+              "cpuMs": 12500
+            }
+          ]
+        },
+        {
+          "elapsedMs": 66315.8192,
+          "observes": 121,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29663232,
+              "workingSetBytes": 51318784,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 75333632,
+              "workingSetBytes": 100007936,
+              "peakPrivateBytes": 75333632,
+              "cpuMs": 18109.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13754368,
+              "workingSetBytes": 29573120,
+              "peakPrivateBytes": 13754368,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17633280,
+              "workingSetBytes": 34447360,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1156.25
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 45383680,
+              "workingSetBytes": 69615616,
+              "peakPrivateBytes": 45383680,
+              "cpuMs": 13656.25
+            }
+          ]
+        },
+        {
+          "elapsedMs": 71578.82810000001,
+          "observes": 131,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29745152,
+              "workingSetBytes": 51478528,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 75333632,
+              "workingSetBytes": 100003840,
+              "peakPrivateBytes": 75370496,
+              "cpuMs": 18859.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13819904,
+              "workingSetBytes": 29638656,
+              "peakPrivateBytes": 13856768,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17960960,
+              "workingSetBytes": 34787328,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1171.875
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 47501312,
+              "workingSetBytes": 71647232,
+              "peakPrivateBytes": 47501312,
+              "cpuMs": 14875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 76663.10510000002,
+          "observes": 140,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 29581312,
+              "workingSetBytes": 51642368,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 265.625
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 75489280,
+              "workingSetBytes": 100057088,
+              "peakPrivateBytes": 75489280,
+              "cpuMs": 19328.125
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13885440,
+              "workingSetBytes": 29696000,
+              "peakPrivateBytes": 13885440,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18194432,
+              "workingSetBytes": 35000320,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1171.875
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 49197056,
+              "workingSetBytes": 73240576,
+              "peakPrivateBytes": 49197056,
+              "cpuMs": 15875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 81810.43540000002,
+          "observes": 150,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30023680,
+              "workingSetBytes": 51851264,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 281.25
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 75489280,
+              "workingSetBytes": 100052992,
+              "peakPrivateBytes": 75489280,
+              "cpuMs": 19937.5
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 13950976,
+              "workingSetBytes": 29761536,
+              "peakPrivateBytes": 13950976,
+              "cpuMs": 734.375
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 18157568,
+              "workingSetBytes": 34983936,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1187.5
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 51171328,
+              "workingSetBytes": 75309056,
+              "peakPrivateBytes": 51171328,
+              "cpuMs": 16984.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 87074.60200000001,
+          "observes": 160,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30248960,
+              "workingSetBytes": 52023296,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 71979008,
+              "workingSetBytes": 96481280,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 20578.125
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14016512,
+              "workingSetBytes": 29827072,
+              "peakPrivateBytes": 14053376,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17633280,
+              "workingSetBytes": 34447360,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1187.5
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 52019200,
+              "workingSetBytes": 76177408,
+              "peakPrivateBytes": 52400128,
+              "cpuMs": 17875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 92170.6263,
+          "observes": 169,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30248960,
+              "workingSetBytes": 52097024,
+              "peakPrivateBytes": 30339072,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72044544,
+              "workingSetBytes": 96546816,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 21218.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14082048,
+              "workingSetBytes": 29884416,
+              "peakPrivateBytes": 14082048,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17858560,
+              "workingSetBytes": 34672640,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1187.5
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 53780480,
+              "workingSetBytes": 77877248,
+              "peakPrivateBytes": 53780480,
+              "cpuMs": 18781.25
+            }
+          ]
+        },
+        {
+          "elapsedMs": 97346.2654,
+          "observes": 178,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30519296,
+              "workingSetBytes": 52301824,
+              "peakPrivateBytes": 30519296,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72069120,
+              "workingSetBytes": 96571392,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 21703.125
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14147584,
+              "workingSetBytes": 29949952,
+              "peakPrivateBytes": 14147584,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17764352,
+              "workingSetBytes": 34578432,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1218.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 56025088,
+              "workingSetBytes": 80113664,
+              "peakPrivateBytes": 56025088,
+              "cpuMs": 19656.25
+            }
+          ]
+        },
+        {
+          "elapsedMs": 102713.1972,
+          "observes": 188,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30953472,
+              "workingSetBytes": 52580352,
+              "peakPrivateBytes": 30953472,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72097792,
+              "workingSetBytes": 96583680,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 22218.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14213120,
+              "workingSetBytes": 30015488,
+              "peakPrivateBytes": 14249984,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17698816,
+              "workingSetBytes": 34521088,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1218.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 57745408,
+              "workingSetBytes": 81793024,
+              "peakPrivateBytes": 57745408,
+              "cpuMs": 20390.625
+            }
+          ]
+        },
+        {
+          "elapsedMs": 107883.64610000001,
+          "observes": 198,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30953472,
+              "workingSetBytes": 52666368,
+              "peakPrivateBytes": 30953472,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72114176,
+              "workingSetBytes": 96600064,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 22734.375
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14278656,
+              "workingSetBytes": 30081024,
+              "peakPrivateBytes": 14278656,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17633280,
+              "workingSetBytes": 34476032,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1218.75
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 59559936,
+              "workingSetBytes": 83582976,
+              "peakPrivateBytes": 59559936,
+              "cpuMs": 21484.375
+            }
+          ]
+        },
+        {
+          "elapsedMs": 113028.88210000002,
+          "observes": 208,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 30953472,
+              "workingSetBytes": 52830208,
+              "peakPrivateBytes": 30953472,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72318976,
+              "workingSetBytes": 96804864,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 23281.25
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14381056,
+              "workingSetBytes": 30154752,
+              "peakPrivateBytes": 14381056,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17494016,
+              "workingSetBytes": 34344960,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1234.375
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 61358080,
+              "workingSetBytes": 85286912,
+              "peakPrivateBytes": 61358080,
+              "cpuMs": 22421.875
+            }
+          ]
+        },
+        {
+          "elapsedMs": 118354.26980000001,
+          "observes": 218,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 31494144,
+              "workingSetBytes": 52871168,
+              "peakPrivateBytes": 31494144,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72650752,
+              "workingSetBytes": 97091584,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 23968.75
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14409728,
+              "workingSetBytes": 30203904,
+              "peakPrivateBytes": 14446592,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17756160,
+              "workingSetBytes": 34586624,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1234.375
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 63254528,
+              "workingSetBytes": 87252992,
+              "peakPrivateBytes": 63254528,
+              "cpuMs": 23390.625
+            }
+          ]
+        },
+        {
+          "elapsedMs": 121550.33970000001,
+          "observes": 222,
+          "rows": [
+            {
+              "kind": "host",
+              "generation": 0,
+              "privateBytes": 31178752,
+              "workingSetBytes": 52793344,
+              "peakPrivateBytes": 31494144,
+              "cpuMs": 296.875
+            },
+            {
+              "kind": "fixture",
+              "generation": 0,
+              "privateBytes": 72781824,
+              "workingSetBytes": 97202176,
+              "peakPrivateBytes": 75526144,
+              "cpuMs": 24265.625
+            },
+            {
+              "kind": "sampler",
+              "generation": 0,
+              "privateBytes": 14475264,
+              "workingSetBytes": 30269440,
+              "peakPrivateBytes": 14475264,
+              "cpuMs": 750
+            },
+            {
+              "kind": "metadata",
+              "generation": 0,
+              "privateBytes": 17530880,
+              "workingSetBytes": 34361344,
+              "peakPrivateBytes": 18317312,
+              "cpuMs": 1250
+            },
+            {
+              "kind": "l3",
+              "generation": 1,
+              "privateBytes": 63664128,
+              "workingSetBytes": 87654400,
+              "peakPrivateBytes": 63664128,
+              "cpuMs": 23750
+            }
+          ]
+        }
+      ],
+      "processes": [
+        {
+          "kind": "host",
+          "resourceComplete": true,
+          "cpuMs": 46.875,
+          "firstPrivateBytes": 28299264,
+          "lastPrivateBytes": 31518720,
+          "privateBytes": 31518720,
+          "workingSetBytes": 52989952
+        },
+        {
+          "kind": "fixture",
+          "resourceComplete": true,
+          "cpuMs": 13687.5,
+          "firstPrivateBytes": 73650176,
+          "lastPrivateBytes": 72781824,
+          "privateBytes": 75526144,
+          "workingSetBytes": 100188160
+        },
+        {
+          "kind": "sampler",
+          "resourceComplete": true,
+          "cpuMs": 31.25,
+          "firstPrivateBytes": 13045760,
+          "lastPrivateBytes": 14540800,
+          "privateBytes": 14540800,
+          "workingSetBytes": 30326784
+        },
+        {
+          "kind": "metadata",
+          "resourceComplete": true,
+          "cpuMs": 1265.625,
+          "firstPrivateBytes": 380928,
+          "lastPrivateBytes": 17530880,
+          "privateBytes": 18317312,
+          "workingSetBytes": 35033088
+        },
+        {
+          "kind": "l3",
+          "resourceComplete": true,
+          "cpuMs": 23796.875,
+          "firstPrivateBytes": 372736,
+          "lastPrivateBytes": 63569920,
+          "privateBytes": 63664128,
+          "workingSetBytes": 87654400
+        }
+      ],
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 1110,
+          "replies": 1110,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 121568.37930000002
+        },
+        {
+          "kind": "l3",
+          "requests": 444,
+          "replies": 444,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 120723.82419999999
+        }
+      ],
+      "closed": true,
+      "memoryStop": false,
+      "elapsedMs": 120439.43110000002,
+      "lifecycle": {
+        "started": 1,
+        "accepted": 444,
+        "planned": 0,
+        "faults": 0,
+        "cancelled": 0,
+        "closed": 0,
+        "unconfirmed": 0
+      },
+      "rotations": [],
+      "providerTruth": true,
+      "stopMs": 182.40480000001844,
+      "resourceCoverage": {
+        "registered": 5,
+        "complete": 5,
+        "total": 5
+      },
+      "protocolComplete": true
+    }
+  ],
+  "system": {
+    "osRelease": "10.0.22621",
+    "logicalCpus": 16,
+    "memoryBytes": 4293865472,
+    "node": "v24.22.3"
+  },
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "candidate": 793.2372,
+    "stock": 814.4979999999999,
+    "fixture": 806.1503,
+    "total": 814.6461
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled",
+    "candidate": "fulfilled"
+  },
+  "samplerBuild": {
+    "exitCode": 0
+  },
+  "candidateSha256": "8c5f3dae78e9be273ecae2e17e4d0df893042db4928b774855a1a5a9847c5be8",
+  "escapeClosed": true,
+  "escapeExit": null,
+  "samplerClosed": true,
+  "samplerExit": 0,
+  "fixtureExit": 0
+}
