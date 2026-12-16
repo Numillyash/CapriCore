@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "sourceCommit": "204978203efe2ac3cd37e735baa72cae9c9d7eea",
+  "environment": "windows-sandbox",
+  "scope": "ComputerControl native Escape between physical reads; explicit fresh turn recovery; no input or model",
+  "status": "pass",
+  "phases": [
+    {
+      "name": "escape",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 2563.4179000000004
+        },
+        {
+          "kind": "l3",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 2039.3863000000001
+        }
+      ],
+      "readOnlyDenials": 7,
+      "noInputDispatch": true,
+      "firstReadComplete": true,
+      "escapeDetected": true,
+      "operatorWaitMs": 941.9719999999998,
+      "observeAttemptMs": 2558.6202000000003,
+      "observeRejected": true,
+      "noPublication": true,
+      "rejectAfterEscapeMs": 2.2507000000005064,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "closeAfterEscapeMs": 16.21600000000035,
+      "protocolComplete": true,
+      "sameTurnDenied": true,
+      "noRearmDispatch": true
+    },
+    {
+      "name": "recovery",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1783.4666000000007,
+          "closedSinceAcceptedMs": 7.544600000001083
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1270.6677,
+          "closedSinceAcceptedMs": 16.622600000000602
+        }
+      ],
+      "newOwner": true,
+      "readOnlyDenials": 7,
+      "noInputDispatch": true,
+      "observeMs": 1777.0724,
+      "publicReadOnly": true,
+      "newGeneration": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "protocolComplete": true,
+      "providerTruth": true
+    }
+  ],
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "candidate": 556.9329,
+    "stock": 572.2253,
+    "fixture": 566.095,
+    "total": 572.3079
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled",
+    "candidate": "fulfilled"
+  },
+  "candidateSha256": "61056d3830d19c142465d986ad0c323bbb059d55e55f1b90685cc2f92deccb48",
+  "bridgeCalls": 0,
+  "visionCalls": 0,
+  "adapterCalls": 0,
+  "fixtureExit": 0
+}
