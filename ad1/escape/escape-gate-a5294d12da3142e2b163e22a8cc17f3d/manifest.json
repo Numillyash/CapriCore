@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "sourceCommit": "204978203efe2ac3cd37e735baa72cae9c9d7eea",
+  "run": "escape-gate-a5294d12da3142e2b163e22a8cc17f3d",
+  "files": {
+    "host-setup.json": {
+      "bytes": 187,
+      "sha256": "f48bb1da668cae7d02fece6c91c2bfff30e49c7f1bcf641e37f05c304f25cb47"
+    },
+    "bootstrap.json": {
+      "bytes": 259,
+      "sha256": "cf26d023093c851ea3bfe19e86b02cf1289957f994db245d978ca9b3927c3f0a"
+    },
+    "progress.json": {
+      "bytes": 78,
+      "sha256": "af053ddb064c070bbfd43dbc2fc0567f604106ee76e6605b42085d34bc5e6059"
+    },
+    "report.json": {
+      "bytes": 1412,
+      "sha256": "da8a536c99bb52253b48a9acb3cd73bce6c966d110529b24e055aa226e178f74"
+    }
+  }
+}

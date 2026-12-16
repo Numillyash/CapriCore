@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "sourceCommit": "204978203efe2ac3cd37e735baa72cae9c9d7eea",
+  "environment": "windows-sandbox",
+  "scope": "ComputerControl native Escape between physical reads; explicit fresh turn recovery; no input or model",
+  "status": "incomplete",
+  "phases": [
+    {
+      "name": "escape",
+      "escapeClosed": true,
+      "pass": false,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 31719.853000000003
+        },
+        {
+          "kind": "l3",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 31154.2487
+        }
+      ],
+      "readOnlyDenials": 7,
+      "noInputDispatch": true,
+      "firstReadComplete": true,
+      "escapeExit": null,
+      "closureConfirmed": true
+    }
+  ],
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "candidate": 550.1546,
+    "stock": 566.9354,
+    "fixture": 560.8358,
+    "total": 567.0239
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled",
+    "candidate": "fulfilled"
+  },
+  "candidateSha256": "f4dc1c5656736819bcb815179827def8fc3895eee6a309d7fbe2ba2ae231f146",
+  "failedStage": "escape-observe",
+  "reason": "operator-escape-timeout",
+  "bridgeCalls": 0,
+  "visionCalls": 0,
+  "adapterCalls": 0,
+  "fixtureExit": 0
+}
