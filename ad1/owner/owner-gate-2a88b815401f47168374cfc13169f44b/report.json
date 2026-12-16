@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "sourceCommit": "6b6bc81d7162a016f97420a782d639e89b1091fb",
+  "environment": "windows-sandbox",
+  "scope": "ComputerControl owned foreground handoff and permission revocation; explicit fresh turn recovery; no input or model",
+  "status": "pass",
+  "phases": [
+    {
+      "name": "handoff",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 3,
+          "replies": 3,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1654.9958000000006
+        },
+        {
+          "kind": "l3",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1117.8284000000003
+        }
+      ],
+      "firstReadComplete": true,
+      "switchMs": 19.127700000000004,
+      "switchConfirmed": true,
+      "observeAttemptMs": 1664.3686000000007,
+      "observeRejected": true,
+      "noPublication": true,
+      "denial": "OBSERVATION_FOREGROUND_CHANGED",
+      "rejectAfterBoundaryMs": 26.400700000000143,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "closeAfterBoundaryMs": 30.488400000000183,
+      "protocolComplete": true,
+      "epochAdvance": 1,
+      "sameTurnDenied": true,
+      "noRearmDispatch": true
+    },
+    {
+      "name": "handoff-recovery",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1784.7737000000006,
+          "closedSinceAcceptedMs": 10.097700000000259
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1285.9470000000001,
+          "closedSinceAcceptedMs": 21.1854000000003
+        }
+      ],
+      "newOwner": true,
+      "observeMs": 1775.5522999999994,
+      "publicReadOnly": true,
+      "newGeneration": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "protocolComplete": true,
+      "epochAdvance": 0,
+      "providerTruth": true
+    },
+    {
+      "name": "aba-publish",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1854.2950999999994
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1306.9403000000002
+        }
+      ],
+      "secondReadComplete": true,
+      "switchMs": 21.436499999999796,
+      "switchConfirmed": true,
+      "observeAttemptMs": 1863.4619000000002,
+      "observeRejected": true,
+      "noPublication": true,
+      "denial": "OBSERVATION_FOREGROUND_CHANGED",
+      "rejectAfterBoundaryMs": 25.601200000000972,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "closeAfterBoundaryMs": 28.514800000000832,
+      "protocolComplete": true,
+      "epochAdvance": 2,
+      "sameTurnDenied": true,
+      "noRearmDispatch": true
+    },
+    {
+      "name": "aba-publish-recovery",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1843.3546000000006,
+          "closedSinceAcceptedMs": 8.996900000000096
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1308.8608000000004,
+          "closedSinceAcceptedMs": 17.157400000000052
+        }
+      ],
+      "newOwner": true,
+      "observeMs": 1836.0989000000009,
+      "publicReadOnly": true,
+      "newGeneration": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "protocolComplete": true,
+      "epochAdvance": 0,
+      "providerTruth": true
+    },
+    {
+      "name": "revoke",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1708.293099999999
+        },
+        {
+          "kind": "l3",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1117.3739999999998
+        }
+      ],
+      "firstReadComplete": true,
+      "supervisorDenied": true,
+      "observeAttemptMs": 1701.4171999999999,
+      "observeRejected": true,
+      "noPublication": true,
+      "denial": "supervisor-revoked",
+      "rejectAfterBoundaryMs": 0.7543000000005122,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "closeAfterBoundaryMs": 15.173200000001088,
+      "protocolComplete": true,
+      "epochAdvance": 0,
+      "sameTurnDenied": true,
+      "noRearmDispatch": true
+    },
+    {
+      "name": "revoke-recovery",
+      "escapeClosed": true,
+      "pass": true,
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 5,
+          "replies": 5,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1874.8050000000003,
+          "closedSinceAcceptedMs": 8.459199999997509
+        },
+        {
+          "kind": "l3",
+          "requests": 2,
+          "replies": 2,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1322.944599999999,
+          "closedSinceAcceptedMs": 16.259799999999814
+        }
+      ],
+      "newOwner": true,
+      "observeMs": 1867.4004999999997,
+      "publicReadOnly": true,
+      "newGeneration": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "protocolComplete": true,
+      "epochAdvance": 0,
+      "providerTruth": true
+    }
+  ],
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "candidate": 541.7394,
+    "stock": 556.9864,
+    "fixture": 550.9472999999999,
+    "total": 557.0646
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled",
+    "candidate": "fulfilled"
+  },
+  "candidateSha256": "df1a9e76496289e2c18e4ee0951188d80d1b339758665721d9d46f4baa4d4a0e",
+  "bridgeCalls": 0,
+  "visionCalls": 0,
+  "adapterCalls": 0,
+  "fixtureExit": 0
+}
