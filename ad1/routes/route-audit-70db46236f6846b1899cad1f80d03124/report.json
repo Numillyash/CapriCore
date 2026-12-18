@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "sourceCommit": "0b5051edd0dbb6bb22c2ba4464322590920ef124",
+  "environment": "windows-sandbox",
+  "scope": "read-only observation route reachability audit; actual host routing with synthetic ports; no native input or model",
+  "status": "incomplete",
+  "cases": [],
+  "failedStage": "imports",
+  "reason": "audit-runner-failed",
+  "confirmed": 0,
+  "alternateRoutes": 0
+}
