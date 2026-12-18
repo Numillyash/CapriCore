@@ -14,10 +14,10 @@ const files=['host-setup.json','bootstrap.json','progress.json','report.json'];
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const hash40=/^[a-f0-9]{40}$/u,hash64=/^[a-f0-9]{64}$/u;
 const token=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/u;
-const scope='read-only observation route reachability audit; actual host routing with synthetic ports; no native input or model';
-const strings=new Set('sourceCommit environment scope status stage errorType name category reason failedStage'.split(' '));
+const scope='read-only route audit; actual ComputerControl and ComputerAgent; extracted CompanionActions method; inert ports only';
+const strings=new Set('sourceCommit environment scope status stage errorType name category reason failedStage errorCategory companionMethodSha256'.split(' '));
 const numbers=new Set('schema archiveMs archiveBytes nodeCopyMs publicationProtocol elapsedMs exitCode archiveCopy extract confirmed alternateRoutes begin read end bridge vision adapter plan catalog skill authorize'.split(' '));
-const bools=new Set('confirmed closed'.split(' '));
+const bools=new Set('confirmed closed companionMethodExtracted'.split(' '));
 const objects=new Set('timingsMs calls'.split(' '));
 function validate(v,k='',depth=0){
   assert(depth<=8,'depth');
@@ -29,6 +29,8 @@ function validate(v,k='',depth=0){
   assert(typeof v==='string'&&strings.has(k),'string');
   if(k==='scope')assert(v===scope,'scope');
   else if(k==='sourceCommit')assert(hash40.test(v),'hash');
+  else if(k==='companionMethodSha256')assert(hash64.test(v),'method hash');
+  else if(k==='errorCategory')assert(['module-not-found','assertion-failed','syntax-error','unexpected-error'].includes(v),'error category');
   else if(k==='errorType'&&v==='')return;
   else assert(token.test(v),'redaction');
 }
@@ -75,7 +77,7 @@ function collect(dir,expected){
   if(b.status==='finished'&&r){
     assert(r.sourceCommit===expected&&r.schema===1&&r.scope===scope&&r.environment==='windows-sandbox'&&Array.isArray(r.cases)&&r.cases.length<=9&&r.cases.every((x,i)=>x.name===plan[i][0]&&x.category===plan[i][1]),'report provenance');
     assert(r.confirmed===r.cases.filter(c=>c.confirmed===true).length&&r.alternateRoutes===r.cases.filter(c=>c.confirmed===true&&c.category==='alternate-route').length,'counts');
-    if(r.status==='completed-with-findings')assert(r.cases.length===9&&r.cases.every(confirmed)&&r.confirmed===9&&r.alternateRoutes===6,'audit coverage');
+    if(r.status==='completed-with-findings')assert(r.companionMethodExtracted===true&&hash64.test(r.companionMethodSha256??'')&&r.cases.length===9&&r.cases.every(confirmed)&&r.confirmed===9&&r.alternateRoutes===6,'audit coverage');
     assert(p?.stage==='finished'&&p.status===r.status&&({'incomplete':1,'completed-with-findings':2})[r.status]===b.exitCode,'terminal agreement');
   }else if(b.status==='finished'){assert(b.exitCode===1&&!p,'runner failed before report');}
   else {assert(b.exitCode===1,'bootstrap failure');if(r)assert(r.sourceCommit===expected&&r.scope===scope,'partial provenance');}

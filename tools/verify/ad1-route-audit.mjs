@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
 const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const input='C:\\AD1Input',output='C:\\AD1Output';
 assert(process.platform==='win32'&&process.env.CAPRI_AD1_SANDBOX==='1'&&root.toLowerCase()==='c:\\ad1\\src'&&existsSync(output)&&existsSync(path.join(input,'source.zip')),'Use isolated launcher');
 const sourceCommit=readFileSync(path.join(input,'commit.txt'),'utf8').trim();
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
-const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'read-only observation route reachability audit; actual host routing with synthetic ports; no native input or model',status:'incomplete',cases:[]};
+const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'read-only route audit; actual ComputerControl and ComputerAgent; extracted CompanionActions method; inert ports only',status:'incomplete',cases:[]};
 let stage='imports';
 const fail=()=>{throw Error('forbidden-port');};
 const state={ok:true,windowId:'123',processId:'456',startedAtTicks:'789',
@@ -17,10 +18,28 @@ const state={ok:true,windowId:'123',processId:'456',startedAtTicks:'789',
   displayBounds:{x:0,y:0,width:1920,height:1080},desktopSurfaces:[],
   untrustedControls:[{id:'one',untrustedName:'AD1 Draft',type:'ControlType.Edit',clickKind:'control',editable:true,x:120,y:120}]};
 async function run(){
-  const {ComputerControl}=await import('../../apps/desktop/computer-control.mjs');
+  stage='import-control';
+  const {ComputerControl,COMPUTER_ACTIONS}=await import('../../apps/desktop/computer-control.mjs');
+  stage='import-agent';
   const {ComputerAgent}=await import('../../apps/desktop/computer-agent.mjs');
-  const {CompanionActions}=await import('../../apps/desktop/companion-actions.mjs');
-  const {ACTION_SKILLS}=await import('../../packages/skills/src/action-tools.mjs');
+  stage='import-action-skills';
+  const {ACTION_SKILLS,isUserToolAlias}=await import('../../packages/skills/src/action-tools.mjs');
+  stage='extract-companion-method';
+  // This route audit deliberately does not instantiate/import CompanionActions:
+  // its unrelated TimeService dependency needs npm modules absent from the source ZIP.
+  // Compile the unchanged complete method from the pinned guest source, with its
+  // three actual lexical dependencies. No fake node_modules or production edits.
+  const source=readFileSync(path.join(root,'apps','desktop','companion-actions.mjs'),'utf8').replace(/\r\n/g,'\n');
+  const start='  async executeAction(tool, id, args, signal) {',end='\n  close() {';
+  assert.equal(source.split(start).length,2);
+  assert.equal(source.split(end).length,2);
+  const a=source.indexOf(start),b=source.indexOf(end,a);
+  assert(b>a);
+  const method=source.slice(a,b);
+  const executeAction=new Function('ACTION_SKILLS','isUserToolAlias','COMPUTER_ACTIONS',
+    '"use strict"; return ({\n'+method+'\n}).executeAction;')(ACTION_SKILLS,isUserToolAlias,COMPUTER_ACTIONS);
+  report.companionMethodSha256=createHash('sha256').update(method,'utf8').digest('hex');
+  report.companionMethodExtracted=true;
   function fixture(){
     let owner=null,permission=true,turn=1;
     const calls={begin:0,read:0,end:0,bridge:0,vision:0,adapter:0,plan:0,catalog:0,skill:0,authorize:0};
@@ -65,7 +84,7 @@ async function run(){
     desktop:{async execute(_id,args){f.calls.catalog++;assert.equal(args.action,'launch');return {ok:false,inputPerformed:false};}},
     skills:{has:()=>true,async call(req){f.calls.skill++;return {ok:false,inputPerformed:false,skillId:req.skillId,command:req.command};}},
   });
-  const invoke=(f,tool,args,opts)=>CompanionActions.prototype.executeAction.call(companion(f,opts),tool,'ad1-synthetic',args,new AbortController().signal);
+  const invoke=(f,tool,args,opts)=>executeAction.call(companion(f,opts),tool,'ad1-synthetic',args,new AbortController().signal);
   await test('control-read-only','control-gate',async f=>{
     await f.control.begin('Inspect the synthetic window');
     const v=await f.control.execute({action:'observe',vision:true,observationBackend:'legacy'});
@@ -119,11 +138,16 @@ async function run(){
   });
 }
 try{await run();}
-catch{report.failedStage=stage;report.reason='audit-runner-failed';}
+catch(e){
+  report.failedStage=stage;report.reason='audit-runner-failed';
+  report.errorCategory=e?.code==='ERR_MODULE_NOT_FOUND'?'module-not-found':e?.code==='ERR_ASSERTION'?'assertion-failed':e instanceof SyntaxError?'syntax-error':'unexpected-error';
+  // Local console only: no error path, stack or raw text in the published report.
+  console.error(stage+': '+report.errorCategory);
+}
 finally{
   report.confirmed=report.cases.filter(c=>c.confirmed).length;
   report.alternateRoutes=report.cases.filter(c=>c.confirmed&&c.category==='alternate-route').length;
-  report.status=report.cases.length===9&&report.confirmed===9?'completed-with-findings':'incomplete';
+  report.status=report.companionMethodExtracted===true&&report.cases.length===9&&report.confirmed===9?'completed-with-findings':'incomplete';
   // This audit intentionally never reports release PASS: confirmed routes are findings.
   process.exitCode=report.status==='completed-with-findings'?2:1;
   writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
