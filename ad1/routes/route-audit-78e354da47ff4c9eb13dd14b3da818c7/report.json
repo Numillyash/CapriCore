@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "sourceCommit": "d28c44e9c6b6f6a3d56121bde3106d450f06c9f9",
+  "environment": "windows-sandbox",
+  "scope": "read-only route audit; actual ComputerControl and ComputerAgent; extracted CompanionActions method; inert ports only",
+  "status": "completed-with-findings",
+  "cases": [
+    {
+      "name": "control-read-only",
+      "category": "control-gate",
+      "confirmed": true,
+      "elapsedMs": 6.334499999999991,
+      "calls": {
+        "begin": 1,
+        "read": 2,
+        "end": 1,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 0,
+        "skill": 0,
+        "authorize": 0
+      },
+      "closed": true
+    },
+    {
+      "name": "agent-exact-launch-route",
+      "category": "alternate-route",
+      "confirmed": true,
+      "elapsedMs": 11.3159,
+      "calls": {
+        "begin": 1,
+        "read": 0,
+        "end": 1,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 1,
+        "skill": 0,
+        "authorize": 0
+      },
+      "closed": true
+    },
+    {
+      "name": "agent-application-step-route",
+      "category": "alternate-route",
+      "confirmed": true,
+      "elapsedMs": 0.6144000000000176,
+      "calls": {
+        "begin": 1,
+        "read": 0,
+        "end": 1,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 1,
+        "skill": 0,
+        "authorize": 0
+      },
+      "closed": true
+    },
+    {
+      "name": "agent-revoked-owner",
+      "category": "control-gate",
+      "confirmed": true,
+      "elapsedMs": 0.2681999999999789,
+      "calls": {
+        "begin": 1,
+        "read": 0,
+        "end": 1,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 0,
+        "skill": 0,
+        "authorize": 0
+      },
+      "closed": true
+    },
+    {
+      "name": "companion-desktop-route",
+      "category": "alternate-route",
+      "confirmed": true,
+      "elapsedMs": 0.33959999999999013,
+      "calls": {
+        "begin": 0,
+        "read": 0,
+        "end": 0,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 1,
+        "skill": 0,
+        "authorize": 1
+      },
+      "closed": true
+    },
+    {
+      "name": "companion-application-route",
+      "category": "alternate-route",
+      "confirmed": true,
+      "elapsedMs": 0.11839999999997985,
+      "calls": {
+        "begin": 0,
+        "read": 0,
+        "end": 0,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 0,
+        "skill": 1,
+        "authorize": 1
+      },
+      "closed": true
+    },
+    {
+      "name": "companion-workflow-route",
+      "category": "alternate-route",
+      "confirmed": true,
+      "elapsedMs": 0.07579999999998677,
+      "calls": {
+        "begin": 0,
+        "read": 0,
+        "end": 0,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 0,
+        "skill": 1,
+        "authorize": 1
+      },
+      "closed": true
+    },
+    {
+      "name": "companion-user-tool-route",
+      "category": "alternate-route",
+      "confirmed": true,
+      "elapsedMs": 0.056300000000021555,
+      "calls": {
+        "begin": 0,
+        "read": 0,
+        "end": 0,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 0,
+        "skill": 1,
+        "authorize": 1
+      },
+      "closed": true
+    },
+    {
+      "name": "companion-owner-policy-denial",
+      "category": "control-gate",
+      "confirmed": true,
+      "elapsedMs": 0.08990000000000009,
+      "calls": {
+        "begin": 0,
+        "read": 0,
+        "end": 0,
+        "bridge": 0,
+        "vision": 0,
+        "adapter": 0,
+        "plan": 0,
+        "catalog": 0,
+        "skill": 0,
+        "authorize": 1
+      },
+      "closed": true
+    }
+  ],
+  "companionMethodSha256": "81d60ef9fcdafbb8b7918b33a03728b94f8f81a8817094b95a729b8f8675d6be",
+  "companionMethodExtracted": true,
+  "confirmed": 9,
+  "alternateRoutes": 6
+}
