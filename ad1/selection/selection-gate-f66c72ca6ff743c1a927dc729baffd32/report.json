@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "sourceCommit": "6a6fba81f20ec7eebe05b0b29a34dbed30459925",
+  "environment": "windows-sandbox",
+  "scope": "production mode selector and direct ComputerControl injection; native legacy and resident read-only; no input or model",
+  "status": "pass",
+  "phases": [
+    {
+      "name": "unset",
+      "pass": true,
+      "escapeClosed": true,
+      "observeTimesMs": [
+        2081.6067999999996,
+        2037.7840999999999
+      ],
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1047.8139
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1027.2937000000002
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1012.7704000000003
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1020.7273999999998
+        }
+      ],
+      "selectionMs": 0.018200000000433647,
+      "modeSelected": true,
+      "candidateBuilt": false,
+      "beginMs": 511.1147000000001,
+      "publicModeCorrect": true,
+      "modelOverrideDenied": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "stopMs": 4.162800000000061,
+      "bridgeCalls": 4,
+      "visionCalls": 0,
+      "adapterCalls": 2,
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "name": "legacy",
+      "pass": true,
+      "escapeClosed": true,
+      "observeTimesMs": [
+        2038.1139000000003,
+        2065.0332
+      ],
+      "workers": [
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1011.0992000000006
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1023.7939999999999
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1018.9094999999998
+        },
+        {
+          "kind": "legacy",
+          "requests": 1,
+          "replies": 1,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1043.315199999999
+        }
+      ],
+      "selectionMs": 0.03800000000046566,
+      "modeSelected": true,
+      "candidateBuilt": false,
+      "beginMs": 539.0599999999995,
+      "publicModeCorrect": true,
+      "modelOverrideDenied": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "stopMs": 2.2901999999994587,
+      "bridgeCalls": 4,
+      "visionCalls": 0,
+      "adapterCalls": 2,
+      "protocolComplete": true,
+      "providerTruth": true
+    },
+    {
+      "name": "resident-read-only",
+      "pass": true,
+      "escapeClosed": true,
+      "observeTimesMs": [
+        1673.859199999999,
+        406.8683000000019
+      ],
+      "workers": [
+        {
+          "kind": "metadata",
+          "requests": 10,
+          "replies": 10,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 2090.2081999999973
+        },
+        {
+          "kind": "l3",
+          "requests": 4,
+          "replies": 4,
+          "closed": true,
+          "exitCode": 0,
+          "lifetimeMs": 1600.5603999999985
+        }
+      ],
+      "selectionMs": 240.72949999999946,
+      "modeSelected": true,
+      "candidateBuilt": true,
+      "idleDenied": true,
+      "beginMs": 534.7870000000021,
+      "l2Disabled": true,
+      "publicModeCorrect": true,
+      "modelOverrideDenied": true,
+      "readOnlyDenials": 10,
+      "noInputDispatch": true,
+      "escapeExit": null,
+      "closureConfirmed": true,
+      "stopMs": 21.731799999997747,
+      "bridgeCalls": 0,
+      "visionCalls": 0,
+      "adapterCalls": 0,
+      "protocolComplete": true,
+      "providerTruth": true
+    }
+  ],
+  "fixtureClosed": true,
+  "buildTimingMs": {
+    "fixture": 525.2773,
+    "stock": 584.2159,
+    "total": 584.2631
+  },
+  "buildResults": {
+    "stock": "fulfilled",
+    "fixture": "fulfilled"
+  },
+  "preflight": {
+    "unset": true,
+    "explicitLegacy": true,
+    "invalidModesRejected": 3,
+    "nonWindowsDenied": true,
+    "buildFailureDenied": true
+  },
+  "candidateSha256": "083660f382f2a1c0a2b54bb88bd1dad0f08c1039bb2f8171286aa31e9f96b3d2",
+  "fixtureExit": 0
+}
