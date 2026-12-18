@@ -1,0 +1,377 @@
+{
+  "schema": 1,
+  "sourceCommit": "037399085114282bf524f8ec5365fa7c27f0b7ec",
+  "environment": "windows-sandbox",
+  "scope": "paired application observation replay; actual production selector; synthetic Edge and Code; no input or model",
+  "status": "pass",
+  "requestedProvider": "all",
+  "cases": [
+    {
+      "app": "edge",
+      "pass": true,
+      "status": "collected",
+      "phases": [
+        {
+          "mode": "legacy",
+          "status": "collected",
+          "pass": true,
+          "escapeClosed": true,
+          "observations": [
+            {
+              "observeMs": 3192.2111000000004,
+              "inspectMs": 567.8351999999995,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 36,
+              "truncated": false,
+              "button": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 8,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 4,
+                "confirmed": true
+              }
+            },
+            {
+              "observeMs": 3203.3799,
+              "inspectMs": 395.0528999999988,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 36,
+              "truncated": false,
+              "button": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 8,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 4,
+                "confirmed": true
+              }
+            }
+          ],
+          "workers": [
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 1655.3783999999996
+            },
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 1525.1242000000002
+            },
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 1719.9393
+            },
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 1476.3642
+            }
+          ],
+          "selectionMs": 0.11569999999937863,
+          "escapeExit": null,
+          "closureConfirmed": true,
+          "bridgeCalls": 4,
+          "adapterCalls": 2,
+          "visionCalls": 0,
+          "forbiddenDispatches": 0,
+          "protocolComplete": true
+        },
+        {
+          "mode": "resident-read-only",
+          "status": "collected",
+          "pass": true,
+          "escapeClosed": true,
+          "observations": [
+            {
+              "observeMs": 2671.7309000000023,
+              "inspectMs": 373.113400000002,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 36,
+              "truncated": false,
+              "button": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 8,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 4,
+                "confirmed": true
+              }
+            },
+            {
+              "observeMs": 860.5786000000007,
+              "inspectMs": 401.1025000000009,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 36,
+              "truncated": false,
+              "button": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 8,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 4,
+                "confirmed": true
+              }
+            }
+          ],
+          "workers": [
+            {
+              "kind": "metadata",
+              "requests": 10,
+              "replies": 10,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 4322.8319999999985
+            },
+            {
+              "kind": "l3",
+              "requests": 4,
+              "replies": 4,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 3650.977600000002
+            }
+          ],
+          "selectionMs": 313.2350999999999,
+          "candidateSha256": "1f46844068cdff871b6d8043693227f30234c723a68cc30458c997030936b247",
+          "escapeExit": null,
+          "closureConfirmed": true,
+          "bridgeCalls": 0,
+          "adapterCalls": 0,
+          "visionCalls": 0,
+          "forbiddenDispatches": 0,
+          "protocolComplete": true
+        }
+      ],
+      "armWait": {
+        "unowned": 4,
+        "ownedWithoutFixtureTitle": 1
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 3014.1233,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    },
+    {
+      "app": "code",
+      "pass": true,
+      "status": "collected",
+      "phases": [
+        {
+          "mode": "resident-read-only",
+          "status": "collected",
+          "pass": true,
+          "escapeClosed": true,
+          "observations": [
+            {
+              "observeMs": 3230.7757999999994,
+              "inspectMs": 1260.7767000000022,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 107,
+              "truncated": false,
+              "button": {
+                "selected": 46,
+                "independentMatches": 27,
+                "ground": 27,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 1,
+                "confirmed": true
+              }
+            },
+            {
+              "observeMs": 1853.6059999999998,
+              "inspectMs": 1015.6929999999993,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 107,
+              "truncated": false,
+              "button": {
+                "selected": 46,
+                "independentMatches": 27,
+                "ground": 27,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 1,
+                "confirmed": true
+              }
+            }
+          ],
+          "workers": [
+            {
+              "kind": "metadata",
+              "requests": 10,
+              "replies": 10,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 7375.2363000000005
+            },
+            {
+              "kind": "l3",
+              "requests": 4,
+              "replies": 4,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 6853.9172000000035
+            }
+          ],
+          "selectionMs": 353.6175000000003,
+          "candidateSha256": "fe8e00d2f7bbcee69e8ac27cc8a0169a9a1e24dbf457305a3fc5372edc5b251c",
+          "escapeExit": null,
+          "closureConfirmed": true,
+          "bridgeCalls": 0,
+          "adapterCalls": 0,
+          "visionCalls": 0,
+          "forbiddenDispatches": 0,
+          "protocolComplete": true
+        },
+        {
+          "mode": "legacy",
+          "status": "collected",
+          "pass": true,
+          "escapeClosed": true,
+          "observations": [
+            {
+              "observeMs": 5313.303099999997,
+              "inspectMs": 975.1831999999995,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 107,
+              "truncated": false,
+              "button": {
+                "selected": 46,
+                "independentMatches": 27,
+                "ground": 27,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 1,
+                "confirmed": true
+              }
+            },
+            {
+              "observeMs": 5470.4856,
+              "inspectMs": 981.7262000000046,
+              "titleConfirmed": true,
+              "inspectorComplete": true,
+              "controls": 107,
+              "truncated": false,
+              "button": {
+                "selected": 46,
+                "independentMatches": 27,
+                "ground": 27,
+                "confirmed": true
+              },
+              "edit": {
+                "selected": 1,
+                "independentMatches": 1,
+                "ground": 1,
+                "confirmed": true
+              }
+            }
+          ],
+          "workers": [
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 2663.8868999999977
+            },
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 2640.868199999997
+            },
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 2751.9589999999953
+            },
+            {
+              "kind": "legacy",
+              "requests": 1,
+              "replies": 1,
+              "closed": true,
+              "exitCode": 0,
+              "lifetimeMs": 2710.1466999999975
+            }
+          ],
+          "selectionMs": 0.01269999999931315,
+          "escapeExit": null,
+          "closureConfirmed": true,
+          "bridgeCalls": 4,
+          "adapterCalls": 2,
+          "visionCalls": 0,
+          "forbiddenDispatches": 0,
+          "protocolComplete": true
+        }
+      ],
+      "armWait": {
+        "unowned": 0,
+        "ownedWithoutFixtureTitle": 9
+      },
+      "fixtureTitleVerified": true,
+      "settleElapsedMs": 3008.2331000000013,
+      "jobEmpty": true,
+      "guardClosed": true,
+      "guardExit": 0
+    }
+  ],
+  "buildMs": 578.7841000000001,
+  "buildResults": {
+    "stock": "fulfilled",
+    "guard": "fulfilled"
+  }
+}

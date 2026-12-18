@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "sourceCommit": "037399085114282bf524f8ec5365fa7c27f0b7ec",
+  "run": "replay-7872b76116084e008716d21bf5281620",
+  "files": {
+    "host-setup.json": {
+      "bytes": 926,
+      "sha256": "0e531ebb56e8e88396a2bb35df17ebd34caa1170d1aa94d179785fd997bd08d6"
+    },
+    "bootstrap.json": {
+      "bytes": 309,
+      "sha256": "fb6d1a17ff7bbe5478290cec1ee66d716fbcf388d30db0afd57473834b6e3833"
+    },
+    "progress.json": {
+      "bytes": 37,
+      "sha256": "d397e82d9d176fbeb979448bc0355a001b5542734fc262312e93e4f5c881ffa7"
+    },
+    "report.json": {
+      "bytes": 10853,
+      "sha256": "c07ce03d20aa8c3f9c5bca85a2855e938750114425ac3619bc3e97d6fa7b2d7a"
+    }
+  }
+}
