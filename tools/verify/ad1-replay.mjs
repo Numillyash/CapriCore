@@ -30,11 +30,10 @@ assert(['all','code','edge'].includes(requestedProvider),'Invalid provider scope
 assert(/^[a-f0-9]{40}$/.test(sourceCommit));
 const report={schema:1,sourceCommit,environment:'windows-sandbox',scope:'paired application observation replay; actual production selector; synthetic Edge and Code; no input or model',status:'incomplete',requestedProvider,cases:[]};
 const exec=promisify(execFile),aborter=new AbortController(),signal=aborter.signal;
-const policy={maxAgeMs:30000,maxReads:250,faultBaseMs:250,maxBackoffMs:4000,historyLimit:64};
 const nativeSpawn=spawn,candidateRoot=path.join(root,'.runtime','resident-observation');
-let lane=null,candidateExe=null,legacyExe=null,catalog=null,legacyDispatch=false,legacyClosures=[],escapeClosure=null,bridgeCalls=0,adapterCalls=0,visionCalls=0,telemetryBad=false,acceptedAt=null;
+let lane=null,candidateExe=null,legacyExe=null,catalog=null,legacyDispatch=false,legacyClosures=[],escapeClosure=null,bridgeCalls=0,adapterCalls=0,visionCalls=0,telemetryBad=false;
 const stamp=()=>performance.now();
-let stage='build',receipt,exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,evidenceCounts,rawSecond,backend,owner,control,armed=false,forbiddenDispatches=0;
+let stage='build',exe,escape,guard,guardClosed,guardExit,guardClosure,pending,identity,records,frames,rawSecond,backend,control,armed=false,forbiddenDispatches=0;
 const check=(condition,code)=>{if(!condition)throw Object.assign(Error(code),{safeCode:code});};
 const allowed=()=>armed&&!guardClosed&&!signal.aborted;
 function fail(code){if(!signal.aborted){report.firstAbort={stage,reason:code};aborter.abort(Error(code));}if(pending){pending.reject(Error(code));pending=null;}}
@@ -79,16 +78,15 @@ function checkedMetadata(value,hostPid,expected){
 }
 
 function spawnMeasured(file,args,opts){
-  check(lane&&allowed(),'spawn-outside-lane');
-  check(file===candidateExe&&lane.mode==='resident-read-only','candidate-executable');
   const kind=args[0]==='--metadata-event'?'metadata':'l3';
-  check(kind==='metadata'?args.length===2&&args[1]===String(process.pid):args.length===5&&args[0]===identity.windowId&&args[1]===identity.processId&&args[2]===identity.startedAtTicks,'worker-owner');
-  check(!records.some(w=>w.kind===kind&&!w.closed),'overlapping-worker');
+  dispatchGate(lane&&allowed()&&file===candidateExe&&lane.mode==='resident-read-only','candidate-executable');
+  dispatchGate(kind==='metadata'?args.length===2&&args[1]===String(process.pid):args.length===5&&args[0]===identity.windowId&&args[1]===identity.processId&&args[2]===identity.startedAtTicks,'worker-owner');
+  dispatchGate(!records.some(w=>w.kind===kind&&!w.closed),'overlapping-worker');
   const at=stamp(),child=nativeSpawn(file,args,opts),row={kind,requests:0,replies:0,closed:false,exitCode:null};records.push(row);
   const write=child.stdin.write.bind(child.stdin);
   child.stdin.write=(...a)=>{row.requests++;return write(...a);};
   child.once('close',code=>{row.closed=true;row.exitCode=code;row.lifetimeMs=stamp()-at;
-    if(acceptedAt!==null)row.closedSinceAcceptedMs=stamp()-acceptedAt;});
+});
   let buffered='';
   child.stdout.on('data',chunk=>{
     buffered+=typeof chunk==='string'?chunk:chunk.toString('utf8');
@@ -117,9 +115,12 @@ function validateNative(v){
   check(v?.ok===true&&v.windowId===identity.windowId&&v.processId===identity.processId&&v.startedAtTicks===identity.startedAtTicks&&Array.isArray(v.untrustedControls)&&!Object.hasOwn(v,'l2Evidence'),'native-contract');
   rawSecond=v;return v;
 }
+function dispatchGate(ok,reason){
+  if(!ok){forbiddenDispatches++;fail(reason);check(false,reason);}
+}
 function dispatch(file,args,opts){
   if(file===candidateExe)return spawnMeasured(file,args,opts);
-  check(allowed()&&lane&&lane.mode!=='resident-read-only'&&legacyDispatch&&file===legacyExe&&Array.isArray(args)&&args.length===0,'unexpected-native-spawn');
+  dispatchGate(allowed()&&lane&&lane.mode!=='resident-read-only'&&legacyDispatch&&file===legacyExe&&Array.isArray(args)&&args.length===0,'unexpected-native-spawn');
   const at=stamp(),child=nativeSpawn(file,args,opts),row={kind:'legacy',requests:0,replies:0,closed:false,exitCode:null};records.push(row);
   const end=child.stdin.end.bind(child.stdin);
   child.stdin.end=(...a)=>{row.requests++;return end(...a);};
@@ -183,7 +184,7 @@ function evaluate(app,v,raw,inspected){
 async function runPhase(app,mode,row){
   stage=app+'-'+mode;
   lane={mode,status:'incomplete',pass:false,escapeClosed:false,observations:[],workers:[]};row.phases.push(lane);
-  records=lane.workers;frames=[];legacyClosures=[];escapeClosure=null;rawSecond=null;bridgeCalls=0;adapterCalls=0;visionCalls=0;telemetryBad=false;backend=null;
+  records=lane.workers;frames=[];legacyClosures=[];escapeClosure=null;rawSecond=null;bridgeCalls=0;adapterCalls=0;visionCalls=0;telemetryBad=false;forbiddenDispatches=0;backend=null;
   const resident=mode==='resident-read-only';
   try{
     await proof();
@@ -214,21 +215,21 @@ async function runPhase(app,mode,row){
       check(v.ok===true&&v.window.windowId===identity.windowId&&v.visionStatus==='not_requested'&&rawSecond,'observe-contract');
       check(resident?v.readOnly===true&&control.session.target===null&&v.targets.every(t=>!Object.hasOwn(t,'targetId')&&!Object.hasOwn(t,'clickKind')):v.readOnly===undefined&&!!control.session.target,'public-mode');
       const inspectAt=stamp();const inspected=await command('inspect-identity',10000);await proof();
-      lane.observations.push({observeMs,inspectMs:stamp()-inspectAt,...evaluate(app,v,rawSecond,inspected)});
+      lane.observations.push({observeMs,inspectMs:stamp()-inspectAt,...evaluate(app,v,rawSecond,inspected),...(inspected.kind==='inspect-error'?{inspectFailure:{stage:inspected.stage,error:inspected.error}}:{})});
     }
     lane.status='collected';
   }catch(e){lane.reason=e.safeCode??(signal.aborted?'cancelled':code(e));}
   finally{
     try{await endControl();}catch{lane.backendCleanupFailed=true;}
-    lane.bridgeCalls=bridgeCalls;lane.adapterCalls=adapterCalls;lane.visionCalls=visionCalls;
+    lane.bridgeCalls=bridgeCalls;lane.adapterCalls=adapterCalls;lane.visionCalls=visionCalls;lane.forbiddenDispatches=forbiddenDispatches;
     const count=k=>records.filter(w=>w.kind===k).length,requests=k=>records.filter(w=>w.kind===k).reduce((s,w)=>s+w.requests,0);
-    lane.protocolComplete=!telemetryBad&&lane.observations.length===2&&lane.closureConfirmed===true&&visionCalls===0&&records.every(w=>w.closed&&w.exitCode===0&&w.requests===w.replies)&&
+    lane.protocolComplete=!telemetryBad&&lane.observations.length===2&&lane.closureConfirmed===true&&visionCalls===0&&forbiddenDispatches===0&&records.every(w=>w.closed&&w.exitCode===0&&w.requests===w.replies)&&
       (resident?records.length===2&&count('metadata')===1&&count('l3')===1&&requests('metadata')===10&&requests('l3')===4&&frames.length===10&&frames.every(f=>f.generation===frames[0].generation&&f.epoch===frames[0].epoch)&&bridgeCalls===0&&adapterCalls===0:
         records.length===4&&count('legacy')===4&&requests('legacy')===4&&bridgeCalls===4&&adapterCalls===2);
     lane.pass=lane.status==='collected'&&lane.protocolComplete&&lane.observations.every(o=>o.titleConfirmed&&o.inspectorComplete&&o.button.confirmed&&o.edit.confirmed);
     console.log(stage+' '+(lane.pass?'PASS':lane.reason??'FINDING'));
   }
-  return lane.closureConfirmed===true&&!lane.backendCleanupFailed&&records.every(w=>w.closed)&&!signal.aborted;
+  return lane.closureConfirmed===true&&!lane.backendCleanupFailed&&records.every(w=>w.closed)&&forbiddenDispatches===0&&!signal.aborted;
 }
 async function runApp(app){
   const row={app,pass:false,status:'incomplete',phases:[]};report.cases.push(row);

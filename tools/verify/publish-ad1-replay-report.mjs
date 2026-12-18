@@ -75,7 +75,7 @@ function readyDirectory(dir){
 function phasePass(x,mode){
   const resident=mode==='resident-read-only',w=x.workers??[];
   const count=k=>w.filter(a=>a.kind===k).length,requests=k=>w.filter(a=>a.kind===k).reduce((s,a)=>s+a.requests,0);
-  return x.mode===mode&&x.pass===true&&x.protocolComplete===true&&x.closureConfirmed===true&&x.escapeClosed===true&&x.visionCalls===0&&
+  return x.mode===mode&&x.pass===true&&x.protocolComplete===true&&x.closureConfirmed===true&&x.escapeClosed===true&&x.visionCalls===0&&x.forbiddenDispatches===0&&
     x.observations?.length===2&&x.observations.every(o=>o.titleConfirmed===true&&o.inspectorComplete===true&&o.truncated===false&&[o.button,o.edit].every(t=>t?.confirmed===true&&t.independentMatches>0&&t.selected>=t.independentMatches&&t.ground>=t.independentMatches))&&
     w.every(a=>a.closed===true&&a.exitCode===0&&a.requests===a.replies)&&
     (resident?w.length===2&&count('metadata')===1&&count('l3')===1&&requests('metadata')===10&&requests('l3')===4&&x.bridgeCalls===0&&x.adapterCalls===0&&hash64.test(x.candidateSha256??''):
@@ -178,7 +178,7 @@ async function main(){
 }
 if(process.argv[2]==='--self-test'){
   const t={selected:1,independentMatches:1,ground:1,confirmed:true},o={observeMs:400,inspectMs:800,titleConfirmed:true,inspectorComplete:true,truncated:false,controls:20,button:t,edit:t};
-  const x={mode:'resident-read-only',pass:true,protocolComplete:true,closureConfirmed:true,escapeClosed:true,escapeExit:null,visionCalls:0,bridgeCalls:0,adapterCalls:0,candidateSha256:'a'.repeat(64),observations:[o,o],workers:[{kind:'metadata',requests:10,replies:10,closed:true,exitCode:0},{kind:'l3',requests:4,replies:4,closed:true,exitCode:0}]};
+  const x={mode:'resident-read-only',pass:true,protocolComplete:true,closureConfirmed:true,escapeClosed:true,escapeExit:null,visionCalls:0,bridgeCalls:0,adapterCalls:0,forbiddenDispatches:0,candidateSha256:'a'.repeat(64),observations:[o,o],workers:[{kind:'metadata',requests:10,replies:10,closed:true,exitCode:0},{kind:'l3',requests:4,replies:4,closed:true,exitCode:0}]};
   validate({schema:1,scope,status:'incomplete',cases:[{app:'edge',phases:[x]}]});
   assert(phasePass(x,'resident-read-only'));assert(!phasePass({...x,bridgeCalls:1},'resident-read-only'));assert(!phasePass({...x,observations:[o,{...o,inspectorComplete:false}]},'resident-read-only'));
   for(const v of [{rawPayload:'secret'},{reason:'C:\\Users\\someone'},{sourceCommit:'wrong'}])assert.throws(()=>validate(v));
