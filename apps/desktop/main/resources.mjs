@@ -104,6 +104,7 @@ const rendererFiles = [
   'signal-fx.mjs',
   'bill-visuals.mjs',
   'bill-transformations.mjs',
+  'bill-idle.mjs',
   'glitch-settings.mjs',
   'interface-theme.mjs',
   'panel-frames.mjs',

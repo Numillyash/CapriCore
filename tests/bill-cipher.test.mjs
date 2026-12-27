@@ -58,6 +58,8 @@ test('Bill installs offline, persists with his own persona, and renders eight po
   assert.equal(painter.status, 200);
   const transforms = await resourceResponse({ url: 'capri://desktop/bill-transformations.mjs', method: 'GET' }, resources);
   assert.equal(transforms.status, 200);
+  const dance = await resourceResponse({ url: 'capri://desktop/bill-idle.mjs', method: 'GET' }, resources);
+  assert.equal(dance.status, 200);
   const urls = [entry.previewUrl, 'capri://desktop/mannequin-wave.webp',
     ...avatar.catalog.frames.map(frame => frame.url)];
   for (const url of urls) {
@@ -387,8 +389,15 @@ test('Bill selects the five short and five long effects with an 80/20 split', ()
   };
   const draws = [0, .2, .4, .6, .8];
   assert.deepEqual(draws.map(x => pick(.2, x)), ['fracture', 'static', 'echo', 'pixels', 'scan']);
-  assert.deepEqual(draws.map(x => pick(.1999, x, 'pose-sit-floor')),
+  assert.deepEqual([0, .25, .5, .75, .96].map(x => pick(.1999, x, 'pose-sit-floor')),
     ['spectrum', 'arms', 'cosmos', 'eyes', 'cascade']);
+  // 1 in 21 long draws, or 1 in 105 of all scheduled glitches.
+  let cascades = 0;
+  for (let i = 0; i < 2100; i++) {
+    if (pick(.1, (i + .5) / 2100) === 'cascade') cascades++;
+  }
+  assert.equal(cascades, 100);
+  assert.equal(billPreviewBurst('cascade', 0, 1, 'neutral').variant, 'cascade');
   for (const variant of variants) {
     billFracture(null, null, { variant, seed: 1, strength: 1 }, true);
     billFracture(null, null, { variant, seed: 1, strength: 0 });
@@ -629,5 +638,34 @@ test('Ceiling flames point down and stay inside the sprite throughout ignition a
       assert.equal(stack.length, 0);
     }
     assert.ok(flames > 100);
+  }
+});
+
+import { createBillIdle, caneDuration } from '../apps/desktop/renderer/bill-idle.mjs';
+
+test('Bill idle has its own schedule and survives frequent background glitches', () => {
+  const idle = createBillIdle(() => 0);
+  const sample = (ms, busy = false) => idle.sample(ms, 'neutral', true, busy);
+  for (let ms = 0; ms <= 30000; ms += 1000)
+    assert.equal(sample(ms, ms % 10000 === 0), null);
+  assert.equal(sample(31000), 0);
+  assert.equal(idle.playing, true);
+  assert.equal(sample(31000 + caneDuration - 1), caneDuration - 1);
+  assert.equal(sample(31000 + caneDuration), null);
+  assert.equal(idle.playing, false);
+  assert.equal(sample(69000), 0);
+  assert.equal(sample(70000, true), null);
+  assert.equal(idle.playing, false);
+});
+
+test('Bill dance runs without glitches and resets on interaction, sleep or docking', () => {
+  for (const [pose, available] of [['neutral', false], ['pose-sleep', true], ['pose-sit-floor', true]]) {
+    const idle = createBillIdle(() => .5);
+    assert.equal(idle.sample(0, 'neutral', true), null);
+    assert.equal(idle.sample(45000, 'neutral', true), 0);
+    assert.equal(idle.sample(45500, pose, available), null);
+    assert.equal(idle.playing, false);
+    assert.equal(idle.sample(46000, 'neutral', true), null);
+    assert.equal(idle.sample(91000, 'neutral', true), 0);
   }
 });

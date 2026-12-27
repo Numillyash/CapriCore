@@ -139,6 +139,20 @@ try {
   await gallery.locator('[data-gallery-item="neutral"]').click();
   assert.equal(await poster.evaluate(img => img.style.filter), '');
   console.log('PASS Settings guide, gallery thumbnail and full pose');
+  await gallery.locator('[data-gallery-category="animations"]').click();
+  const dance = gallery.locator('[data-gallery-item="bill-cane-dance"]');
+  await dance.click();
+  if (await settings.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    console.log('SKIP cane dance playback (system reduced motion)');
+  } else {
+    const canvas = gallery.locator('.avatar-gallery-canvas');
+    await canvas.waitFor({ state: 'visible', timeout: 5000 });
+    const first = await canvas.evaluate(el => el.toDataURL());
+    await settings.waitForTimeout(700);
+    assert.notEqual(await canvas.evaluate(el => el.toDataURL()) === first, true, 'Cane dance stalled');
+    await gallery.locator('#avatar-gallery-play').click();
+    console.log('PASS Bill independent cane dance in gallery');
+  }
   await settings.locator('[data-section="appearance"]').click();
   const manual = settings.locator('#bill-preview[open]');
   await page.evaluate(() => {

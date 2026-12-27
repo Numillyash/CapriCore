@@ -2230,7 +2230,7 @@ const cameraPublisher = new CameraFramePublisher({
 });
 window.addEventListener('pagehide', () => cameraPublisher.stop(), { once: true });
 let billExpression, billTouchReaction, billVisuals, billLoading, nextBillGlitch;
-let activeBillBurst = null, composeBill, billTexture;
+let activeBillBurst = null, composeBill, billTexture, billIdle;
 function setBillTexture(texture) {
   if (texture === billTexture) return;
   billTexture?.remove();
@@ -2242,6 +2242,7 @@ function setBillTexture(texture) {
 function loadBillVisuals() {
   billLoading ??= import('./bill-visuals.mjs').then(module => {
     nextBillGlitch = module.billGlitchSequence();
+    billIdle = module.createBillIdle();
     billVisuals = module;
     document.body.dataset.billVisuals = 'ready';
     signalFx?.invalidate();
@@ -4571,6 +4572,7 @@ signalFx.prepareCharacter = (reduced, visible) => {
   const { billMood, billFrame } = billVisuals;
   if (!visible || !billArt(sprite.src) || portraitWave.image || presence.sleeping) {
     activeBillBurst = null;
+    billIdle.reset();
     setBillTexture(null);
     return billArt(sprite.src);
   }
@@ -4584,14 +4586,18 @@ signalFx.prepareCharacter = (reduced, visible) => {
     blocked || (!activeBillBurst?.manual && (!settings.glitchEnabled || !settings.glitchStrength)));
   if (!frame) activeBillBurst = null;
   composeBill ??= billVisuals.billPortraitTexture();
-  setBillTexture(composeBill(sprite, id, mood, frame));
+  const idleTime = billIdle.sample(performance.now(), id,
+    !reduced && !document.hidden && meshDialogueMode() === 'idle' && !presence.interacting &&
+    !reaction && !headpat.expression && !billTouchReaction && !musicAnimationReady(musicState),
+    Boolean(frame));
+  setBillTexture(composeBill(sprite, id, mood, frame, idleTime));
   return true;
 };
 signalFx.onGlitch = (value) => {
   const pose = renderedFrame?.id ?? 'neutral';
   if (billVisuals && billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached') {
     const { billFrame, billBurst } = billVisuals;
-    if (!billFrame(activeBillBurst, value.start, pose))
+    if (!billIdle.playing && !billFrame(activeBillBurst, value.start, pose))
       activeBillBurst = billBurst(nextBillGlitch(pose), value.start, value.settings.glitchStrength / 100, pose);
   } else {
     activeBillBurst = null;
@@ -4817,6 +4823,7 @@ async function activateCharacterScene(epoch, attempt) {
     document.getElementById('bill-preview')?.close();
     setBillTexture(null);
     composeBill = null;
+    billIdle?.reset();
     activeBillBurst = null;
     frameImages = decodedImages = director = renderedFrame = null;
     frameCatalog.clear();

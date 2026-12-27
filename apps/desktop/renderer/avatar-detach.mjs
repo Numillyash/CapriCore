@@ -39,6 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
+import { createBillIdle, paintCaneDance } from './bill-idle.mjs';
 import { billPreviewBurst, billMotionAllowed, billArmMask, billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billBurst, billFrame, billStep } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
@@ -751,6 +752,52 @@ Object.assign(billLid.style, {
 portrait.append(billLid);
 let rageLayer;
 let billCursor, fractureLayer, fractureTimer, lidMood, lidPose, activeVariant;
+// The idle clock has no dependency on the signal/glitch settings.
+const billIdle = createBillIdle();
+let idleTimer, idleLayer;
+function stopBillDance() {
+  billIdle.reset();
+  if (idleLayer && !idleLayer.hidden) {
+    idleLayer.hidden = true;
+    portrait.style.visibility = '';
+  }
+}
+function scheduleBillIdle(url) {
+  clearTimeout(idleTimer);
+  stopBillDance();
+  if (!billArt(url) || frameIdFor(url) !== 'neutral') return;
+  const tick = () => {
+    if (url !== parkedImage.src || !parkedImage.isConnected) return stopBillDance();
+    const available = !document.hidden && !parked.hidden && !motionPreference.matches &&
+      document.body.dataset.presentation !== 'dialogue' && !sleeping && !meshSpeaking &&
+      meshMode === 'idle' && !flight && !prepared && !musicDragging && !musicAnimationReady(music) &&
+      !surface.active && !wave.image && !pat.expression && !tapReaction.active &&
+      parkedImage.complete && parkedImage.naturalWidth > 0;
+    const time = billIdle.sample(performance.now(), 'neutral', available, Boolean(activeVariant));
+    if (time !== null) {
+      if (!idleLayer) {
+        idleLayer = document.createElement('canvas');
+        idleLayer.width = idleLayer.height = 512;
+        Object.assign(idleLayer.style, {
+          position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none',
+          visibility: 'visible',
+        });
+        portrait.append(idleLayer);
+      }
+      const ctx = idleLayer.getContext('2d');
+      ctx.clearRect(0, 0, 512, 512);
+      paintCaneDance(ctx, parkedImage, time, 512);
+      portrait.style.visibility = 'hidden';
+      idleLayer.hidden = false;
+    } else if (idleLayer && !idleLayer.hidden) {
+      idleLayer.hidden = true;
+      portrait.style.visibility = '';
+    }
+    idleTimer = setTimeout(tick, time === null ? 500 : 1000 / 30);
+  };
+  idleTimer = setTimeout(tick, 500);
+}
+
 function clearFracture() {
   clearTimeout(fractureTimer);
   billArmMask(parkedImage, false);
@@ -765,7 +812,8 @@ function clearFracture() {
 }
 
 function billGlitch({ timestamp, strength, billVariant, billOrder }) {
-  if (!billVariant && activeVariant) return;
+  if (!billVariant && (activeVariant || billIdle.playing)) return;
+  if (billIdle.playing) stopBillDance();
   clearFracture();
   const url = parkedImage.src;
   if (!billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
@@ -866,6 +914,7 @@ function alignBill(url) {
 }
 
 function showPose(url, dock) {
+  scheduleBillIdle(url);
   clearFracture();
   alignBill(url);
   if (johnnyTeleportSprite(url)) {
@@ -1430,6 +1479,7 @@ function setStatus(value) {
   const wasSleeping = sleeping;
   sleeping = value?.sleeping === true;
   if (billArt(parkedImage.src)) {
+    if (sleeping || meshSpeaking || meshMode !== 'idle') stopBillDance();
     if (sleeping) clearFracture();
     alignBill(parkedImage.src);
   }

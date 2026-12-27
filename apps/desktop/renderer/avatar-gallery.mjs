@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { drawSantaHat, santaPoster, SantaTexture, watchSantaHat } from './new-year/santa.mjs';
-import { billPoseFilter } from '../bill-layout.mjs';
+import { billArt, billPoseFilter } from '../bill-layout.mjs';
 import { avatarPoseSegments } from '../avatar-pose-motion.mjs';
 import { drawAvatarSway } from './avatar-sway-paint.mjs';
 import {
@@ -122,6 +122,8 @@ export function galleryEntries({ frames = [], clips = [], defaultId = 'neutral',
       add(id, title, 'frames', cover.id, { detail: true, sequence, effect });
     }
   };
+  if (billArt(byId.get(defaultId)?.url))
+    add('bill-cane-dance', 'Cane dance', 'bill-idle', defaultId);
   clips.forEach(addClip);
   if (clips.length) {
     add('wave', 'Wave hello', 'wave', defaultId);
@@ -544,6 +546,7 @@ export class AvatarGallery {
   }
 
   title(value) {
+    if (value === 'Cane dance') return this.ui.language?.startsWith('ru') ? 'Танец с тростью' : value;
     if (value.startsWith('Music listening · '))
       return this.ui.text('Music listening') + ' · ' + this.ui.text(value.slice('Music listening · '.length));
     return value.startsWith('Sway · ')
@@ -711,6 +714,10 @@ export class AvatarGallery {
   }
 
   async timeline(entry, source) {
+    if (entry.kind === 'bill-idle') {
+      const { caneDuration, paintCaneDance } = await import('./bill-idle.mjs');
+      return { duration: caneDuration, paint: (ctx, time) => paintCaneDance(ctx, source, time, resolution) };
+    }
     const key = artKeyForImage(source);
     const decorate = (image) => this.mannequin || this.characterId !== 'capri'
       ? image : new SantaTexture().compose(image, entry.poster.id);

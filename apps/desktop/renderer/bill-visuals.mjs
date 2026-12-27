@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import config from '../bill-cipher.visuals.json' with { type: 'json' };
 import { billEye } from '../bill-layout.mjs';
+import { paintCaneDance } from './bill-idle.mjs';
+export { createBillIdle } from './bill-idle.mjs';
 import { drawTransformation } from './bill-transformations.mjs';
 import { signalRandom } from './presence-model.mjs';
 
@@ -14,7 +16,13 @@ export function billGlitchSequence(random = Math.random) {
     const group = random() < g.longChance ? 'long' : 'short';
     const choices = billEffects.filter(([, effect]) =>
       effect.group === group && (!effect.poses || effect.poses.includes(pose)));
-    return choices[Math.floor(random() * choices.length)]?.[0] ?? 'fracture';
+    const total = choices.reduce((sum, [, effect]) => sum + (effect.weight ?? 1), 0);
+    let draw = random() * total;
+    for (const [id, effect] of choices) {
+      draw -= effect.weight ?? 1;
+      if (draw < 0) return id;
+    }
+    return 'fracture';
   };
 }
 
@@ -458,15 +466,19 @@ export function billPortraitTexture() {
   const rect = { x: 0, y: 0, width: canvas.width, height: canvas.height };
   const ctx = canvas.getContext('2d');
   let last;
-  return (sprite, id, mood, frame) => {
+  return (sprite, id, mood, frame, idleTime = null) => {
     if (!mood || !sprite.complete || !sprite.naturalWidth) return null;
     const key = sprite.src + '|' + id;
-    if (!frame && last?.key === key && last.mood === mood) return canvas;
+    if (idleTime === null && !frame && last?.key === key && last.mood === mood) return canvas;
     ctx.clearRect(0, 0, rect.width, rect.height);
-    paintBillBase(ctx, sprite, rect, frame?.variant === 'arms' && !g.variants.arms.extraArms[id]);
-    drawBillPortrait(ctx, sprite, rect, id, mood, frame ?? { strength: 0 }, false);
+    if (idleTime !== null) {
+      paintCaneDance(ctx, sprite, idleTime, rect.width);
+    } else {
+      paintBillBase(ctx, sprite, rect, frame?.variant === 'arms' && !g.variants.arms.extraArms[id]);
+      drawBillPortrait(ctx, sprite, rect, id, mood, frame ?? { strength: 0 }, false);
+    }
     canvas.avatarTextureRevision = (canvas.avatarTextureRevision ?? 0) + 1;
-    last = frame ? null : { key, mood };
+    last = frame || idleTime !== null ? null : { key, mood };
     return canvas;
   };
 }

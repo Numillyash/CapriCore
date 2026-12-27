@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
   "characterId": "bill-cipher",
+  "idle": {
+    "enabled": true, "minDelayMs": 30000, "maxDelayMs": 60000,
+    "caneDance": { "durationMs": 8000, "poses": ["neutral"] }
+  },
   "touch": {
     "durationMs": 1100, "neutral": "surprised", "curious": "concerned",
     "affectionate": "happy", "boundary": "annoyed"
@@ -49,7 +53,7 @@
       "cosmos": { "group": "long", "durationMs": 2100 },
       "eyes": { "group": "long", "durationMs": 2400 },
       "cascade": {
-        "group": "long", "durationMs": 7700, "frameMs": 50, "introFrames": 15,
+        "group": "long", "weight": 0.2, "durationMs": 7700, "frameMs": 50, "introFrames": 15,
         "forms": [
           { "id": "red", "frames": 26, "transition": 6 },
           { "id": "frost", "frames": 19, "transition": 5 },
