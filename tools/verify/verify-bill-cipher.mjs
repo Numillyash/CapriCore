@@ -50,6 +50,19 @@ try {
       new URL(sprite.src).pathname.startsWith('/characters/bill-cipher/');
   }, undefined, { timeout: 60000 });
   await page.waitForFunction(() => /двигает моё окно|moving my window/.test(document.querySelector('#welcome p')?.textContent));
+  const guide = await page.evaluate(async () => {
+    const icon = document.querySelector('#capri-guide .guide-avatar img');
+    await icon.decode();
+    return {
+      path: new URL(icon.src).pathname,
+      full: icon.hasAttribute('data-headshot'),
+      label: document.querySelector('[data-character-name]').textContent,
+    };
+  });
+  assert.equal(guide.path, '/character-previews/bill-cipher.webp');
+  assert.equal(guide.full, true);
+  assert.match(guide.label, /BILL CIPHER|БИЛЛ ШИФР/);
+  console.log('PASS Bill guide portrait and name:', guide.label);
   await page.screenshot({ path: path.join(folder, 'bill.png') });
   const persona = await settings.evaluate(() => window.capri.getPersonality());
   assert.match(persona.text, /Ты Билл Шифр/);

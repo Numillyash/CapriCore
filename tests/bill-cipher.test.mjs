@@ -48,6 +48,9 @@ test('Bill installs offline, persists with his own persona, and renders eight po
     spriteFile: avatar.catalog.frames[0].file, avatarRoot: active.root,
     characterRig: avatar.rigKind, startupIntro: null,
   });
+  const layout = await resourceResponse({ url: 'capri://desktop/bill-layout.mjs', method: 'GET' }, resources);
+  assert.equal(layout.status, 200);
+  assert.match(await layout.text(), /export function billDockFrame/);
   const urls = [entry.previewUrl, 'capri://desktop/mannequin-wave.webp',
     ...avatar.catalog.frames.map(frame => frame.url)];
   for (const url of urls) {
@@ -127,4 +130,74 @@ test('Bill system prompt survives compact dialogue and preserves a custom person
   const custom = personaPrompt(rt);
   assert.match(custom, /Пользовательская версия/);
   assert.doesNotMatch(custom, /скупай золото/);
+});
+
+import { PresenceModel } from '../apps/desktop/renderer/presence-model.mjs';
+import { detachedReplyLayout } from '../apps/desktop/renderer/detached-reply-layout.mjs';
+import {
+  billBadgeY, billDockFrame, billEye, billLabel, billName, billSeatMask, billSeat,
+} from '../apps/desktop/bill-layout.mjs';
+
+test('ordinary idle collapses at 45s, Bill stays visible until manual collapse', () => {
+  let now = 0;
+  const presence = new PresenceModel({ now: () => now });
+  presence.phase = 'ready';
+  presence.reveal();
+  now = 45000;
+  assert.equal(presence.snapshot().state, 'idle');
+  presence.keepPortraitAtRest = true;
+  presence.reveal();
+  now += 90000;
+  assert.equal(presence.snapshot().expanded, true);
+  presence.begin('test');
+  assert.equal(presence.snapshot().expanded, true);
+  presence.finish('test');
+  presence.toggle();
+  assert.equal(presence.snapshot().expanded, false);
+  presence.toggle();
+  assert.equal(presence.snapshot().pinned, true);
+});
+
+test('Bill uses localized labels and looks toward the center of the current display', () => {
+  assert.equal(billName('en'), 'Bill Cipher');
+  assert.equal(billName('ru'), 'Билл Шифр');
+  assert.equal(billLabel('Парение', 'en'), 'Hovering');
+  assert.equal(billLabel('Парение', 'ru'), 'Парение');
+  for (const id of ['neutral', 'pose-dock-left', 'pose-dock-right', 'pose-sit-floor', 'pose-sit-edge']) {
+    assert.equal(billEye(id, 250, 1920).direction, 1);
+    assert.equal(billEye(id, 960, 1920).direction, 0);
+    assert.equal(billEye(id, 1650, 1920).direction, -1);
+  }
+  assert.equal(billEye('pose-sleep', 250, 1920), null);
+});
+
+test('taskbar uses the triangle base and adjusted hit mask, window seat stays intact', () => {
+  const { sprites } = JSON.parse(readFileSync(path.join(root,
+    'assets/character-sources/bill-cipher/Poses/runtime-poses.json')));
+  const edge = sprites.find(frame => frame.id === 'pose-sit-edge');
+  assert.equal(billDockFrame(edge), edge);
+  const seat = billDockFrame(sprites.find(frame => frame.id === 'pose-sit-floor'));
+  assert.equal(seat.anchor.y, billSeat);
+  assert.equal(seat.visibleBounds.y + seat.visibleBounds.height, billSeat);
+  const alpha = new Uint8Array(1254 ** 2).fill(255);
+  const mask = billSeatMask({ imageSize: { width: 1254, height: 1254 }, alpha });
+  assert.equal(mask.alpha[1254 * (billSeat - 1)], 255);
+  assert.equal(mask.alpha[1254 * billSeat], 0);
+  assert.equal(alpha[1254 * billSeat], 255);
+});
+
+test('status clears the hat and inverted feet, including with a reply', () => {
+  for (const scale of [128, 220, 360]) {
+    for (const top of [-scale * 0.09, 10, 300]) {
+      const crownY = top + scale * 0.09;
+      const silhouetteBottom = top + scale * 0.91;
+      const badge = { width: 115, height: 24 };
+      const laidOut = detachedReplyLayout({ width: 1920, height: 1000, faceX: 550,
+        faceY: top + scale / 2, crownY, silhouetteBottom, scale, badge,
+        reply: { width: 340, height: 120 }, inverted: top < 0 });
+      for (const y of [billBadgeY(top, scale, badge.height, 1000), laidOut.badge.y]) {
+        assert.ok(y + badge.height <= crownY || y >= silhouetteBottom);
+      }
+    }
+  }
 });

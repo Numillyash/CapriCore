@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { billName } from '../bill-layout.mjs';
 import { meshControls } from './character-mesh-options.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 const previewPath = /^capri:\/\/desktop\/character-previews\/[a-z][a-z0-9-]{0,39}\.webp$/;
@@ -130,6 +131,10 @@ export class CharactersPanel {
     }
   }
 
+  displayName(entry) {
+    return entry?.id === 'bill-cipher' ? billName(this.ui.language) : entry?.name;
+  }
+
   show(value) {
     if (!Array.isArray(value?.entries)) return;
     this.value = value;
@@ -187,7 +192,7 @@ export class CharactersPanel {
     if (preview && card.image.getAttribute('src') !== preview) card.image.src = preview;
     if (!preview) card.image.removeAttribute('src');
     card.image.hidden = !preview;
-    card.name.textContent = entry.name + (entry.id === 'johnny' ? ' · 3D' : '');
+    card.name.textContent = this.displayName(entry) + (entry.id === 'johnny' ? ' · 3D' : '');
     return card;
   }
 
@@ -282,7 +287,7 @@ export class CharactersPanel {
     const entry = entries.find(({ id }) => id === characterId);
     const heading =
       phase === 'error' ? 'Failed' : phase === 'complete' ? 'Active' : 'Switching character…';
-    const title = [this.ui.text(heading), entry?.name].filter(Boolean).join(' · ');
+    const title = [this.ui.text(heading), this.displayName(entry)].filter(Boolean).join(' · ');
     const detail =
       message ??
       (phase === 'working' &&
@@ -328,7 +333,7 @@ export class CharactersPanel {
     } = entry;
     const header = element('header', 'character-package-header');
     const heading = element('h3');
-    heading.textContent = entry.name;
+    heading.textContent = this.displayName(entry);
     const meta = element('p', 'settings-help');
     const label = statusLabels[state] ?? (installed ? 'Installed' : 'Not installed');
     meta.textContent = [
@@ -386,7 +391,7 @@ export class CharactersPanel {
       if (preview) {
         const image = element('img');
         image.src = this.cards.get(characterId).image.src;
-        image.alt = entry.name;
+        image.alt = this.displayName(entry);
         preview.append(image);
       }
       if (preview && !this.character3dEnabled)
@@ -498,7 +503,7 @@ export class CharactersPanel {
             this.ui.text('Required free space') + ' · ' + this.bytes(bytes.peakBytes),
           ].join('\n');
       const choice = await this.confirm.ask({
-        title: voice?.name ?? entry.name,
+        title: voice?.name ?? this.displayName(entry),
         detail,
         danger: dropping,
         confirmLabel: dropping ? 'Remove' : action === 'repair' ? 'Repair character' : 'Install',

@@ -38,6 +38,7 @@ export class PresenceModel {
     this.lastActivity = now();
     this.burstAt = -Infinity;
     this.autonomous = false;
+    this.keepPortraitAtRest = false;
     this.guiding = false;
     this.voiceAttentionUntil = -Infinity;
     this.expandOnReply = true;
@@ -84,7 +85,7 @@ export class PresenceModel {
     this.hasText = false;
     this.speaking = false;
     this.voiceBusy = false;
-    if (!this.pinned && !this.autonomous && !this.guiding && this.now() > this.voiceAttentionUntil)
+    if (!this.pinned && !this.autonomous && !this.keepPortraitAtRest && !this.guiding && this.now() > this.voiceAttentionUntil)
       this.expanded = false;
     this.voiceAttentionUntil = -Infinity;
     this.touch();
@@ -117,6 +118,7 @@ export class PresenceModel {
     if (
       this.expanded &&
       !this.autonomous &&
+      !this.keepPortraitAtRest &&
       !this.guiding &&
       !this.pinned &&
       !this.sleeping &&

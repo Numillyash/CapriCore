@@ -503,6 +503,7 @@ import { ScreenClipFrames } from './screen-clip-frames.mjs';
 import { ScreenFrameWorker } from './screen-frame-worker.mjs';
 import { ControlOverlay } from './main/control-overlay.mjs';
 import { ControlWindowLayer } from './main/control-window-layer.mjs';
+import { billDockFrame, billSeatMask } from './bill-layout.mjs';
 import { AvatarDetach, avatarDragCanTeleport, detachedAvatarScale } from './main/avatar-detach.mjs';
 import { meshClickPart } from './avatar-body-regions.mjs';
 import { createAvatarScreenTargetDetector } from './main/avatar-screen-targets.mjs';
@@ -1100,7 +1101,9 @@ async function initializeDesktop() {
           !settingsHost?.window?.isVisible(),
       ),
   });
-  const readDockFrames = () => new Map(catalog.desktopPoseFrames.map((frame) => [frame.id, frame]));
+  const readDockFrames = () => new Map(catalog.desktopPoseFrames.map((frame) => [
+    frame.id, installedAvatar.characterId === 'bill-cipher' ? billDockFrame(frame) : frame,
+  ]));
   let dockFrames = readDockFrames();
   console.log('Capri avatar:', JSON.stringify(installedAvatar.diagnostics));
   const firstSpriteFile = () =>
@@ -6239,12 +6242,18 @@ async function initializeDesktop() {
     );
   }
 
+  function desktopPoseMask(frame) {
+    const mask = maskFor(frame.id, frame);
+    return installedAvatar.characterId === 'bill-cipher' && frame.id === 'pose-sit-floor'
+      ? billSeatMask(mask) : mask;
+  }
+
   function avatarTravelPose(frame, free = false, display) {
     return (
       frame && {
         frame,
         canvas: catalog.canvas,
-        mask: maskFor(frame.id, frame),
+        mask: desktopPoseMask(frame),
         free,
         display,
       }
@@ -6669,7 +6678,7 @@ async function initializeDesktop() {
         ? desktopFrame
         : (surface?.frame ?? avatarDockFrame(dockFrames, perch?.dock ?? defaultSeat));
     if (!frame) return false;
-    const mask = maskFor(frame.id, frame);
+    const mask = desktopPoseMask(frame);
     return display
       ? avatarDetach.followFrame(frame, catalog.canvas, mask, point, display, restoring)
       : avatarDetach.updateFrame(frame, catalog.canvas, mask, point);

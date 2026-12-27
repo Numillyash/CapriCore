@@ -316,6 +316,7 @@ export function createDesktopResources({
     'music-listening-settings.mjs',
     'avatar-body-regions.mjs',
     'avatar-mannequin-geometry.mjs',
+    'bill-layout.mjs',
     'avatar-grip-rig.mjs',
     'avatar-pose-motion.mjs',
     'avatar-motion-protocol.mjs',

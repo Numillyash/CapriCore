@@ -39,6 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
+import { billBadgeY, billEye, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
 import { AvatarMouthLayer, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
@@ -657,7 +658,8 @@ function flushPlacement() {
   else parked.style.transform = `translate3d(${dx}px,${dy}px,0)`;
   if (pat.hearts && heartPlacement?.node === pat.hearts)
     pat.hearts.style.transform = `translate3d(${parkedPoint.x - heartPlacement.x}px,${parkedPoint.y - heartPlacement.y}px,0)`;
-  if (resized) {
+  if (billArt(parkedImage.src)) alignBill(parkedImage.src);
+  if (resized || (billArt(parkedImage.src) && hudPlacement)) {
     positionHud();
     return;
   }
@@ -720,7 +722,42 @@ function settlePlacement(revision) {
   return parkedState();
 }
 
+const billIris = document.createElement('span');
+const billPupil = document.createElement('span');
+billIris.append(billPupil);
+portrait.append(billIris);
+billIris.hidden = true;
+const billArt = url => url.startsWith('capri://desktop/characters/bill-cipher/');
+function alignBill(url) {
+  const bill = billArt(url);
+  const id = frameIdFor(url);
+  const floor = bill && id === 'pose-sit-floor' && Math.round(parkedAnchor?.y * 1254) === billSeat;
+  portrait.style.scale = floor ? '1 ' + billSeatScale : '';
+  portrait.style.transformOrigin = floor ? '50% ' + (billSeat / 1254 * 100) + '%' : '';
+  const center = parkedPoint && parkedPoint.x + (0.5 - (parkedAnchor?.x ?? 0.5)) * parkedPoint.scale;
+  const eye = bill && parkedPoint && billEye(id, center, innerWidth);
+  // Keep the original painted eye when it already faces the right way.
+  const nativeDirection = id === 'pose-dock-left' ? 1 : id === 'pose-dock-right' ? -1 : 0;
+  billIris.hidden = !eye || eye.direction === nativeDirection;
+  if (billIris.hidden) return;
+  const cyan = id === 'pose-sit-edge';
+  const w = nativeDirection ? 172 : 124;
+  const h = id === 'pose-ceiling-upside-down' ? 108 : 112;
+  Object.assign(billIris.style, {
+    position: 'absolute', pointerEvents: 'none', borderRadius: '50%',
+    left: (eye.x - w / 2) / 12.54 + '%', top: (eye.y - h / 2) / 12.54 + '%',
+    width: w / 12.54 + '%', height: h / 12.54 + '%',
+    transform: 'rotate(' + eye.angle + 'deg)', background: cyan ? '#00e9fa' : '#fafafa',
+  });
+  Object.assign(billPupil.style, {
+    position: 'absolute', borderRadius: '50%', background: '#050505',
+    width: 25 / w * 100 + '%', height: '82%', top: '9%',
+    left: 50 + (eye.direction * 40 - 12.5) / w * 100 + '%',
+  });
+}
+
 function showPose(url, dock) {
+  alignBill(url);
   if (johnnyTeleportSprite(url)) {
     const frameId = frameIdFor(url);
     meshSeat = johnnyDesktopSeat(frameId);
@@ -1042,7 +1079,8 @@ function positionHud() {
   const crown = meshSeat?.head.crown ?? rasterPose?.crown ?? head.y + (perched ? 195 : 112) * head.scale;
   const faceX = left + ((gripPose?.mirror ? 1254 - focusX : focusX) / 1254) * scale;
   const faceY = top + (focusY / 1254) * scale;
-  const crownY = top + (crown / 1254) * scale;
+  const bill = billArt(parkedImage.src);
+  const crownY = top + (bill ? 0.09 : crown / 1254) * scale;
   const hasReply = Boolean(replySnapshot?.text.trim());
   const wasHidden = reply.hidden;
   status.style.width = 'max-content';
@@ -1070,6 +1108,7 @@ function positionHud() {
         reply: { width: reply.offsetWidth, height: reply.offsetHeight },
         collapsed: replyCollapsed,
         inverted: rasterPose?.inverted === true,
+        ...(bill && { silhouetteBottom: top + scale * 0.91 }),
       });
     layout = measure();
     if (Math.abs(layout.reply.width - reply.offsetWidth) > 0.5) {
@@ -1080,7 +1119,8 @@ function positionHud() {
     reply.hidden = wasHidden;
   } else {
     const x = clamp(faceX - badge.width / 2, 8, innerWidth - 8 - badge.width);
-    const y = clamp(crownY - 16 - badge.height, 8, innerHeight - 8 - badge.height);
+    const y = bill ? billBadgeY(top, scale, badge.height, innerHeight)
+      : clamp(crownY - 16 - badge.height, 8, innerHeight - 8 - badge.height);
     layout = { badge: { x, y, ...badge }, hud: { x, y, ...badge } };
   }
   const { hud: box, badge: label, reply: bubble, tab, side } = layout;

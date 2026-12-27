@@ -23,6 +23,7 @@ export function detachedReplyLayout({
   reply,
   collapsed = false,
   inverted = false,
+  silhouetteBottom,
 }) {
   const margin = 8,
     gap = 24;
@@ -53,7 +54,14 @@ export function detachedReplyLayout({
   let side = 'above';
   const right = width - margin - badgeX - bw - gap,
     left = badgeX - margin - gap;
-  if (inverted && height - margin - (faceY + scale * 0.28 + 16 + bh + gap) >= rh) side = 'below';
+  if (Number.isFinite(silhouetteBottom) && crownY - 16 - bh < margin) {
+    badgeY = clamp(silhouetteBottom + 10, margin, height - margin - bh);
+    if (badgeY + bh + gap + rh <= height - margin) side = 'below';
+    else {
+      side = right >= left ? 'right' : 'left';
+      rw = Math.min(rw, Math.max(1, right, left));
+    }
+  } else if (inverted && height - margin - (faceY + scale * 0.28 + 16 + bh + gap) >= rh) side = 'below';
   else if (badgeY - margin - gap >= rh) side = 'above';
   else if (Math.max(left, right) >= Math.min(144, rw)) {
     side = right >= left ? 'right' : 'left';
@@ -77,7 +85,7 @@ export function detachedReplyLayout({
     };
   } else {
     label.y = clamp(
-      Math.max(badgeY, faceY + scale * 0.28 + 16),
+      Math.max(badgeY, (silhouetteBottom ?? faceY + scale * 0.28) + 16),
       margin,
       height - margin - bh - gap - rh,
     );

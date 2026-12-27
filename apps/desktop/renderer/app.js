@@ -88,6 +88,7 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
+import { billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
 import { playTeleportSound } from './avatar-teleport-sound.mjs';
@@ -628,6 +629,14 @@ function characterLabel(label) {
     : ui.text(label, { character: characterName });
 }
 function applyCharacterLabels() {
+  if (languagePanel.characterId === 'bill-cipher') {
+    characterName = billName(ui.language);
+    guide.wakeIdentity = { ...guide.wakeIdentity, characterName };
+    guide.refresh();
+    for (const label of document.querySelectorAll('[data-character-name]'))
+      label.textContent = characterName.toUpperCase();
+    setAvatarExpression(avatarExpression);
+  }
   const greeting = elements.welcome.querySelector('p');
   if (greeting) {
     greeting.textContent = languagePanel.characterId === 'bill-cipher'
@@ -2069,6 +2078,7 @@ function setAvatarExpression(label) {
   avatarExpression = label;
   const localized = label
     .split(' · ')
+    .map((part) => languagePanel.characterId === 'bill-cipher' ? billLabel(part, ui.language) : part)
     .map((part) => ui.text(part.charAt(0).toUpperCase() + part.slice(1)))
     .join(' · ');
   elements['avatar-expression'].textContent = localized;
@@ -2947,7 +2957,7 @@ function renderHistoryMessage(message, refreshLocale = false) {
     refreshLocale = true;
   }
   if (refreshLocale) {
-    view.label.textContent = message.role === 'user' ? ui.text('You') : (message.characterName ?? characterName);
+    view.label.textContent = message.role === 'user' ? ui.text('You') : (message.characterName === 'Билл Шифр' ? billName(ui.language) : message.characterName ?? characterName);
     labelCopyButton(view.copy);
   }
   if (view.text.textContent !== message.text) view.text.textContent = message.text;
@@ -4596,15 +4606,18 @@ function setCharacterIdentity(snapshot) {
   const guideImage = document.querySelector('#capri-guide .guide-avatar img');
   const johnny = snapshot.characters?.active?.characterId === 'johnny';
   companionPanel.setCharacter(snapshot.characters?.active?.characterId);
-  guideImage.src = johnny ? 'character-previews/johnny-guide.webp' : 'sprite.png';
-  guideImage.toggleAttribute('data-headshot', johnny);
+  const bill = snapshot.characters?.active?.characterId === 'bill-cipher';
+  presence.keepPortraitAtRest = bill;
+  guideImage.src = bill ? 'character-previews/bill-cipher.webp'
+    : johnny ? 'character-previews/johnny-guide.webp' : 'sprite.png';
+  guideImage.toggleAttribute('data-headshot', johnny || bill);
   languagePanel.characterId = snapshot.characters?.active?.characterId ?? 'capri';
   showClipping(snapshot.clipping);
   languagePanel.characterVoice = (id) =>
     snapshot.characters?.entries?.find((entry) => entry.id === languagePanel.characterId)
       ?.voices.find(({ language }) => language === id);
   const previousName = characterName;
-  characterName = snapshot.characterName ?? (characterRig === 'neutral' ? 'CapriCore' : 'Capri');
+  characterName = bill ? billName(ui.language) : snapshot.characterName ?? (characterRig === 'neutral' ? 'CapriCore' : 'Capri');
   if (characterName !== previousName) ui.apply(ui.language);
   guide.wakeIdentity = { characterName, wakeName: snapshot.microphone?.wakeName };
   guide.refresh();
@@ -4654,7 +4667,7 @@ function setCharacterArtwork(snapshot) {
     });
     renderedFrame = frameCatalog.get('neutral');
     presence.autonomous = snapshot.animation.autonomy.enabled;
-    if (snapshot.animation.autonomy.startExpanded) presence.reveal();
+    if (snapshot.animation.autonomy.startExpanded || presence.keepPortraitAtRest) presence.reveal();
   } else decodedImages = new SpriteImages(snapshot.avatars);
   placementReady = true;
   if (director) avatarPlacement = centeredHomePlacement();
