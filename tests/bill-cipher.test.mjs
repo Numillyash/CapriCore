@@ -51,6 +51,11 @@ test('Bill installs offline, persists with his own persona, and renders eight po
   const layout = await resourceResponse({ url: 'capri://desktop/bill-layout.mjs', method: 'GET' }, resources);
   assert.equal(layout.status, 200);
   assert.match(await layout.text(), /export function billDockFrame/);
+  const visuals = await resourceResponse({ url: 'capri://desktop/bill-cipher.visuals.json', method: 'GET' }, resources);
+  assert.match(visuals.headers.get('content-type'), /application\/json/);
+  assert.deepEqual(await visuals.json(), visualConfig);
+  const painter = await resourceResponse({ url: 'capri://desktop/bill-visuals.mjs', method: 'GET' }, resources);
+  assert.equal(painter.status, 200);
   const urls = [entry.previewUrl, 'capri://desktop/mannequin-wave.webp',
     ...avatar.catalog.frames.map(frame => frame.url)];
   for (const url of urls) {
@@ -289,4 +294,71 @@ test('Bill bolt draws a cyan core and triangular sparks, both suppressed with re
     assert.equal(fills.some(([, n]) => n === 3), !teleportReducedFlash);
     assert.equal(motion.sparks.length === 0, teleportReducedFlash);
   }
+});
+
+import visualConfig from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
+import {
+  billBodyFilter, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
+} from '../apps/desktop/renderer/bill-visuals.mjs';
+import { AvatarTapReaction } from '../apps/desktop/renderer/avatar-tap-reaction.mjs';
+
+test('Bill expressions override dialogue mode, including tap escalation and recovery', () => {
+  const moods = visualConfig.emotions;
+  assert.equal(visualConfig.characterId, characterId);
+  for (const key of [...Object.values(visualConfig.motion), ...Object.values(visualConfig.expressions)])
+    assert.ok(Object.hasOwn(moods, key));
+  for (const [mode, key] of Object.entries({ idle: 'neutral', think: 'suspicious', listen: 'alert', talk: 'deal' }))
+    assert.equal(billMood('neutral', 'neutral', mode, false), moods[key]);
+  assert.deepEqual(billTouch('neutral', 300), { expression: 'surprised', until: 1400 });
+  assert.equal(billMood('neutral', billTouch('curious', 0).expression, 'idle', false), moods.uneasy);
+  assert.equal(billTouch('unknown', 0), null);
+  const taps = new AvatarTapReaction();
+  const current = now => billMood('neutral', taps.face(now, false)?.expression, 'talk', false);
+  taps.set(2, 0);
+  assert.equal(current(10), moods.irritated);
+  taps.set(3, 100);
+  assert.equal(current(20000), moods.furious);
+  assert.match(billBodyFilter(current(20000)), /hue-rotate/);
+  taps.set(0, 21000);
+  assert.equal(current(30000), moods.deal);
+  assert.equal(billMood('pose-sleep', 'annoyed', 'talk', false), null);
+  assert.equal(billMood('neutral', 'annoyed', 'talk', true), null);
+  assert.equal(billBodyFilter(null), '');
+});
+
+test('pupil stays inside the eye at extreme gaze across all Bill emotions and poses', () => {
+  for (const id of ['neutral', 'pose-dock-left', 'pose-dock-right', 'pose-sit-floor',
+    'pose-sit-edge', 'pose-crouch', 'pose-ceiling', 'pose-ceiling-upside-down']) {
+    for (const mood of Object.values(visualConfig.emotions)) {
+      for (let i = 0; i < 32; i++) {
+        const a = i * Math.PI / 16;
+        const f = billFeatures(id, { u: Math.cos(a), v: Math.sin(a) }, mood);
+        for (let j = 0; j < 32; j++) {
+          const t = j * Math.PI / 16, tilt = f.tilt * Math.PI / 180;
+          const x = mood.width / 2 * Math.cos(t), y = f.pupilHeight / 2 * Math.sin(t);
+          const px = f.dx + x * Math.cos(tilt) - y * Math.sin(tilt);
+          const py = f.dy + x * Math.sin(tilt) + y * Math.cos(tilt);
+          assert.ok(Math.hypot(2 * px / f.width, 2 * py / f.height) <= 1, id);
+        }
+      }
+    }
+  }
+});
+
+test('fractures draw clipped slices and triangles only for active, unrestricted frames', () => {
+  const burst = { strength: 0.65, seed: 3289 };
+  let depth = 0, slices = 0, triangles = 0;
+  const ctx = {
+    save() { depth++; }, restore() { depth--; }, beginPath() {}, closePath() {},
+    moveTo() {}, lineTo() {}, clip() {}, drawImage() { slices++; }, stroke() { triangles++; },
+  };
+  const sprite = { complete: true, naturalWidth: 1254 };
+  billFracture(ctx, sprite, burst, true);
+  billFracture(ctx, sprite, { ...burst, strength: 0 });
+  drawBillPortrait(ctx, sprite, { width: 240, height: 240 }, 'pose-sleep', null, burst, false);
+  assert.equal(slices + triangles, 0);
+  billFracture(ctx, sprite, burst);
+  assert.equal(slices, visualConfig.glitch.slices);
+  assert.equal(triangles, visualConfig.glitch.triangles);
+  assert.equal(depth, 0);
 });

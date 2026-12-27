@@ -88,7 +88,8 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
-import { billName, billLabel } from '../bill-layout.mjs';
+import { billMood, billTouch, drawBillPortrait } from './bill-visuals.mjs';
+import { billArt, billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
 import { playTeleportSound } from './avatar-teleport-sound.mjs';
@@ -1600,7 +1601,7 @@ function publishDesktopStatus() {
   const { label, color } = SIGNAL_STATES[presence.snapshot().state];
   const text = signalLabel(label);
   const sleeping = avatarTapsSleeping(power.phase, backend.phase);
-  const motion = characterRig === 'mesh3d' ? meshDialogueMode() : undefined;
+  const motion = characterRig === 'mesh3d' || billArt(elements.sprite.src) ? meshDialogueMode() : undefined;
   const speaking = characterRig === 'mesh3d' && presence.speaking;
   if (
     desktopStatus?.text === text &&
@@ -2229,6 +2230,7 @@ const cameraPublisher = new CameraFramePublisher({
   loadBackground: (revision) => api.callCameraBackgroundImage(revision),
 });
 window.addEventListener('pagehide', () => cameraPublisher.stop(), { once: true });
+let billExpression, billTouchReaction;
 let mouthShape = 'closed',
   desktopMouth,
   reportedAvatarFace;
@@ -2252,6 +2254,7 @@ function animateCharacter(now, snapshot, reduced, retryPalette = true) {
     presence.speaking && !presence.sleeping,
     voicePlayer.level,
   );
+  if (detached && billArt(elements.sprite.src)) publishDesktopStatus();
   if (detached && desktopMouth !== mouthShape) {
     desktopMouth = mouthShape;
     api.avatarMouth(mouthShape).catch(() => {});
@@ -2285,7 +2288,9 @@ function animateCharacter(now, snapshot, reduced, retryPalette = true) {
   const clip = tapFace
     ? (tapFace.clip ?? (!reduced && state.clip?.id === 'blink' ? state.clip : null))
     : reduced || (!detached && (presence.sleeping || headpat.expression)) ? null : state.clip;
-  const sharedExpression = tapFace ? state.expression : expression;
+  if (presence.sleeping || now >= billTouchReaction?.until) billTouchReaction = null;
+  billExpression = billArt(elements.sprite.src) ? (billTouchReaction?.expression ?? state.expression) : null;
+  const sharedExpression = billTouchReaction?.expression ?? (tapFace ? state.expression : expression);
   const sharedClip = !tapFace && clip?.id !== 'blink' ? clip : null;
   const faceKey = [avatarDetachPhase, sharedExpression, sharedClip?.id, sharedClip?.start].join(':');
   if (faceKey !== reportedAvatarFace) {
@@ -3130,6 +3135,10 @@ function onEvent(event) {
     return;
   }
   if (event.type === 'avatar.tap') {
+    if (billArt(elements.sprite.src) && !presence.sleeping) {
+      billTouchReaction = event.level === undefined ? billTouch(event.tone, performance.now()) : null;
+      signalFx?.invalidate();
+    }
     if (tapReaction.set(event.level)) {
       headpat.clear();
       if (event.level === 3) {
@@ -4508,6 +4517,17 @@ signalFx = new SignalFX({
   onFrame: animateCharacter,
   text: signalLabel,
 });
+signalFx.paintCharacter = (ctx, interference, reduced) => {
+  const sprite = elements.sprite;
+  if (!billArt(sprite.src)) return false;
+  if (portraitWave.image || presence.sleeping) return true;
+  const id = renderedFrame?.id ?? 'neutral';
+  const reaction = tapReaction.face(performance.now(), reduced);
+  const mood = billMood(id, reaction?.expression ?? headpat.expression ?? billExpression,
+    meshDialogueMode(), presence.sleeping);
+  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, interference, reduced);
+  return true;
+};
 signalFx.onGlitch = (value) => api.glitchFrame(value).catch(() => {});
 window.addEventListener(
   'beforeunload',
@@ -4607,6 +4627,7 @@ function setCharacterIdentity(snapshot) {
   const johnny = snapshot.characters?.active?.characterId === 'johnny';
   companionPanel.setCharacter(snapshot.characters?.active?.characterId);
   const bill = snapshot.characters?.active?.characterId === 'bill-cipher';
+  billExpression = billTouchReaction = null;
   presence.keepPortraitAtRest = bill;
   guideImage.src = bill ? 'character-previews/bill-cipher.webp'
     : johnny ? 'character-previews/johnny-guide.webp' : 'sprite.png';

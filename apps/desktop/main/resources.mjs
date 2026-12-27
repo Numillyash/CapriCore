@@ -102,6 +102,7 @@ const rendererFiles = [
   'internet-mode.mjs',
   'thinking-mode.css',
   'signal-fx.mjs',
+  'bill-visuals.mjs',
   'glitch-settings.mjs',
   'interface-theme.mjs',
   'panel-frames.mjs',
@@ -324,6 +325,10 @@ export function createDesktopResources({
     'sleep-service.mjs',
   ])
     resources.set('/' + name, { file: path.join(directory, name), type: types['.mjs'] });
+  resources.set('/bill-cipher.visuals.json', {
+    file: path.join(directory, 'bill-cipher.visuals.json'),
+    type: 'application/json; charset=utf-8',
+  });
   for (const name of ['languages.json', 'interface-locales.json', 'report-categories.json'])
     resources.set('/shared/' + name, {
       file: path.join(root, 'apps/shared', name),

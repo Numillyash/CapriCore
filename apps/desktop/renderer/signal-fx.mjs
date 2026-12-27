@@ -326,6 +326,7 @@ export class SignalFX {
     ctx.beginPath();
     ctx.rect(frame.x + 8, frame.y + 10, frame.width - 16, frame.height - 20);
     ctx.clip();
+    const custom = this.paintCharacter?.(ctx, interference, this.motion.matches);
     // Phosphor structure, slow retrace and edge falloff remain visible online.
     ctx.fillStyle = '#01040a';
     ctx.globalAlpha = 0.16;
@@ -356,7 +357,7 @@ export class SignalFX {
       ctx.globalAlpha = 1;
     }
     const burst = interference.strength;
-    if (burst > 0.04 && this.sprite.complete && this.sprite.naturalWidth) {
+    if (!custom && burst > 0.04 && this.sprite.complete && this.sprite.naturalWidth) {
       const accent = this.theme?.cyan ?? '#00ffdf',
         secondary = this.theme?.pink ?? '#ff1769';
       const image = this.images(),

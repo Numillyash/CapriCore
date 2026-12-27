@@ -9746,6 +9746,13 @@ async function initializeDesktop() {
       )
         return false;
       settingsHost?.send({ type: 'settings.glitch', ...value });
+      if (profile.characterId === 'bill-cipher' && avatarDetach?.available &&
+          value.settings.glitchEnabled === true && Number.isFinite(value.settings.glitchStrength)) {
+        avatarDetach.playReaction('billGlitch', {
+          timestamp: value.timestamp,
+          strength: Math.min(1, Math.max(0, value.settings.glitchStrength / 100)),
+        });
+      }
       return true;
     });
     handle('capri:screen-form-command', async (command) => {

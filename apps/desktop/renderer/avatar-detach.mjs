@@ -39,6 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
+import { billMood, billBodyFilter, billFeatures, billFracture, billGlitchTiming } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
@@ -213,6 +214,7 @@ const surface = new AvatarSurfacePerformance(stage, {
 });
 window.addEventListener('pagehide', () => {
   clearTimeout(tapReactionTimer);
+  clearFracture();
   characterMesh?.dispose();
   surface.dispose();
   beatBody.clear();
@@ -274,6 +276,7 @@ function paintFace(now) {
     clip && displayedFacePose(frameId) && !sleeping && !surface.active && !wave.image && !motionPreference.matches &&
     (tapFace || !pat.expression);
   const expression = sleeping ? 'idle-blink_closed' : (tapFace?.expression ?? pat.expression ?? desktopExpression);
+  if (billArt(parkedImage.src)) alignBill(parkedImage.src);
   mouth.update(
     parkedImage,
     sleeping ? 'closed' : mouthShape,
@@ -738,7 +741,41 @@ const billPupil = document.createElement('span');
 billIris.append(billPupil);
 portrait.append(billIris);
 billIris.hidden = true;
-let billCursor;
+let billCursor, fractureLayer, fractureTimer;
+function clearFracture() {
+  clearTimeout(fractureTimer);
+  if (fractureLayer) fractureLayer.hidden = true;
+}
+
+function billGlitch({ timestamp, strength }) {
+  clearFracture();
+  const url = parkedImage.src;
+  const { duration, step } = billGlitchTiming;
+  if (!duration || !billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
+  const tick = () => {
+    const age = Math.max(0, Date.now() - timestamp);
+    if (age >= duration || parked.hidden || sleeping || motionPreference.matches || flight ||
+        document.body.dataset.presentation === 'dialogue' || parkedImage.src !== url ||
+        frameIdFor(url) === 'pose-sleep' || !parkedImage.complete || !parkedImage.naturalWidth)
+      return clearFracture();
+    if (!fractureLayer) {
+      fractureLayer = document.createElement('canvas');
+      fractureLayer.width = fractureLayer.height = 512;
+      Object.assign(fractureLayer.style, {
+        position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none',
+      });
+      portrait.append(fractureLayer);
+    }
+    const ctx = fractureLayer.getContext('2d');
+    ctx.setTransform(512, 0, 0, 512, 0, 0);
+    ctx.clearRect(0, 0, 1, 1);
+    billFracture(ctx, parkedImage, { strength: strength * (1 - age / duration), seed: Math.floor(timestamp / step) + Math.floor(age / step) });
+    fractureLayer.hidden = false;
+    fractureTimer = setTimeout(tick, step);
+  };
+  tick();
+}
+
 function alignBill(url) {
   const bill = billArt(url);
   const id = frameIdFor(url);
@@ -746,29 +783,33 @@ function alignBill(url) {
   portrait.style.scale = floor ? '1 ' + billSeatScale : '';
   portrait.style.transformOrigin = floor ? '50% ' + (billSeat / 1254 * 100) + '%' : '';
   const target = billCursor ?? { x: innerWidth / 2, y: innerHeight / 2 };
-  const eye = bill && parkedPoint && parkedAnchor && billEye(id, parkedPoint, parkedAnchor, target);
+  const expression = tapReaction.face(performance.now(), motionPreference.matches)?.expression ??
+    pat.expression ?? desktopExpression;
+  const mood = bill && billMood(id, expression, meshMode, sleeping);
+  const filter = [billPoseFilter(url), billBodyFilter(mood)].filter(Boolean).join(' ');
+  parkedImage.style.filter = filter;
+  const eye = mood && parkedPoint && parkedAnchor && billEye(id, parkedPoint, parkedAnchor, target);
   billIris.hidden = !eye;
   if (!eye) return;
-  const cyan = id === 'pose-sit-edge';
-  const w = id.startsWith('pose-dock-') ? 172 : 124;
-  const h = id === 'pose-ceiling-upside-down' ? 108 : 112;
+  const { width: w, height: h, color, dx, dy, pupilHeight, tilt } = billFeatures(id, eye, mood);
   Object.assign(billIris.style, {
     position: 'absolute', pointerEvents: 'none', borderRadius: '50%',
     left: (eye.x - w / 2) / 12.54 + '%', top: (eye.y - h / 2) / 12.54 + '%',
     width: w / 12.54 + '%', height: h / 12.54 + '%',
-    transform: 'rotate(' + eye.angle + 'deg)', background: cyan ? '#00e9fa' : '#fafafa',
+    transform: 'rotate(' + eye.angle + 'deg)', background: color,
   });
   Object.assign(billPupil.style, {
-    position: 'absolute', borderRadius: '50%', background: '#050505',
-    width: 25 / w * 100 + '%', height: '82%', left: '50%', top: '50%',
-    transform: 'translate(' + (-50 + eye.u * 150) + '%, ' + (-50 + eye.v * 22) +
-      '%) scaleY(' + (1 - 0.28 * Math.abs(eye.v) - 0.18 * eye.u ** 2) + ')',
-    transition: 'transform 65ms linear',
+    position: 'absolute', borderRadius: '50%', background: mood.pupil,
+    width: mood.width / w * 100 + '%', height: pupilHeight / h * 100 + '%',
+    left: 50 + dx / w * 100 + '%', top: 50 + dy / h * 100 + '%',
+    transform: 'translate(-50%, -50%) rotate(' + tilt + 'deg)',
+    transition: motionPreference.matches ? 'none' :
+      'left 65ms linear, top 65ms linear, height 65ms linear, width 100ms, transform 100ms',
   });
 }
 
 function showPose(url, dock) {
-  parkedImage.style.filter = billPoseFilter(url);
+  clearFracture();
   alignBill(url);
   if (johnnyTeleportSprite(url)) {
     const frameId = frameIdFor(url);
@@ -1331,6 +1372,10 @@ function setStatus(value) {
   meshPoseEffects = value?.poseEffects ?? TELEPORT_LIGHTNING_DEFAULTS;
   const wasSleeping = sleeping;
   sleeping = value?.sleeping === true;
+  if (billArt(parkedImage.src)) {
+    if (sleeping) clearFracture();
+    alignBill(parkedImage.src);
+  }
   if (sleeping !== wasSleeping) {
     desktopBlink = null;
     redrawMouth();
@@ -1763,6 +1808,7 @@ function setPresentation(value) {
   return parkedState();
 }
 globalThis.capriAvatarDetach = Object.freeze({
+  billGlitch,
   setBillCursor(point) {
     if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y) || !billArt(parkedImage.src)) return;
     billCursor = point;
