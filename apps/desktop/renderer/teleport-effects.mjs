@@ -136,6 +136,21 @@ export const TELEPORT_EFFECT_DEFAULTS = Object.freeze({
   ),
 });
 
+// Resolve only for rendering. The settings editor keeps the user's original values.
+const billGold = '#ffda36';
+export function characterTeleportEffects(settings, characterId) {
+  if (characterId !== 'bill-cipher' || (settings.teleportStyle ?? 'auto') !== 'auto') return settings;
+  const color = settings.teleportColor ?? TELEPORT_EFFECT_DEFAULTS.teleportColor;
+  return { ...settings, billBolt: true,
+    teleportColor: color.toLowerCase() === TELEPORT_EFFECT_DEFAULTS.teleportColor ? billGold : color };
+}
+
+export function characterTetherColor(settings, characterId) {
+  const color = settings.avatarDragTetherColor ?? DRAG_LIGHTNING_COLOR;
+  return characterId === 'bill-cipher' && (settings.avatarDragTetherStyle ?? 'auto') === 'auto' &&
+    color.toLowerCase() === DRAG_LIGHTNING_COLOR ? billGold : color;
+}
+
 export function resolveTeleportStyle(style, johnny = false) {
   return style && style !== 'auto' ? style : johnny ? 'digital' : 'lightning';
 }

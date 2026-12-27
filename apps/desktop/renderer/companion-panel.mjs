@@ -37,6 +37,8 @@ import { SavedMemoryPanel } from './saved-memory-panel.mjs';
 import { lexiconSettingsMarkup, SettingsLexicon } from './settings-lexicon.mjs';
 import { bindAudioOutput, createAudioOutputContext } from './local-audio-output.mjs';
 import {
+  characterTeleportEffects,
+  characterTetherColor,
   defaultTeleportSound,
   DRAG_LIGHTNING_RANGES,
   DRAG_TETHER_DEFAULTS,
@@ -1026,7 +1028,7 @@ export class CompanionPanel {
       const from = { ...start, focus: start };
       const to = { ...end, focus: end };
       const scale = Math.min(width * 0.19, height * 0.48, 72);
-      const effects = this.teleportDraft();
+      const effects = characterTeleportEffects(this.teleportDraft(), this.characterId);
       const style = resolveTeleportStyle(effects.teleportStyle, this.characterId === 'johnny');
       const reducedFlash = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (style === 'sandevistan' || style === 'digital') {
@@ -1501,7 +1503,7 @@ export class CompanionPanel {
         style: resolveDragTetherStyle(settings.avatarDragTetherStyle, this.characterId === 'johnny'),
         intensity: settings.avatarDragTetherIntensity,
         chaos: settings.avatarDragTetherChaos,
-        effects: { ...settings, teleportColor: settings.avatarDragTetherColor },
+        effects: { ...settings, teleportColor: characterTetherColor(settings, this.characterId) },
         seed,
       });
     };

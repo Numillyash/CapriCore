@@ -33,6 +33,13 @@ const eyes = {
 };
 export const billArt = url => url?.startsWith('capri://desktop/characters/bill-cipher/') === true;
 
+// The inverted frame has a pale #fbf69b fill. Match the other poses (~#fbf852)
+// without tinting neutral blacks or whites, including in installed packs.
+export function billPoseFilter(url) {
+  return billArt(url) && /sprite-pose-ceiling-upside-down[.]png(?:[?]|$)/.test(url)
+    ? 'saturate(1.84) brightness(0.986)' : '';
+}
+
 // Extend only the drawing surface. Placement and pointer hits still use the work area.
 export function billOverlayBounds(area, bounds) {
   if (!bounds) return area;

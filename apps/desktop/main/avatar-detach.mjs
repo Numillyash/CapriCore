@@ -10,7 +10,8 @@ import { meshClickPart } from '../avatar-body-regions.mjs';
 import { avatarArtKey } from '../renderer/avatar-colors.mjs';
 import { REALISTIC_TETHER_PADDING } from '../renderer/realistic-drag-lightning.mjs';
 import {
-  DRAG_LIGHTNING_COLOR,
+  characterTeleportEffects,
+  characterTetherColor,
   dragLightningSettings,
   resolveDragTetherStyle,
   resolveTeleportStyle,
@@ -197,14 +198,13 @@ function tetherEnabled(settings) {
   );
 }
 
-function tetherStyle(settings, johnny) {
+function tetherStyle(settings, characterId) {
   const {
     avatarDragTetherStyle,
-    avatarDragTetherColor: teleportColor = DRAG_LIGHTNING_COLOR,
     avatarDragTetherIntensity: intensity,
     avatarDragTetherChaos: chaos = COMPANION_DEFAULTS.avatarDragTetherChaos,
   } = settings;
-  const style = resolveDragTetherStyle(avatarDragTetherStyle, johnny);
+  const style = resolveDragTetherStyle(avatarDragTetherStyle, characterId === 'johnny');
   return {
     ...(style === 'realistic' && { style }),
     intensity,
@@ -212,7 +212,7 @@ function tetherStyle(settings, johnny) {
     effects: {
       ...teleportLightningSettings(settings),
       ...dragLightningSettings(settings),
-      teleportColor,
+      teleportColor: characterTetherColor(settings, characterId),
     },
   };
 }
@@ -1234,7 +1234,7 @@ export class AvatarDetach {
     const command = {
       from: { x: press.x, y: press.y },
       to: { x, y },
-      ...tetherStyle(settings, johnnyTeleportSprite(this.session?.spriteUrl)),
+      ...tetherStyle(settings, johnnyTeleportSprite(this.session?.spriteUrl) ? 'johnny' : this.getCharacterId()),
       seed: press.at >>> 0,
     };
     this.playReaction('setTether', command);
@@ -1267,7 +1267,7 @@ export class AvatarDetach {
       {
         from,
         to,
-        ...tetherStyle(settings, this.getCharacterId() === 'johnny'),
+        ...tetherStyle(settings, this.getCharacterId()),
         seed: press.tetherSeed,
       },
       visible,
@@ -1836,7 +1836,10 @@ export class AvatarDetach {
       const snapshot = await capture;
       if (this.operation !== token) return false;
       const seed = randomInt(2 ** 32);
-      const effects = { ...teleportEffectSettings(settings), teleportStyle };
+      const effects = {
+        ...characterTeleportEffects(teleportEffectSettings(settings), this.getCharacterId()),
+        teleportStyle,
+      };
       this.presentation = presentation;
       stage = 'PREPARE';
       const prepared = await withTimeout(

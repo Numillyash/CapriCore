@@ -68,6 +68,7 @@ test('Bill installs offline, persists with his own persona, and renders eight po
   useMannequinGeometry(avatar.geometry);
   t.after(() => useMannequinGeometry(null));
   for (const { id, url } of avatar.catalog.frames) {
+    assert.equal(Boolean(billPoseFilter(url + '?c=aaaaaaaaaaaaaaaaaa')), id === 'pose-ceiling-upside-down');
     assert.ok(url.startsWith('capri://desktop/characters/bill-cipher/0.1.1/'));
     for (const shape of ['closed', 'small', 'wide', 'round']) {
       const canvas = { hidden: false };
@@ -135,7 +136,7 @@ test('Bill system prompt survives compact dialogue and preserves a custom person
 import { PresenceModel } from '../apps/desktop/renderer/presence-model.mjs';
 import { detachedReplyLayout } from '../apps/desktop/renderer/detached-reply-layout.mjs';
 import {
-  billBadgeY, billDockFrame, billEye, billLabel, billName, billSeatMask, billSeat,
+  billBadgeY, billDockFrame, billEye, billLabel, billName, billPoseFilter, billSeatMask, billSeat,
 } from '../apps/desktop/bill-layout.mjs';
 
 test('ordinary idle collapses at 45s, Bill stays visible until manual collapse', () => {
@@ -245,5 +246,47 @@ test('status clears the hat and inverted feet, including with a reply', () => {
         assert.ok(y + badge.height <= crownY || y >= silhouetteBottom);
       }
     }
+  }
+});
+
+import {
+  characterTeleportEffects, characterTetherColor, TELEPORT_EFFECT_DEFAULTS, DRAG_TETHER_DEFAULTS,
+} from '../apps/desktop/renderer/teleport-effects.mjs';
+import { draw, prepareTeleportMotion } from '../apps/desktop/renderer/avatar-teleport-motion.mjs';
+
+test('Bill auto palette is isolated from other characters, explicit styles and custom colors', () => {
+  const defaults = TELEPORT_EFFECT_DEFAULTS;
+  assert.equal(characterTeleportEffects(defaults, characterId).teleportColor, '#ffda36');
+  assert.equal(characterTetherColor(DRAG_TETHER_DEFAULTS, characterId), '#ffda36');
+  for (const other of ['capri', 'johnny']) {
+    assert.equal(characterTeleportEffects(defaults, other), defaults);
+    assert.equal(characterTetherColor(DRAG_TETHER_DEFAULTS, other), DRAG_TETHER_DEFAULTS.avatarDragTetherColor);
+  }
+  for (const teleportStyle of ['lightning', 'sandevistan', 'digital']) {
+    const manual = { ...defaults, teleportStyle };
+    assert.equal(characterTeleportEffects(manual, characterId), manual);
+  }
+  assert.equal(characterTeleportEffects({ teleportColor: '#123456' }, characterId).teleportColor, '#123456');
+  assert.equal(characterTetherColor({ avatarDragTetherColor: '#123456' }, characterId), '#123456');
+  assert.equal(characterTetherColor({ avatarDragTetherStyle: 'classic' }, characterId),
+    DRAG_TETHER_DEFAULTS.avatarDragTetherColor);
+});
+
+test('Bill bolt draws a cyan core and triangular sparks, both suppressed with reduced flash', () => {
+  for (const teleportReducedFlash of [false, true]) {
+    const options = { from: { x: 60, y: 220 }, to: { x: 680, y: 220 }, scale: 176, seed: 14761,
+      effects: characterTeleportEffects({ teleportReducedFlash }, characterId) };
+    const motion = prepareTeleportMotion(options);
+    const fills = [];
+    let vertices = 0;
+    const context = {
+      globalAlpha: 1, beginPath() { vertices = 0; }, moveTo() { vertices++; },
+      lineTo() { vertices++; }, ellipse() {}, closePath() {}, fill() { fills.push([this.fillStyle, vertices]); },
+    };
+    draw(context, { ...options, motion, frame: 12 });
+    assert.ok(fills.some(([color]) => color === '#ffda36'));
+    assert.equal(fills.some(([color, n]) => color === '#43eaff' && n > 3), !teleportReducedFlash);
+    assert.equal(fills.some(([, n]) => n === 3), !teleportReducedFlash);
+    assert.equal(motion.sparks.length === 0, teleportReducedFlash);
   }
 });

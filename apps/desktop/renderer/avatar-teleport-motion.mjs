@@ -17,6 +17,7 @@ const launchPositions = [0, 0.09, ...headPositions];
 const strikeReach = [0.15, 0.34, 0.26, 0.19, 0.11, 0.055];
 const boltOnlyFrames = arrivalStart + strikeReach.length;
 const red = TELEPORT_LIGHTNING_DEFAULTS.teleportColor;
+const billFlame = '#43eaff';
 const filament = '#cc123c';
 const maxEffectPixels = 1920 * 1080;
 
@@ -239,8 +240,9 @@ function prepareBoltSparks(points, scale, length, profile) {
 
 function drawBoltSparks(context, sparks, profile, time, viewport) {
   if (!sparks.length || time < transitStart - 2 || time >= boltOnlyFrames) return;
-  const atlas = getSparkAtlas(profile.color === red ? undefined : profile.color, profile.glow);
-  if (!atlas) return;
+  const atlas = profile.billBolt ? null :
+    getSparkAtlas(profile.color === red ? undefined : profile.color, profile.glow);
+  if (!atlas && !profile.billBolt) return;
   const alpha = context.globalAlpha;
   for (const { origin, axis, side, birth, life, reach, drift, size, seed } of sparks) {
     const age = (time - birth) / life;
@@ -258,7 +260,18 @@ function drawBoltSparks(context, sparks, profile, time, viewport) {
     )
       continue;
     context.globalAlpha = alpha * (1 - age) ** 1.35;
-    drawSpark(context, atlas, x, y, span, age, seed);
+    if (profile.billBolt) {
+      // Stable orientation across monitors, with opposite spin on each side.
+      const angle = (seed % 360) * Math.PI / 180 + side * age * 2;
+      const radius = span * 0.48;
+      const tip = { x: Math.cos(angle), y: Math.sin(angle) };
+      const center = { x, y };
+      fill(context, [
+        along(center, tip, radius, 0),
+        along(center, tip, -radius / 2, radius * 0.866),
+        along(center, tip, -radius / 2, -radius * 0.866),
+      ], seed % 3 ? profile.color : billFlame);
+    } else drawSpark(context, atlas, x, y, span, age, seed);
   }
   context.globalAlpha = alpha;
 }
@@ -346,6 +359,8 @@ function drawBolt(context, points, head, tail, scale, profile) {
   };
   if (travelled > 0.1) drawBranches(context, points, head, tail, scale, profile);
   glowingRibbon(context, segment, width, profile, reducedFlash ? 0 : jaggedness);
+  if (profile.billBolt && !reducedFlash)
+    ribbon(context, segment, (point, i) => width(point, i) * 0.34, billFlame);
 }
 
 function drawReveal(context, at, focus, scale, amount, tint, drawCapri) {
@@ -615,6 +630,7 @@ export function prepareTeleportMotion({
       ? requestedColor.toLowerCase()
       : red;
   const profile = {
+    ...(effects?.billBolt === true && { billBolt: true }),
     intensity: effectLevel(effects, 'teleportIntensity'),
     jaggedness: effectLevel(effects, 'teleportJaggedness'),
     branches: effectLevel(effects, 'teleportBranches'),

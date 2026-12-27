@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { billArt, billBadgeY, billEye, billSeat, billSeatScale } from '../bill-layout.mjs';
+import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
 import { AvatarMouthLayer, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
@@ -503,7 +503,18 @@ function loadSprite(url, tintColor) {
     const pose = isMannequinArt(url) ? null : avatarFacePose(id);
     const rig = pose && pose !== 'neutral' && (await loadAvatarFaceRig(key).catch(() => null));
     const source = rig ? composeAvatarFace(image, rig(image, id), avatarFaceState(id)) : image;
-    const art = new SantaTexture().compose(source, !isMannequinArt(url) && id);
+    let art = new SantaTexture().compose(source, !isMannequinArt(url) && id);
+    const filter = billPoseFilter(url);
+    if (filter) {
+      // Bake once per prepared sprite, not on every frame of the flight.
+      const corrected = document.createElement('canvas');
+      corrected.width = image.naturalWidth;
+      corrected.height = image.naturalHeight;
+      const ctx = corrected.getContext('2d');
+      ctx.filter = filter;
+      ctx.drawImage(art, 0, 0);
+      art = corrected;
+    }
 
     if (!tintColor) return { image, art };
     const tint = document.createElement('canvas');
@@ -757,6 +768,7 @@ function alignBill(url) {
 }
 
 function showPose(url, dock) {
+  parkedImage.style.filter = billPoseFilter(url);
   alignBill(url);
   if (johnnyTeleportSprite(url)) {
     const frameId = frameIdFor(url);
