@@ -1,0 +1,39 @@
+# Гиффани · просмотренные примеры
+
+- [G005](https://gravityfalls.fandom.com/wiki/File:S2e5_giffany_screen.png) · 1000×563 · Основное окно игры. Бант и волосы выступают за контур плеч.
+- [G035](https://gravityfalls.fandom.com/wiki/File:S2e5_GIFanny_furious.png) · 1000×563 · Электрический контур вокруг экрана.
+- [G038](https://gravityfalls.fandom.com/wiki/File:S2e5_u_paused_me.png) · 1000×563 · Реакция на паузу, крупный план.
+- [G064](https://gravityfalls.fandom.com/wiki/File:S2e5_giffany_dying4.png) · 1000×563 · Разрыв изображения горизонтальными полосами.
+- [G102](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_prototypes.png) · 1000×945 · Лист прототипов. Сравнить форму банта, длину волос и пропорции.
+- [G106](https://gravityfalls.fandom.com/wiki/File:S2e5_production_art_sage_cotugno_01.jpg) · 1000×653 · Эскиз интерфейса и разворот ладони.
+- [G108](https://gravityfalls.fandom.com/wiki/File:S2e5_production_art_sage_cotugno_03.jpg) · 1000×1055 · Конструкция лица и прядей без пиксельной сетки.
+- [G111](https://gravityfalls.fandom.com/wiki/File:S2e5_production_art_sage_cotugno_06.jpg) · 1000×653 · Плечи и выражение глаз в эскизе диалога.
+- [G007](https://gravityfalls.fandom.com/wiki/File:S2e5_giffany_reassurin.png) · 185×104 · Сравнение размера фигуры с рамкой монитора.
+- [G013](https://gravityfalls.fandom.com/wiki/File:S2e5_simulator_laugh.png) · 185×104 · Закрытые глаза и форма рта при смехе.
+- [G020](https://gravityfalls.fandom.com/wiki/File:S2e5_giffany_looking...calm.png) · 185×104 · Спокойное выражение на экране.
+- [G030](https://gravityfalls.fandom.com/wiki/File:S2e5_giff_getting_mad.png) · 185×104 · Наклон головы при раздражении.
+- [G034](https://gravityfalls.fandom.com/wiki/File:S2e5_Paused.png) · 185×104 · Остановка в середине жеста.
+- [G041](https://gravityfalls.fandom.com/wiki/File:S2e5_Giffany_VS_Rumble_McSkirmish.png) · 185×104 · Взгляд из-за края. Ориентир для положения у границы окна.
+- [G046](https://gravityfalls.fandom.com/wiki/File:S2e5_red_eyed_lover.png) · 185×104 · Другая оболочка, только для сравнения глаз.
+- [G060](https://gravityfalls.fandom.com/wiki/File:S2e5_Giffany_looking_out_to_oven.png) · 185×104 · Силуэт на наклонной плоскости экрана.
+- [G061](https://gravityfalls.fandom.com/wiki/File:S2e5_giffany_dying1.png) · 185×104 · Инверсия цвета.
+- [G066](https://gravityfalls.fandom.com/wiki/File:S2e5_giffany_dying6.png) · 185×104 · Исчезновение силуэта.
+- [G070](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_with_binder.gif) · 152×184 · Папка в руках, открытые глаза.
+- [G071](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_with_binder_eyes_closed.gif) · 152×184 · Парная поза к G070 с закрытыми глазами.
+- [G072](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_asking.gif) · 152×184 · Открытая ладонь, вопрос.
+- [G073](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_laugh_torso.gif) · 152×184 · Смех, плечи и руки.
+- [G075](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_dancing.gif) · 145×140 · Положение рук и наклон головы в танце.
+- [G076](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_eyes_sparkling.gif) · 139×143 · Блики в глазах.
+- [G080](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_talking.gif) · 184×184 · Речь, фронтальный ракурс. Нижняя часть ног отсутствует.
+- [G081](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_hair_color_changing.gif) · 174×184 · Ориентир для палитры волос.
+- [G083](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_worried.gif) · 185×171 · Беспокойство, наклон головы.
+- [G085](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_furious.gif) · 177×185 · Сжатые кулаки, резкая смена эмоции.
+- [G087](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_angry_pounding.gif) · 185×122 · Экстремальная мимика.
+- [G089](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_standing.gif) · 127×185 · Лучший общий силуэт. Видны бант, обувь и положение коленей.
+- [G090](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_glitchy_rising.gif) · 185×160 · Волосы закрывают лицо.
+- [G091](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_glitchy_glare.gif) · 185×131 · Сдвиг пикселей вокруг головы.
+- [G092](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_glare.gif) · 185×93 · Направление взгляда.
+- [G094](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_walking.gif) · 151×140 · Профиль. Сравнить вынос волос за спину.
+- [G095](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_shy.gif) · 185×153 · Застенчивый взгляд.
+- [G097](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_Giffany_deletion.gif) · 185×143 · Руки выставлены вперёд.
+- [G100](https://gravityfalls.fandom.com/wiki/File:S2e5_Paul_Robertson_romance_academy_7_Giffany_teleporting.gif) · 185×111 · Связь фигуры и интерфейса.

@@ -1,0 +1,45 @@
+# Аластор · просмотренные примеры
+
+- [A001](https://hazbinhotel.fandom.com/wiki/File:Alastor_s2_Render_by_OKDraws.png) · 1000×2667 · Рендер актуального облика по маркировке вики. Автор файла OKDraws.
+- [A004](https://hazbinhotel.fandom.com/wiki/File:AlastorRender_by_OKDraws.png) · 1000×2667 · Рендер первого сезона. Хорошо видны обе ступни и длина фалд.
+- [A023](https://hazbinhotel.fandom.com/wiki/File:Alastor(new_colors).jpg) · 1000×1457 · Историческая цветовая разметка. Не переносить автоматически на сериал.
+- [A024](https://hazbinhotel.fandom.com/wiki/File:Alastorrefsheet.png) · 1000×563 · Ранний лист поворотов и цветов. Проверять детали по сериям.
+- [A026](https://hazbinhotel.fandom.com/wiki/File:Silhouettes.jpg) · 1000×457 · Сравнение силуэтов и высоты.
+- [A347](https://hazbinhotel.fandom.com/wiki/File:HHpilot_-_Alastor%27s_radio_eyes.png) · 1000×563 · Шкалы в глазах в пилоте.
+- [B025](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Alastor_points_noisy_picture_box_with_his_microphone_staff.png) · 1000×563 · Трость образует длинную диагональ. Кадр обрезает ноги.
+- [C130](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_Human_Alastor%27s_radio_show.png) · 1000×563 · Человеческий облик. Радиостудия и расположение микрофона.
+- [C243](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_-_Alastor_try_thinking_way_while_sitting_on_the_bench.png) · 1000×563 · Посадка на скамье. Наклон вперёд, локти разведены.
+- [C293](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_-_Glitchy_Alastor_being_recorded.png) · 1000×563 · Цифровые помехи на изображении с камеры.
+- [C356](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_Alastor%27s_radio_eyes.png) · 1000×563 · Радиошкалы в глазах, сравнить с A347.
+- [D063](https://hazbinhotel.fandom.com/wiki/File:Hazbin_hotel_story_board_(alastor)_shadows.png) · 1000×563 · Раскадровка с отдельной тенью. Разные контуры при общей линии пола.
+- [A002](https://hazbinhotel.fandom.com/wiki/File:Alastor_s2_Render_by_OKDraws_Updated_Staff_AJ.png) · 69×184 · Вариант с повреждённой тростью.
+- [A005](https://hazbinhotel.fandom.com/wiki/File:AlastorPartialDemonRender_by_OKDraws.png) · 185×120 · Частичная демоническая форма.
+- [A006](https://hazbinhotel.fandom.com/wiki/File:AlastorFullDemonRender_by_OKDraws.png) · 185×110 · Предельное изменение силуэта.
+- [A174](https://hazbinhotel.fandom.com/wiki/File:HHpilot_-_Alastor_about_to_twirls_his_mic_staff.png) · 185×104 · Перед вращением трости.
+- [A175](https://hazbinhotel.fandom.com/wiki/File:HHpilot_-_Alastor_spins_his_staff.png) · 185×104 · Положение кисти при вращении микрофона.
+- [A323](https://hazbinhotel.fandom.com/wiki/File:HH_Pilot_-_Alastor_and_his_shadow.png) · 185×104 · Тень выходит за контур спины.
+- [A324](https://hazbinhotel.fandom.com/wiki/File:Al_and_his_shadow.png) · 185×104 · Различие поз персонажа и тени.
+- [B003](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Alastor_making_the_camera_glitch_and_static_once_more.png) · 185×104 · Помехи поверх изображения камеры.
+- [B017](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Everyone_remembers_me_from_my_radio_show.png) · 185×104 · Наклон в сторону собеседника.
+- [B061](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Alastor_and_his_Shadow_on_couch.png) · 185×104 · Персонаж в кресле и собственная тень.
+- [B066](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Alastor_making_the_video_camera_glitch_out.png) · 185×104 · Красный силуэт в помехах.
+- [B067](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Video_camera_glitches_on_Alastor.png) · 185×104 · Читаемая фигура между искажениями.
+- [B068](https://hazbinhotel.fandom.com/wiki/File:HHs1e1_-_Alastor_making_the_video_camera_violently_glitch_and_static.png) · 185×104 · Сильное горизонтальное смещение.
+- [B115](https://hazbinhotel.fandom.com/wiki/File:HHs1e2_-_Alastor_sips_his_coffee.png) · 185×104 · Кофе на балконе, начало жеста.
+- [B116](https://hazbinhotel.fandom.com/wiki/File:HHs1e2_-_Alastor_having_coffee_with_a_smile.png) · 185×104 · Посадка в профиль, чашка отведена.
+- [B117](https://hazbinhotel.fandom.com/wiki/File:HHs1e2_-_Alastor_sips_his_coffee_2.png) · 185×104 · Хват чашки крупным планом.
+- [B119](https://hazbinhotel.fandom.com/wiki/File:HHs1e2_Alastor_turns_himself_into_a_shadow.png) · 185×104 · Силуэт переходит в тень.
+- [B162](https://hazbinhotel.fandom.com/wiki/File:While_he_hid_in_radio,.jpg) · 185×104 · Частичная фигура в нижней части кадра.
+- [B172](https://hazbinhotel.fandom.com/wiki/File:Radio_vs_Video.png) · 185×104 · Наклон корпуса в диалоге.
+- [B189](https://hazbinhotel.fandom.com/wiki/File:HHs1e2_Vox_starts_to_glitch_from_Alastor%27s_words.png) · 185×104 · Помеха относится к Воксу. Исключить из образцов Аластора.
+- [B250](https://hazbinhotel.fandom.com/wiki/File:Alastor%27s_smile_in_the_shadows.jpg) · 185×104 · Улыбка в темноте.
+- [B268](https://hazbinhotel.fandom.com/wiki/File:HHs1e2_-_Alastor_turns_into_a_shadow_to_teleport.png) · 185×104 · Тень уходит в сторону.
+- [B270](https://hazbinhotel.fandom.com/wiki/File:Alastor%27s_smile_laughing_in_the_shadows.jpg) · 185×104 · Минимальный контур лица в темноте.
+- [B443](https://hazbinhotel.fandom.com/wiki/File:HHs1e3_-_Alastor_making_the_screen_glitch_in_his_demonic_form.png) · 185×104 · Сдвиг цветовых полос.
+- [C013](https://hazbinhotel.fandom.com/wiki/File:HHs2e1_-_Alastor_shadow_teleports_away_from_Vaggie.png) · 185×104 · Теневой силуэт.
+- [C055](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_-_Alastor_drinking.png) · 185×104 · Положение плеч и локтя.
+- [C091](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_-_Alastor_shadow_hand.png) · 185×104 · Теневая рука отдельно от фигуры.
+- [C300](https://hazbinhotel.fandom.com/wiki/File:HHs2e4_-_Alastor%E2%80%99s_shadow_gets_and_idea.png) · 185×104 · Форма головы тени.
+- [D110](https://hazbinhotel.fandom.com/wiki/File:Alastor_Redesigning_Teaser.jpeg) · 158×185 · Стилизация с нарочито упрощёнными пропорциями.
+- [D118](https://hazbinhotel.fandom.com/wiki/File:Alastor_shadow_print.jpg) · 148×185 · Контрастный свет на лице и тени.
+- [D133](https://hazbinhotel.fandom.com/wiki/File:Alastor_shadow_thingy-ma-jig.png) · 185×132 · Улыбка и глаза в почти сплошной тени.
