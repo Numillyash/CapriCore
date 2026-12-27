@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { billArt, billOverlayBounds, billSeat } from '../bill-layout.mjs';
 import { randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MeshOrbitCapture } from './mesh-orbit-capture.mjs';
@@ -851,6 +852,7 @@ export class AvatarDetach {
         mask: poseMask(frame, mask),
         dock: frame.anchor.name,
       });
+      this.syncBillOverlay();
       this.moveReplyGeometry(session.point);
       this.watchPoseMotion(session, rendered);
       return true;
@@ -1478,7 +1480,34 @@ export class AvatarDetach {
     this.acceptsPointer = false;
   }
 
+  syncBillOverlay() {
+    const session = this.session;
+    if (!session || !this.overlay || this.overlay.isDestroyed()) return;
+    const seated = billArt(session.spriteUrl) && Math.round(session.anchor?.y * 1254) === billSeat &&
+      /sprite-pose-sit-floor[.]png([?]|$)/.test(session.spriteUrl);
+    if (!seated && !this.billExtended) return;
+    const display = seated && this.screen.getAllDisplays().find(d => d.id === session.displayId);
+    const bounds = billOverlayBounds(session.area, display?.bounds);
+    this.billExtended = bounds !== session.area;
+    if (!matchesDisplay(this.overlay.getBounds(), bounds)) this.overlay.setBounds(bounds);
+  }
+
+  trackBillCursor(point) {
+    if (!billArt(this.session.spriteUrl) || this.presentation === 'dialogue' ||
+        this.billSending || /pose-sleep[.]png/.test(this.session.spriteUrl)) return;
+    const last = this.billCursor;
+    const now = performance.now();
+    if (last && ((last.x === point.x && last.y === point.y) || now - last.at < 30)) return;
+    this.billCursor = { ...point, at: now };
+    this.billSending = true;
+    void this.updateParked('setBillCursor', point)
+      .catch(() => { this.billCursor = null; })
+      .finally(() => { this.billSending = false; });
+  }
+
   startPointer() {
+    this.syncBillOverlay();
+    this.billCursor = null;
     this.stopPointer(false);
     if (this.verification || !this.available || !this.session.mask || !this.overlay?.isVisible())
       return;
@@ -1517,6 +1546,7 @@ export class AvatarDetach {
     }
     if (this.sizeRefreshPending && !this.press && !this.replyPress) this.refreshSize();
     this.trackPress(point);
+    this.trackBillCursor(point);
     if (this.replyCollapsed && this.replyEdge) {
       if (this.replySuppressedEdge && !pointInRect(point, this.replySuppressedEdge))
         this.replySuppressedEdge = null;
@@ -1528,7 +1558,8 @@ export class AvatarDetach {
     }
     // Keep native capture through the release even after the cursor leaves the sprite.
     const interactive = Boolean(
-      this.orbit.active || this.press || this.replyPress || this.canGrab(point) || this.replyHit(point),
+      this.orbit.active || this.press || this.replyPress ||
+      ((!this.billExtended || point.y < area.height) && (this.canGrab(point) || this.replyHit(point))),
     );
     if (!interactive) this.sampleMeshPointer(point);
     if ((forceNative || this.acceptsPointer !== interactive) && !this.overlay.isDestroyed()) {

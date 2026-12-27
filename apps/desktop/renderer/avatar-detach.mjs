@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { billBadgeY, billEye, billSeat, billSeatScale } from '../bill-layout.mjs';
+import { billArt, billBadgeY, billEye, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
 import { AvatarMouthLayer, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
@@ -727,21 +727,19 @@ const billPupil = document.createElement('span');
 billIris.append(billPupil);
 portrait.append(billIris);
 billIris.hidden = true;
-const billArt = url => url.startsWith('capri://desktop/characters/bill-cipher/');
+let billCursor;
 function alignBill(url) {
   const bill = billArt(url);
   const id = frameIdFor(url);
   const floor = bill && id === 'pose-sit-floor' && Math.round(parkedAnchor?.y * 1254) === billSeat;
   portrait.style.scale = floor ? '1 ' + billSeatScale : '';
   portrait.style.transformOrigin = floor ? '50% ' + (billSeat / 1254 * 100) + '%' : '';
-  const center = parkedPoint && parkedPoint.x + (0.5 - (parkedAnchor?.x ?? 0.5)) * parkedPoint.scale;
-  const eye = bill && parkedPoint && billEye(id, center, innerWidth);
-  // Keep the original painted eye when it already faces the right way.
-  const nativeDirection = id === 'pose-dock-left' ? 1 : id === 'pose-dock-right' ? -1 : 0;
-  billIris.hidden = !eye || eye.direction === nativeDirection;
-  if (billIris.hidden) return;
+  const target = billCursor ?? { x: innerWidth / 2, y: innerHeight / 2 };
+  const eye = bill && parkedPoint && parkedAnchor && billEye(id, parkedPoint, parkedAnchor, target);
+  billIris.hidden = !eye;
+  if (!eye) return;
   const cyan = id === 'pose-sit-edge';
-  const w = nativeDirection ? 172 : 124;
+  const w = id.startsWith('pose-dock-') ? 172 : 124;
   const h = id === 'pose-ceiling-upside-down' ? 108 : 112;
   Object.assign(billIris.style, {
     position: 'absolute', pointerEvents: 'none', borderRadius: '50%',
@@ -751,8 +749,10 @@ function alignBill(url) {
   });
   Object.assign(billPupil.style, {
     position: 'absolute', borderRadius: '50%', background: '#050505',
-    width: 25 / w * 100 + '%', height: '82%', top: '9%',
-    left: 50 + (eye.direction * 40 - 12.5) / w * 100 + '%',
+    width: 25 / w * 100 + '%', height: '82%', left: '50%', top: '50%',
+    transform: 'translate(' + (-50 + eye.u * 150) + '%, ' + (-50 + eye.v * 22) +
+      '%) scaleY(' + (1 - 0.28 * Math.abs(eye.v) - 0.18 * eye.u ** 2) + ')',
+    transition: 'transform 65ms linear',
   });
 }
 
@@ -1751,6 +1751,11 @@ function setPresentation(value) {
   return parkedState();
 }
 globalThis.capriAvatarDetach = Object.freeze({
+  setBillCursor(point) {
+    if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y) || !billArt(parkedImage.src)) return;
+    billCursor = point;
+    alignBill(parkedImage.src);
+  },
   setSantaHat: configureSantaHat,
   setPresentation,
   setTheme: (theme) => applyInterfaceTheme(theme),

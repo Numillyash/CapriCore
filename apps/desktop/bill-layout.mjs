@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Coordinates on the 1254 px source canvas. The taskbar occludes the dangling legs.
+// Coordinates on the 1254 px source canvas. The triangle rests on the taskbar, with the legs below the anchor.
 export const billSeat = 912;
 export const billSeatScale = 0.9;
 export function billDockFrame(frame) {
@@ -31,11 +31,29 @@ const eyes = {
   'pose-dock-left': [735, 611, 12],
   'pose-dock-right': [546, 603, -10],
 };
-export function billEye(id, center, width) {
+export const billArt = url => url?.startsWith('capri://desktop/characters/bill-cipher/') === true;
+
+// Extend only the drawing surface. Placement and pointer hits still use the work area.
+export function billOverlayBounds(area, bounds) {
+  if (!bounds) return area;
+  // Avoid a fullscreen window on Windows.
+  const height = bounds.y + bounds.height - area.y - 1;
+  return height > area.height ? { ...area, height } : area;
+}
+
+export function billEye(id, point, anchor, target) {
   if (!Object.hasOwn(eyes, id)) return null;
   const [x, y, angle] = eyes[id];
-  const direction = center < width * 0.45 ? 1 : center > width * 0.55 ? -1 : 0;
-  return { x, y, angle, direction };
+  const seat = id === 'pose-sit-floor' && Math.round(anchor.y * 1254) === billSeat;
+  const stretch = seat ? billSeatScale : 1;
+  // Undo the portrait scale and eye tilt before limiting travel in the eye's own axes.
+  const dx = (target.x - point.x) / point.scale + anchor.x - x / 1254;
+  const dy = (target.y - point.y) / point.scale / stretch + anchor.y - y / 1254;
+  const a = angle * Math.PI / 180;
+  const distance = Math.hypot(dx, dy, 0.32);
+  const u = (dx * Math.cos(a) + dy * Math.sin(a)) / distance;
+  const v = (dy * Math.cos(a) - dx * Math.sin(a)) / distance;
+  return { x, y, angle, u, v };
 }
 
 // Keep the transparent hit-test mask aligned with the seated portrait.

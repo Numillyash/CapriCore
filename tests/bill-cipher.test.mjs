@@ -158,17 +158,63 @@ test('ordinary idle collapses at 45s, Bill stays visible until manual collapse',
   assert.equal(presence.snapshot().pinned, true);
 });
 
-test('Bill uses localized labels and looks toward the center of the current display', () => {
+test('Bill uses localized labels', () => {
   assert.equal(billName('en'), 'Bill Cipher');
   assert.equal(billName('ru'), 'Билл Шифр');
   assert.equal(billLabel('Парение', 'en'), 'Hovering');
   assert.equal(billLabel('Парение', 'ru'), 'Парение');
-  for (const id of ['neutral', 'pose-dock-left', 'pose-dock-right', 'pose-sit-floor', 'pose-sit-edge']) {
-    assert.equal(billEye(id, 250, 1920).direction, 1);
-    assert.equal(billEye(id, 960, 1920).direction, 0);
-    assert.equal(billEye(id, 1650, 1920).direction, -1);
+});
+
+test('the eye follows both cursor axes including upside down and on tilted poses', () => {
+  const anchor = { x: 0.5, y: 0.5 };
+  const point = { x: 640, y: 320, scale: 240 };
+  for (const id of ['neutral', 'pose-dock-left', 'pose-dock-right', 'pose-sit-floor',
+    'pose-sit-edge', 'pose-crouch', 'pose-ceiling', 'pose-ceiling-upside-down']) {
+    const gaze = (x, y) => billEye(id, point, anchor, { x, y });
+    assert.ok(gaze(100, 320).u < 0 && gaze(1200, 320).u > 0);
+    assert.ok(gaze(640, 0).v < 0 && gaze(640, 720).v > 0);
+    const { u, v } = gaze(3000, -1800);
+    assert.ok(Math.hypot(u, v) <= 1);
   }
-  assert.equal(billEye('pose-sleep', 250, 1920), null);
+  const floor = billEye('pose-sit-floor', { x: 628, y: 912, scale: 1254 },
+    { x: 628 / 1254, y: 912 / 1254 }, { x: 630, y: 912 + (611 - 912) * 0.9 });
+  assert.ok(Math.hypot(floor.u, floor.v) < 1e-10);
+  assert.equal(billEye('pose-sleep', point, anchor, point), null);
+});
+
+import { AvatarDetach } from '../apps/desktop/main/avatar-detach.mjs';
+
+test('seated overlay draws over the taskbar without capturing clicks or shifting cursor coordinates', async () => {
+  const area = { x: -1920, y: -100, width: 1920, height: 1010 };
+  const display = { id: 2, bounds: { ...area, height: 1080 } };
+  const avatar = new AvatarDetach({ screen: {
+    getAllDisplays: () => [display],
+    getCursorScreenPoint: () => ({ x: -1800, y: 921 }),
+  } });
+  let bounds = area, ignored;
+  avatar.overlay = {
+    isDestroyed: () => false, isVisible: () => true,
+    getBounds: () => bounds, setBounds: value => { bounds = value; },
+    setIgnoreMouseEvents: value => { ignored = value; },
+  };
+  const url = 'capri://desktop/characters/bill-cipher/0.1.1/sprite-';
+  avatar.phase = 'detached';
+  avatar.session = { area, displayId: 2, anchor: { y: billSeat / 1254 },
+    spriteUrl: url + 'pose-sit-floor.png?c=aaaaaaaaaaaaaaaaaa' };
+  avatar.syncBillOverlay();
+  assert.equal(bounds.height, 1079);
+  assert.equal(area.height, 1010);
+  avatar.canGrab = () => true;
+  const calls = [];
+  avatar.updateParked = async (...args) => { calls.push(args); };
+  avatar.updatePointer();
+  await new Promise(resolve => setImmediate(resolve));
+  avatar.updatePointer();
+  assert.equal(ignored, true);
+  assert.deepEqual(calls, [['setBillCursor', { x: 120, y: 1021 }]]);
+  avatar.session.spriteUrl = url + 'neutral.png';
+  avatar.syncBillOverlay();
+  assert.deepEqual(bounds, area);
 });
 
 test('taskbar uses the triangle base and adjusted hit mask, window seat stays intact', () => {
