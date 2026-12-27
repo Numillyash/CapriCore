@@ -568,3 +568,32 @@ test('Bill draws the eye and body on one texture independent of window coordinat
   assert.equal(canvas.avatarTextureRevision, 2);
   assert.equal(compose(sprite, 'pose-sleep', null), null);
 });
+
+test('Ceiling flames point down and stay inside the sprite throughout ignition and release', () => {
+  for (const pose of ['pose-ceiling-upside-down', 'pose-sit-edge']) {
+    const burst = billBurst('arms', 0, 1, pose);
+    const inverted = pose === 'pose-ceiling-upside-down';
+    let flames = 0;
+    for (let ms = 320; ms < burst.duration; ms += 40) {
+      let y = 0, scale = 1;
+      const stack = [];
+      const ctx = new Proxy({
+        save() { stack.push([y, scale]); },
+        restore() { [y, scale] = stack.pop(); },
+        translate(_, dy) { y += dy * scale; },
+        scale(_, sy) { scale *= sy; },
+        createLinearGradient() {
+          const tip = y - 42 * scale;
+          assert.equal(tip > y, inverted);
+          assert.equal(y > .5, inverted);
+          assert.ok(tip > 0 && tip < 1);
+          flames++;
+          return { addColorStop() {} };
+        },
+      }, { get: (target, key) => target[key] ?? (() => {}) });
+      billFracture(ctx, { naturalWidth: 1254 }, billFrame(burst, ms, pose));
+      assert.equal(stack.length, 0);
+    }
+    assert.ok(flames > 100);
+  }
+});

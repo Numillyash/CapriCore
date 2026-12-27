@@ -37,7 +37,7 @@
           "pose-dock-left", "pose-dock-right", "pose-sit-floor", "pose-sit-edge"
         ],
         "extraArms": {
-          "pose-ceiling-upside-down": { "body": [74,86,194,86,135,192], "pivot": [135,122], "hands": [[66,65],[96,176],[66,65],[96,176]] },
+          "pose-ceiling-upside-down": { "flipY": true, "body": [74,184,194,184,135,78], "pivot": [135,148], "hands": [[69,95],[98,196],[69,95],[98,196]] },
           "pose-crouch": { "body": [135,91,81,201,190,201], "pivot": [135,149], "hands": [[70,98],[99,150],[70,98],[99,150]] },
           "pose-sit-floor": { "body": [135,88,83,195,186,195], "pivot": [135,143], "hands": [[66,96],[95,148],[66,96],[95,148]] },
           "pose-sit-edge": { "body": [106,83,76,202,185,188], "pivot": [124,144], "hands": [[65,95],[95,152],[44,85],[97,191]] },

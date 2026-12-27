@@ -169,10 +169,14 @@ function drawArms(ctx, progress, power, pose) {
   const open = ease(ms / phase.openMs) * ease(end / phase.closeMs);
   const fire = ease((ms - phase.openMs) / phase.igniteMs) * ease(end / phase.closeMs);
   ctx.scale(1 / 270, 1 / 270);
+  // Keep the mask, arm motion and flames in the same character-local space.
+  const layout = phase.extraArms[pose];
+  if (layout?.flipY) {
+    ctx.translate(0, 270);
+    ctx.scale(1, -1);
+  }
   ctx.beginPath();
   ctx.rect(0, 0, 270, 270);
-  // Coordinates use the same 270-unit square as the neutral art.
-  const layout = phase.extraArms[pose];
   const [ax, ay, bx, by, cx, cy] = layout?.body ?? [136, 89, 80, 196, 192, 196];
   ctx.moveTo(ax, ay);
   ctx.lineTo(bx, by);
