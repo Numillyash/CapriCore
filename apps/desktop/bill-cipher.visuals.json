@@ -4,7 +4,11 @@
   "idle": {
     "enabled": true, "minDelayMs": 30000, "maxDelayMs": 60000,
     "caneDance": { "durationMs": 6500, "poses": ["neutral"] },
-    "caneHover": { "durationMs": 7000, "poses": ["neutral"] }
+    "caneHover": { "durationMs": 7000, "poses": ["neutral"] },
+    "allSeeingEye": {
+      "durationMs": 5000, "poses": ["neutral"], "startMs": 1500, "pictureMs": 100,
+      "pictures": [13, 8, 11, 2, 5, 6, 0, 10, 12, 18, 1, 9, 14, 16, 7, 17, 15, 4, 3, 19]
+    }
   },
   "touch": {
     "durationMs": 1100, "neutral": "surprised", "curious": "concerned",

@@ -641,7 +641,7 @@ test('Ceiling flames point down and stay inside the sprite throughout ignition a
   }
 });
 
-import { createBillIdle, idleDuration } from '../apps/desktop/renderer/bill-idle.mjs';
+import { createBillIdle, idleDuration, idlePlayback } from '../apps/desktop/renderer/bill-idle.mjs';
 
 test('Bill idle has its own schedule and survives frequent background glitches', () => {
   const idle = createBillIdle(() => 0);
@@ -669,18 +669,53 @@ test('Bill dance runs without glitches and resets on interaction, sleep or docki
     assert.equal(idle.sample(45500, pose, available), null);
     assert.equal(idle.playing, false);
     assert.equal(idle.sample(46000, 'neutral', true), null);
-    assert.deepEqual(idle.sample(91000, 'neutral', true), { clip: 'caneDance', time: 0 });
+    assert.equal(idle.sample(91000, 'neutral', true).clip, 'allSeeingEye');
   }
 });
 
-test('Bill hover lasts seven seconds, then the scheduler alternates without rerolling mid-clip', () => {
+test('Bill plays all three idles once per cycle without consecutive repeats', () => {
   const idle = createBillIdle(() => .5);
   const at = now => idle.sample(now, 'neutral', true, false);
   assert.equal(at(0), null);
-  assert.deepEqual(at(45000), { clip: 'caneHover', time: 0 });
-  assert.deepEqual(at(51999), { clip: 'caneHover', time: 6999 });
-  assert.equal(at(52000), null);
-  assert.deepEqual(at(97000), { clip: 'caneDance', time: 0 });
-  assert.equal(at(103500), null);
-  assert.deepEqual(at(148500), { clip: 'caneHover', time: 0 });
+  let now = 45000, last;
+  for (let cycle = 0; cycle < 10; cycle++) {
+    const seen = new Set();
+    for (let i = 0; i < 3; i++) {
+      const { clip, time } = at(now);
+      if (!cycle && !i) assert.equal(clip, 'caneHover');
+      assert.notEqual(clip, last);
+      assert.equal(time, 0);
+      seen.add(clip);
+      last = clip;
+      const duration = { caneHover: 7000, caneDance: 6500, allSeeingEye: 5000 }[clip];
+      if (clip === 'allSeeingEye') assert.ok(Number.isInteger(at(now + 1500).picture));
+      assert.equal(at(now + duration - 1).clip, clip);
+      assert.equal(at(now + duration), null);
+      now += duration + 45000;
+    }
+    assert.equal(seen.size, 3);
+  }
+});
+
+test('All-seeing eye shuffles 20 pictures once per gallery loop, never per repaint', () => {
+  let draws = 0;
+  const sample = idlePlayback('allSeeingEye', () => { draws++; return .42; });
+  let previous;
+  for (let loop = 0; loop < 5; loop++) {
+    const base = loop * 5000;
+    assert.equal(sample(base + 1499).picture, undefined);
+    const order = Array.from({ length: 20 }, (_, i) => {
+      const time = base + 1500 + i * 100;
+      const first = sample(time).picture;
+      assert.equal(sample(time + 99).picture, first);
+      return first;
+    });
+    assert.equal(sample(base + 3500).picture, undefined);
+    assert.deepEqual([...order].sort((a,b) => a-b), Array.from({ length: 20 }, (_, i) => i));
+    assert.notDeepEqual(order, previous);
+    assert.equal(draws, (loop + 1) * 19);
+    previous = order;
+  }
+  const restart = idlePlayback('allSeeingEye', () => .42);
+  assert.notDeepEqual(Array.from({ length: 20 }, (_, i) => restart(1500 + i*100).picture), previous);
 });

@@ -124,6 +124,7 @@ export function galleryEntries({ frames = [], clips = [], defaultId = 'neutral',
   };
   if (billArt(byId.get(defaultId)?.url)) {
     add('bill-cane-dance', 'Cane dance', 'bill-idle', defaultId, { clip: 'caneDance' });
+    add('bill-all-seeing-eye', 'All-seeing eye', 'bill-idle', defaultId, { clip: 'allSeeingEye' });
     add('bill-cane-hover', 'Floating with a cane', 'bill-idle', defaultId, { clip: 'caneHover' });
   }
   clips.forEach(addClip);
@@ -548,6 +549,7 @@ export class AvatarGallery {
   }
 
   title(value) {
+    if (value === 'All-seeing eye') return this.ui.language?.startsWith('ru') ? 'Всевидящее око' : value;
     if (value === 'Floating with a cane') return this.ui.language?.startsWith('ru') ? 'Парение с тростью' : value;
     if (value === 'Cane dance') return this.ui.language?.startsWith('ru') ? 'Танец с тростью' : value;
     if (value.startsWith('Music listening · '))
@@ -718,11 +720,12 @@ export class AvatarGallery {
 
   async timeline(entry, source) {
     if (entry.kind === 'bill-idle') {
-      const { idleDuration, paintBillIdle } = await import('./bill-idle.mjs');
+      const { idleDuration, idlePlayback, paintBillIdle } = await import('./bill-idle.mjs');
       const { clip } = entry;
+      const sample = idlePlayback(clip);
       return {
         duration: idleDuration(clip),
-        paint: (ctx, time) => paintBillIdle(ctx, source, { clip, time }, resolution),
+        paint: (ctx, time, elapsed) => paintBillIdle(ctx, source, sample(elapsed ?? time), resolution),
       };
     }
     const key = artKeyForImage(source);
