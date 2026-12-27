@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "sprites": [
+    {
+      "id": "pose-ceiling",
+      "file": "bill-cipher-ceiling.png",
+      "pose": "ceiling",
+      "label": "Под потолком",
+      "description": "Под потолком",
+      "anchor": {
+        "name": "ceiling",
+        "x": 629,
+        "y": 156
+      },
+      "visibleBounds": {
+        "x": 297,
+        "y": 133,
+        "width": 659,
+        "height": 988
+      },
+      "sha256": "83457bb1b42e35b46f486fe6813875d6feddb8f02cc25cb2c121f913d12d9b0b"
+    },
+    {
+      "id": "pose-ceiling-upside-down",
+      "file": "bill-cipher-ceiling-upside-down.png",
+      "pose": "ceiling_upside_down",
+      "label": "Вниз головой",
+      "description": "Вниз головой",
+      "anchor": {
+        "name": "ceiling-upside-down",
+        "x": 683,
+        "y": 142
+      },
+      "visibleBounds": {
+        "x": 189,
+        "y": 123,
+        "width": 875,
+        "height": 1008
+      },
+      "sha256": "d21fa3619d90a1d737586039a4174cbe67f31f29a0b7b19b96a664e9d2e58dd5"
+    },
+    {
+      "id": "pose-dock-left",
+      "file": "bill-cipher-dock-left.png",
+      "pose": "dock_left",
+      "label": "Слева",
+      "description": "Слева",
+      "anchor": {
+        "name": "dock-left",
+        "x": 301,
+        "y": 644
+      },
+      "visibleBounds": {
+        "x": 275,
+        "y": 145,
+        "width": 704,
+        "height": 963
+      },
+      "sha256": "fa030556cbdfd00cc98912cb7473a93028d1bd69e6023009af99ab3222c8ecd4"
+    },
+    {
+      "id": "pose-dock-right",
+      "file": "bill-cipher-dock-right.png",
+      "pose": "dock_right",
+      "label": "Справа",
+      "description": "Справа",
+      "anchor": {
+        "name": "dock-right",
+        "x": 965,
+        "y": 630
+      },
+      "visibleBounds": {
+        "x": 262,
+        "y": 146,
+        "width": 730,
+        "height": 962
+      },
+      "sha256": "b2e579c6922de6e3a26a64c95deeaf5202594e9ab48021f0c6bb3a739f6f7eb2"
+    },
+    {
+      "id": "pose-sit-edge",
+      "file": "bill-cipher-sit-edge.png",
+      "pose": "sit_edge",
+      "label": "На краю окна",
+      "description": "На краю окна",
+      "anchor": {
+        "name": "seat",
+        "x": 599,
+        "y": 909
+      },
+      "visibleBounds": {
+        "x": 236,
+        "y": 133,
+        "width": 781,
+        "height": 988
+      },
+      "sha256": "b09d69d3a32db5d816e6c82d03179780e2068bd41ee891fe478adf0bf573c2cf"
+    },
+    {
+      "id": "pose-sit-floor",
+      "file": "bill-cipher-sit-floor.png",
+      "pose": "sit_floor",
+      "label": "На полу",
+      "description": "На полу",
+      "anchor": {
+        "name": "ground",
+        "x": 628,
+        "y": 1088
+      },
+      "visibleBounds": {
+        "x": 281,
+        "y": 140,
+        "width": 692,
+        "height": 973
+      },
+      "sha256": "9922ac03b567c32e0b6647f8ab08d536bca842b463c4c95dd5528c1fc414e2a6"
+    },
+    {
+      "id": "pose-crouch",
+      "file": "bill-cipher-crouch.png",
+      "pose": "crouch",
+      "label": "На корточках",
+      "description": "На корточках",
+      "anchor": {
+        "name": "ground",
+        "x": 626,
+        "y": 1095
+      },
+      "visibleBounds": {
+        "x": 355,
+        "y": 158,
+        "width": 544,
+        "height": 937
+      },
+      "sha256": "6c46f5f35b75345d8717af3588b8b013297bcd6e705b077588f7be8938065d42"
+    },
+    {
+      "id": "pose-sleep",
+      "file": "bill-cipher-sleep.png",
+      "pose": "sleep",
+      "label": "Медитация",
+      "description": "Медитация",
+      "anchor": {
+        "name": "ground",
+        "x": 625,
+        "y": 1044
+      },
+      "visibleBounds": {
+        "x": 198,
+        "y": 180,
+        "width": 858,
+        "height": 893
+      },
+      "sha256": "8cb5ed828426a1ec5a50736130cf31261c035a0f75dea6d9ed2c83c2f13d64c3"
+    }
+  ]
+}

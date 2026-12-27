@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "canvas": {
+    "width": 1254,
+    "height": 1254
+  },
+  "defaultSprite": "neutral",
+  "sprites": [
+    {
+      "id": "neutral",
+      "pose": "idle",
+      "expression": "neutral",
+      "label": "Парение",
+      "file": "neutral.png",
+      "kind": "expression",
+      "canPersist": true,
+      "anchor": {
+        "name": "ground",
+        "x": 624,
+        "y": 1101
+      },
+      "visibleBounds": {
+        "x": 297,
+        "y": 133,
+        "width": 659,
+        "height": 988
+      },
+      "sha256": "83457bb1b42e35b46f486fe6813875d6feddb8f02cc25cb2c121f913d12d9b0b"
+    }
+  ],
+  "canonicalAnchor": {
+    "name": "ground",
+    "x": 624,
+    "y": 1101
+  },
+  "clips": [],
+  "actions": [],
+  "autonomy": {
+    "enabled": false,
+    "startExpanded": false,
+    "firstActivityMs": 15000,
+    "activityGapMs": 30000
+  }
+}

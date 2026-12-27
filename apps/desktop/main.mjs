@@ -743,10 +743,11 @@ async function initializeDesktop() {
   let deferredRendererReveal = null;
   let preparedCharacter = null;
   const hasCapriSource = hasCharacterArtSource(resourceRoot, 'capri');
+  const hasBillSource = hasCharacterArtSource(resourceRoot, 'bill-cipher');
   const characterManager = new CharacterManager({
     store: characterStore,
     disabled: legacyVerification,
-    sourceRoot: hasCapriSource || hasJohnnySource ? resourceRoot : undefined,
+    sourceRoot: hasCapriSource || hasJohnnySource || hasBillSource ? resourceRoot : undefined,
     localArchive(target) {
       const { artifact } = characterTarget(localCatalog, target);
       return findLocalArchive(artifact.file);
@@ -754,7 +755,9 @@ async function initializeDesktop() {
     hasLocalSource: ({ characterId, revision }) =>
       characterId === 'capri'
         ? hasCapriSource
-        : characterId === 'johnny' && hasJohnnySource && revision === johnnySourceRevision,
+        : characterId === 'bill-cipher'
+          ? hasBillSource && revision === '0.1.0'
+          : characterId === 'johnny' && hasJohnnySource && revision === johnnySourceRevision,
     async pickLocalArchive(filename) {
       const owner = settingsHost?.window;
       if (!owner || owner.isDestroyed()) return null;

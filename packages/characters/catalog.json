@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sequence": 1,
+  "sequence": 2,
   "characters": [
     {
       "id": "capri",
@@ -69,6 +69,33 @@
           }
         }
       ]
+    },
+    {
+      "id": "bill-cipher",
+      "directory": "Bill-Cipher",
+      "name": "Билл Шифр",
+      "portrait": "bill-cipher",
+      "accessTier": "free",
+      "voiceModes": [
+        "off"
+      ],
+      "revisions": [
+        {
+          "revision": "0.1.0",
+          "channel": "stable",
+          "minimumCore": "1.5.0",
+          "beforeCore": "2.0.0",
+          "artifact": {
+            "file": "bill-cipher-0.1.0.tar.gz",
+            "localOnly": true,
+            "bytes": 1855330,
+            "unpackedBytes": 1943025,
+            "sha256": "3f435f58dc4388af01f11d168d0331367896bed3e20f04ce48c310890e10ca25",
+            "inventorySha256": "7d9f024e2d930254511148b45c8de341bd7bc151419e39f2b69d32c343d3e74b"
+          }
+        }
+      ],
+      "voices": []
     }
   ]
 }

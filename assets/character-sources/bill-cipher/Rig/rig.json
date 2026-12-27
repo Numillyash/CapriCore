@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "kind": "mannequin",
+  "spriteManifest": "Sprites/runtime-sprite-set.json",
+  "poseManifest": "Poses/runtime-poses.json",
+  "wave": "wave.webp",
+  "geometry": {
+    "schemaVersion": 1,
+    "faceCenters": {
+      "pose-ceiling": [
+        626,
+        621,
+        0,
+        true,
+        1
+      ],
+      "pose-ceiling-upside-down": [
+        627,
+        695,
+        3.141592653589793,
+        true,
+        1
+      ],
+      "pose-dock-left": [
+        735,
+        621,
+        0,
+        true,
+        1
+      ],
+      "pose-dock-right": [
+        546,
+        609,
+        0,
+        true,
+        1
+      ],
+      "pose-sit-edge": [
+        541,
+        601,
+        0,
+        true,
+        1
+      ],
+      "pose-sit-floor": [
+        629,
+        607,
+        0,
+        true,
+        1
+      ],
+      "pose-crouch": [
+        624,
+        634,
+        0,
+        true,
+        1
+      ],
+      "pose-sleep": [
+        628,
+        763,
+        0,
+        true,
+        1
+      ],
+      "neutral": [
+        626,
+        621,
+        0,
+        true,
+        1
+      ]
+    },
+    "aliases": {},
+    "anchors": {
+      "pose-ceiling": [
+        629,
+        156
+      ],
+      "pose-ceiling-upside-down": [
+        683,
+        142
+      ],
+      "pose-dock-left": [
+        301,
+        644
+      ],
+      "pose-dock-right": [
+        965,
+        630
+      ],
+      "pose-sit-edge": [
+        599,
+        909
+      ],
+      "pose-sit-floor": [
+        628,
+        1088
+      ],
+      "pose-crouch": [
+        626,
+        1095
+      ],
+      "pose-sleep": [
+        625,
+        1044
+      ],
+      "neutral": [
+        624,
+        1101
+      ]
+    },
+    "limbs": {}
+  }
+}
