@@ -2,12 +2,13 @@
 import config from '../bill-cipher.visuals.json' with { type: 'json' };
 
 const idle = config.idle;
-export const caneDuration = idle.caneDance.durationMs;
+const clips = ['caneDance', 'caneHover'];
+export const idleDuration = clip => idle[clip].durationMs;
 
 // One independent clock per visible surface. A background glitch delays
 // a due dance without restarting the quiet period. Interaction cancels it.
 export function createBillIdle(random = Math.random) {
-  let due, started;
+  let due, started, clip;
   function reset() {
     due = started = undefined;
   }
@@ -19,7 +20,7 @@ export function createBillIdle(random = Math.random) {
     reset,
     get playing() { return started !== undefined; },
     sample(now, pose, available, busy) {
-      if (!idle.enabled || !available || !idle.caneDance.poses.includes(pose)) {
+      if (!idle.enabled || !available || !clips.some(id => idle[id].poses.includes(pose))) {
         reset();
         return null;
       }
@@ -29,37 +30,48 @@ export function createBillIdle(random = Math.random) {
         return null;
       }
       if (now < due) return null;
-      started ??= now;
-      if (now - started < caneDuration) return now - started;
+      if (started === undefined) {
+        const choices = clips.filter(id => id !== clip && idle[id].poses.includes(pose));
+        if (choices.length) clip = choices[Math.floor(random() * choices.length)];
+        started = now;
+      }
+      if (!idle[clip].poses.includes(pose)) {
+        reset();
+        return null;
+      }
+      if (now - started < idleDuration(clip)) return { clip, time: now - started };
       schedule(now);
       return null;
     },
   };
 }
 
-// Preview v6 uses a 600-unit square and a 6.5 second timeline.
-// The caller owns the background, scheduling and return to neutral.
-export function paintCaneDance(ctx, image, time, size) {
-  const phase = Math.max(0, Math.min(1, time / caneDuration));
+export function paintBillIdle(ctx, image, { clip, time }, size) {
+  const phase = Math.max(0, Math.min(1, time / idleDuration(clip)));
   ctx.save();
-  ctx.scale(size / 600, size / 600);
-  drawDance(ctx, image, phase * 6.5);
-  ctx.restore();
+  try {
+    ctx.scale(size / 600, size / 600);
+    if (clip === 'caneHover') drawHover(ctx, image, phase * 7);
+    else drawDance(ctx, image, phase * 6.5);
+  } finally {
+    ctx.restore();
+  }
 }
 
-function drawDance(c, img, t) {
-  const P = Math.PI,
-    T = 2 * P,
-    {
-      sin,
-      cos,
-      min,
-      max
-    } = Math;
-  const mix = (a, b, t) => a + (b - a) * t,
-    S = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t)),
-    r = (x, a, b) => S((x - a) / (b - a)),
-    win = (x, a, b, d, e) => r(x, a, b) - r(x, d, e);
+const P = Math.PI,
+  T = 2 * P,
+  {
+    sin,
+    cos,
+    min,
+    max
+  } = Math;
+const mix = (a, b, t) => a + (b - a) * t,
+  S = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t)),
+  r = (x, a, b) => S((x - a) / (b - a)),
+  win = (x, a, b, d, e) => r(x, a, b) - r(x, d, e);
+
+function toolsFor(c) {
   const dot = (x, y, w, h, col) => {
     c.fillStyle = col;
     c.beginPath();
@@ -92,6 +104,76 @@ function drawDance(c, img, t) {
       for (let a of p) c.lineTo(...a);
     }, w, col, glow);
   }
+  return { dot, stroke, line, path };
+}
+
+function drawOpenHand(c, shoulder, elbow, wrist, palmAngle, co) {
+  function outlineArm(glow) {
+    const lineColor = glow ? '#ffeb99a0' : '#0b0909';
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    if (glow) {
+      c.shadowBlur = 6;
+      c.shadowColor = '#ffe892';
+    }
+    c.strokeStyle = lineColor;
+    c.lineWidth = glow ? 13 : 11;
+    c.beginPath();
+    c.moveTo(...shoulder);
+    c.lineTo(...elbow);
+    c.lineTo(...wrist);
+    c.stroke();
+    c.translate(...wrist);
+    c.scale(co < 0 ? -1 : 1, 1);
+    c.rotate(palmAngle);
+    c.fillStyle = lineColor;
+    c.beginPath();
+    c.moveTo(6, 4);
+    c.quadraticCurveTo(3, 8, -9, 4);
+    c.lineTo(-23, 4);
+    c.bezierCurveTo(-28, 3, -27, -2, -23, -3);
+    c.lineTo(-11, -5);
+    c.lineTo(-20, -6);
+    c.bezierCurveTo(-25, -8, -22, -12, -18, -12);
+    c.lineTo(-4, -9);
+    c.quadraticCurveTo(0, -8, 3, -11);
+    c.lineTo(8, -16);
+    c.bezierCurveTo(13, -19, 16, -14, 13, -10);
+    c.lineTo(6, 2);
+    c.closePath();
+    if (glow) {
+      c.lineWidth = 2.5;
+      c.stroke();
+    }
+    c.fill();
+    c.restore();
+  }
+  outlineArm(true);
+  outlineArm(false);
+}
+
+function clipBody(c) {
+  c.beginPath();
+  c.moveTo(-6, -102);
+  c.quadraticCurveTo(0, -113, 6, -102);
+  c.lineTo(111, 86);
+  c.quadraticCurveTo(116, 96, 103, 96);
+  c.lineTo(-103, 96);
+  c.quadraticCurveTo(-116, 96, -111, 86);
+  c.closePath();
+  c.fillStyle = '#fffa64';
+  c.shadowColor = '#ffea86';
+  c.shadowBlur = 12;
+  c.fill();
+  c.shadowBlur = 0;
+  c.lineWidth = 5;
+  c.strokeStyle = '#fff9c1';
+  c.stroke();
+  c.clip();
+}
+
+function drawDance(c, img, t) {
+  const { dot, stroke, line, path } = toolsFor(c);
   const rise = win(t, .98, 1.48, 5.08, 5.62),
     snap = win(t, .78, 1, 1.04, 1.32);
   const kick = win(t, 1.42, 1.72, 1.94, 2.21),
@@ -148,48 +230,7 @@ function drawDance(c, img, t) {
     const elbow = project(-117, wy * .35 + 39, spin * 18);
     const shoulder = project(-49, -5);
     const palmAngle = -tilt - .07 - .38 * rise + .16 * kick;
-    function outlineArm(glow) {
-      const lineColor = glow ? '#ffeb99a0' : '#0b0909';
-      c.save();
-      c.lineCap = c.lineJoin = 'round';
-      if (glow) {
-        c.shadowBlur = 6;
-        c.shadowColor = '#ffe892';
-      }
-      c.strokeStyle = lineColor;
-      c.lineWidth = glow ? 13 : 11;
-      c.beginPath();
-      c.moveTo(...shoulder);
-      c.lineTo(...elbow);
-      c.lineTo(...wrist);
-      c.stroke();
-      c.translate(...wrist);
-      c.scale(co < 0 ? -1 : 1, 1);
-      c.rotate(palmAngle);
-      c.fillStyle = lineColor;
-      c.beginPath();
-      c.moveTo(6, 4);
-      c.quadraticCurveTo(3, 8, -9, 4);
-      c.lineTo(-23, 4);
-      c.bezierCurveTo(-28, 3, -27, -2, -23, -3);
-      c.lineTo(-11, -5);
-      c.lineTo(-20, -6);
-      c.bezierCurveTo(-25, -8, -22, -12, -18, -12);
-      c.lineTo(-4, -9);
-      c.quadraticCurveTo(0, -8, 3, -11);
-      c.lineTo(8, -16);
-      c.bezierCurveTo(13, -19, 16, -14, 13, -10);
-      c.lineTo(6, 2);
-      c.closePath();
-      if (glow) {
-        c.lineWidth = 2.5;
-        c.stroke();
-      }
-      c.fill();
-      c.restore();
-    }
-    outlineArm(true);
-    outlineArm(false);
+    drawOpenHand(c, shoulder, elbow, wrist, palmAngle, co);
   }
   function rightArm() {
     const gx = 164 + 12 * spin + 9 * kick2 - 12 * punch,
@@ -226,23 +267,7 @@ function drawDance(c, img, t) {
   if (!frontL) leftArm();
   c.save();
   c.scale(flat, 1);
-  c.beginPath();
-  c.moveTo(-6, -102);
-  c.quadraticCurveTo(0, -113, 6, -102);
-  c.lineTo(111, 86);
-  c.quadraticCurveTo(116, 96, 103, 96);
-  c.lineTo(-103, 96);
-  c.quadraticCurveTo(-116, 96, -111, 86);
-  c.closePath();
-  c.fillStyle = '#fffa64';
-  c.shadowColor = '#ffea86';
-  c.shadowBlur = 12;
-  c.fill();
-  c.shadowBlur = 0;
-  c.lineWidth = 5;
-  c.strokeStyle = '#fff9c1';
-  c.stroke();
-  c.clip();
+  clipBody(c);
   if (co < 0) {
     for (let j = 0; j < 4; j++) {
       let v = 30 + j * 21;
@@ -277,5 +302,103 @@ function drawDance(c, img, t) {
   c.restore();
   if (frontR) rightArm();
   if (frontL) leftArm();
+  c.restore();
+}
+
+// Rotate the pre-lit cane as one layer to keep its halo stable at every angle.
+let caneLayer;
+function floatingCane() {
+  if (caneLayer) return caneLayer;
+  const cane = Object.assign(document.createElement('canvas'), {
+    width: 90,
+    height: 240
+  });
+  const ctx = cane.getContext('2d');
+  ctx.translate(54, 120);
+  ctx.beginPath();
+  ctx.moveTo(-30, -57);
+  ctx.bezierCurveTo(-31, -102, 0, -103, 0, -64);
+  ctx.lineTo(0, 89);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffec9770';
+  ctx.shadowColor = '#ffe892';
+  ctx.shadowBlur = 6;
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#090809';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  caneLayer = cane;
+  return cane;
+}
+function drawHover(c, img, t) {
+  const {
+    dot,
+    stroke,
+    line,
+    path
+  } = toolsFor(c);
+  c.translate(30, 65);
+  c.scale(.9, .9);
+  const beat = T * t / 7,
+    send = r(t, 1.22, 2.52),
+    back = r(t, 4.52, 5.88),
+    fly = send - back;
+  const toss = sin(P * send) + sin(P * back);
+  const tilt = .29 - .42 * fly + .017 * sin(beat) + .035 * sin(beat * 2);
+  const x = 282 + 68 * fly + 7 * sin(beat),
+    y = 357 + 10 * sin(beat * 2) + 20 * toss - 10 * fly;
+  const offer = win(t, .95, 1.46, 4.44, 4.93);
+  const flick = win(t, 4.28, 4.48, 4.53, 4.8);
+  const wx = -161 - 9 * offer,
+    wy = -25 - 9 * offer - 32 * flick + 4 * sin(beat * 2);
+  const palmX = x + cos(tilt) * wx - sin(tilt) * wy,
+    palmY = y + sin(tilt) * wx + cos(tilt) * wy;
+  const cx = mix(475 + 5 * sin(beat), palmX - 19, r(fly, .24, .84));
+  const cy = mix(317 + 13 * cos(beat), palmY - 40 + 6 * sin(3 * beat), fly) - 257 * toss ** .72;
+  const rot = -.125 + r(fly, .1, .54) * (P / 2 + .125) + .035 * cos(beat * 2) + .18 * toss;
+  c.save();
+  c.translate(cx, cy);
+  c.rotate(rot);
+  c.drawImage(floatingCane(), -54, -120);
+  c.restore();
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  const sway = sin(beat * 2) * 6;
+  path([[30, 90], [-5, 129], [-59 + sway, 171], [-75 + sway, 150]], 11);
+  path([[-31, 90], [-55, 133], [27 + sway, 130], [14 + sway, 153]], 11);
+  path([[49, -8], [121, 26], [88, 57]]);
+  dot(87, 58, 8, 9, '#0c090b');
+  drawOpenHand(c, [-49, -5], [-117, wy * .35 + 39], [wx, wy], -tilt - .04 - .54 * flick, 1);
+  c.save();
+  clipBody(c);
+  c.drawImage(img, -272, -294, 540, 540);
+  const focus = win(t, .53, .74, 6.13, 6.36);
+  const dx = cx - x,
+    dy = cy - y,
+    theta = Math.atan2(dy, dx) - tilt;
+  const gazeX = mix(-8, 21 * cos(theta), focus),
+    gazeY = mix(-1, 10 * sin(theta), focus);
+  dot(0, -19, 30, 26, '#fafafa');
+  c.save();
+  c.translate(gazeX, -19 + gazeY);
+  c.rotate(.13 * cos(theta) * focus);
+  dot(0, 0, 5, 18, '#09090b');
+  c.restore();
+  const lid = max(win(t, .29, .36, .41, .49), win(t, 3.04, 3.18, 4, 4.13) * .38, win(t, 6.25, 6.34, 6.4, 6.5));
+  if (lid > 0) {
+    c.fillStyle = '#fffa50';
+    c.fillRect(-45, -65, 90, 88 * lid);
+    let yy = -63 + 71 * lid;
+    stroke(() => {
+      c.moveTo(-41, yy - 9);
+      c.quadraticCurveTo(0, yy + 11, 41, yy - 9);
+    }, 2, '#12100d', false);
+    for (let j = -2; j <= 2; j++) line(13 * j, yy - 4 * j * j * .23, 16 * j, yy + 9 - j * j, 1.8, '#100d08', false);
+  }
+  c.restore();
+  c.drawImage(img, 227 * 1254 / 540, 56 * 1254 / 540, 93 * 1254 / 540, 123 * 1254 / 540, -47, -237, 93, 123);
   c.restore();
 }

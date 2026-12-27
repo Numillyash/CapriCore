@@ -641,21 +641,22 @@ test('Ceiling flames point down and stay inside the sprite throughout ignition a
   }
 });
 
-import { createBillIdle, caneDuration } from '../apps/desktop/renderer/bill-idle.mjs';
+import { createBillIdle, idleDuration } from '../apps/desktop/renderer/bill-idle.mjs';
 
 test('Bill idle has its own schedule and survives frequent background glitches', () => {
   const idle = createBillIdle(() => 0);
   const sample = (ms, busy = false) => idle.sample(ms, 'neutral', true, busy);
   for (let ms = 0; ms <= 30000; ms += 1000)
     assert.equal(sample(ms, ms % 10000 === 0), null);
-  assert.equal(sample(31000), 0);
+  const caneDuration = idleDuration('caneDance');
+  assert.deepEqual(sample(31000), { clip: 'caneDance', time: 0 });
   assert.equal(idle.playing, true);
-  assert.equal(sample(31000 + caneDuration - 1), caneDuration - 1);
+  assert.deepEqual(sample(31000 + caneDuration - 1), { clip: 'caneDance', time: caneDuration - 1 });
   assert.equal(sample(31000 + caneDuration), null);
   assert.equal(idle.playing, false);
   assert.equal(caneDuration, 6500);
   assert.equal(sample(31000 + caneDuration + 29999), null);
-  assert.equal(sample(31000 + caneDuration + 30000), 0);
+  assert.deepEqual(sample(31000 + caneDuration + 30000), { clip: 'caneHover', time: 0 });
   assert.equal(sample(70000, true), null);
   assert.equal(idle.playing, false);
 });
@@ -664,10 +665,22 @@ test('Bill dance runs without glitches and resets on interaction, sleep or docki
   for (const [pose, available] of [['neutral', false], ['pose-sleep', true], ['pose-sit-floor', true]]) {
     const idle = createBillIdle(() => .5);
     assert.equal(idle.sample(0, 'neutral', true), null);
-    assert.equal(idle.sample(45000, 'neutral', true), 0);
+    assert.deepEqual(idle.sample(45000, 'neutral', true), { clip: 'caneHover', time: 0 });
     assert.equal(idle.sample(45500, pose, available), null);
     assert.equal(idle.playing, false);
     assert.equal(idle.sample(46000, 'neutral', true), null);
-    assert.equal(idle.sample(91000, 'neutral', true), 0);
+    assert.deepEqual(idle.sample(91000, 'neutral', true), { clip: 'caneDance', time: 0 });
   }
+});
+
+test('Bill hover lasts seven seconds, then the scheduler alternates without rerolling mid-clip', () => {
+  const idle = createBillIdle(() => .5);
+  const at = now => idle.sample(now, 'neutral', true, false);
+  assert.equal(at(0), null);
+  assert.deepEqual(at(45000), { clip: 'caneHover', time: 0 });
+  assert.deepEqual(at(51999), { clip: 'caneHover', time: 6999 });
+  assert.equal(at(52000), null);
+  assert.deepEqual(at(97000), { clip: 'caneDance', time: 0 });
+  assert.equal(at(103500), null);
+  assert.deepEqual(at(148500), { clip: 'caneHover', time: 0 });
 });

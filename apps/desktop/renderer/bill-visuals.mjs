@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import config from '../bill-cipher.visuals.json' with { type: 'json' };
 import { billEye } from '../bill-layout.mjs';
-import { paintCaneDance } from './bill-idle.mjs';
+import { paintBillIdle } from './bill-idle.mjs';
 export { createBillIdle } from './bill-idle.mjs';
 import { drawTransformation } from './bill-transformations.mjs';
 import { signalRandom } from './presence-model.mjs';
@@ -472,7 +472,7 @@ export function billPortraitTexture() {
     if (idleTime === null && !frame && last?.key === key && last.mood === mood) return canvas;
     ctx.clearRect(0, 0, rect.width, rect.height);
     if (idleTime !== null) {
-      paintCaneDance(ctx, sprite, idleTime, rect.width);
+      paintBillIdle(ctx, sprite, idleTime, rect.width);
     } else {
       paintBillBase(ctx, sprite, rect, frame?.variant === 'arms' && !g.variants.arms.extraArms[id]);
       drawBillPortrait(ctx, sprite, rect, id, mood, frame ?? { strength: 0 }, false);

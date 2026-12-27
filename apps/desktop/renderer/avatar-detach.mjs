@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { createBillIdle, paintCaneDance } from './bill-idle.mjs';
+import { createBillIdle, paintBillIdle } from './bill-idle.mjs';
 import { billPreviewBurst, billMotionAllowed, billArmMask, billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billBurst, billFrame, billStep } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
@@ -786,7 +786,7 @@ function scheduleBillIdle(url) {
       }
       const ctx = idleLayer.getContext('2d');
       ctx.clearRect(0, 0, 512, 512);
-      paintCaneDance(ctx, parkedImage, time, 512);
+      paintBillIdle(ctx, parkedImage, time, 512);
       portrait.style.visibility = 'hidden';
       idleLayer.hidden = false;
     } else if (idleLayer && !idleLayer.hidden) {

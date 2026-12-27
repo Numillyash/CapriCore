@@ -122,8 +122,10 @@ export function galleryEntries({ frames = [], clips = [], defaultId = 'neutral',
       add(id, title, 'frames', cover.id, { detail: true, sequence, effect });
     }
   };
-  if (billArt(byId.get(defaultId)?.url))
-    add('bill-cane-dance', 'Cane dance', 'bill-idle', defaultId);
+  if (billArt(byId.get(defaultId)?.url)) {
+    add('bill-cane-dance', 'Cane dance', 'bill-idle', defaultId, { clip: 'caneDance' });
+    add('bill-cane-hover', 'Floating with a cane', 'bill-idle', defaultId, { clip: 'caneHover' });
+  }
   clips.forEach(addClip);
   if (clips.length) {
     add('wave', 'Wave hello', 'wave', defaultId);
@@ -546,6 +548,7 @@ export class AvatarGallery {
   }
 
   title(value) {
+    if (value === 'Floating with a cane') return this.ui.language?.startsWith('ru') ? 'Парение с тростью' : value;
     if (value === 'Cane dance') return this.ui.language?.startsWith('ru') ? 'Танец с тростью' : value;
     if (value.startsWith('Music listening · '))
       return this.ui.text('Music listening') + ' · ' + this.ui.text(value.slice('Music listening · '.length));
@@ -715,8 +718,12 @@ export class AvatarGallery {
 
   async timeline(entry, source) {
     if (entry.kind === 'bill-idle') {
-      const { caneDuration, paintCaneDance } = await import('./bill-idle.mjs');
-      return { duration: caneDuration, paint: (ctx, time) => paintCaneDance(ctx, source, time, resolution) };
+      const { idleDuration, paintBillIdle } = await import('./bill-idle.mjs');
+      const { clip } = entry;
+      return {
+        duration: idleDuration(clip),
+        paint: (ctx, time) => paintBillIdle(ctx, source, { clip, time }, resolution),
+      };
     }
     const key = artKeyForImage(source);
     const decorate = (image) => this.mannequin || this.characterId !== 'capri'
