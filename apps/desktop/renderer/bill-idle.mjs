@@ -37,21 +37,13 @@ export function createBillIdle(random = Math.random) {
   };
 }
 
-// The stage is transparent. Ease back to the original pose at both ends.
+// Preview v6 uses a 600-unit square and a 6.5 second timeline.
+// The caller owns the background, scheduling and return to neutral.
 export function paintCaneDance(ctx, image, time, size) {
   const phase = Math.max(0, Math.min(1, time / caneDuration));
-  const edge = Math.min(1, phase * 14, (1 - phase) * 14);
-  const blend = edge * edge * (3 - 2 * edge);
   ctx.save();
-  if (blend === 0) {
-    ctx.drawImage(image, 0, 0, size, size);
-  } else {
-    const span = 540 + 145 * blend;
-    ctx.translate(size / 2, size / 2);
-    ctx.scale(size / span, size / span);
-    ctx.translate(-361 - 22 * blend, -289 - 49 * blend);
-    drawDance(ctx, image, phase * 16);
-  }
+  ctx.scale(size / 600, size / 600);
+  drawDance(ctx, image, phase * 6.5);
   ctx.restore();
 }
 
@@ -60,7 +52,9 @@ function drawDance(c, img, t) {
     T = 2 * P,
     {
       sin,
-      cos
+      cos,
+      min,
+      max
     } = Math;
   const mix = (a, b, t) => a + (b - a) * t,
     S = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t)),
@@ -93,159 +87,195 @@ function drawDance(c, img, t) {
     c.moveTo(x, y);
     c.lineTo(X, Y);
   }, w, col, glow);
-  function star(x, y, z, col) {
-    c.save();
-    c.translate(x, y);
-    c.fillStyle = col;
-    c.beginPath();
-    for (let i = 0; i < 8; i++) {
-      let q = i % 2 ? .19 : 1;
-      c.lineTo(cos(i * P / 4) * q * z, sin(i * P / 4) * q * z * 1.35);
-    }
-    c.closePath();
-    c.fill();
-    c.restore();
-  }
-  const dance = win(t, 1.1, 2, 13.8, 14.95),
-    spin = win(t, 5.55, 6.35, 9.45, 10.15),
-    bow = win(t, 11, 11.9, 12.65, 13.55),
-    tip = win(t, 11.3, 12.05, 12.65, 13.3);
-  const reach = win(t, .22, .93, 14.1, 14.85),
-    magic = win(t, .85, 1.38, 13.78, 14.34);
-  let route = [0, 0, 0, -48, -94, -44, 0, 0, 0, 0, 0, 44, 44, 44, 0, 0, 0];
-  const travel = u => {
-    u = Math.min(15, Math.max(0, u));
-    return mix(route[Math.floor(u)], route[Math.floor(u) + 1], S(u % 1));
-  };
-  let x = 363 + travel(t) + 12 * sin(P * t) * dance - 44 * spin - 29 * bow,
-    y = 308 + 6 * cos(P * t / 4) + dance * (19 + 10 * cos(T * t) + 5 * cos(P * t)) + bow * 19;
-  let A = dance * (.118 * sin(P * t - .6) - .08 * spin + .23 * bow) + .032 * sin(P * t / 2);
-  const local = (u, v) => [x + u * cos(A) - v * sin(A), y + u * sin(A) + v * cos(A)];
-  for (let s of [-1, 1]) {
-    const f = t % 1,
-      beat = Math.floor(t),
-      swing = beat % 2 === 0 ? -1 : 1,
-      up = s === swing ? sin(P * f) ** 2 : 0;
-    let [a, b] = local(31 * s, 82);
-    const u = travel(beat + (s === swing ? mix(-1, 1, S(f)) : 0));
-    let X = mix(a - 9, 363 + u + 35 * s - 44 * spin + up * s * (38 + spin * 72), dance);
-    let Y = mix(b + 83, 550 - up * (43 + spin * 55), dance);
-    let kneeX = (a + X) / 2 + mix(-17, s * up * 29 - 10, dance),
-      kneeY = (b + Y) / 2 - 12 * up;
+  function path(p, w = 11, col = '#0c090b', glow = true) {
     stroke(() => {
-      c.moveTo(a, b);
-      c.quadraticCurveTo(a - 4, b + 27, kneeX, kneeY);
-      c.lineTo(X - 12 * s, Y - 11);
-      c.lineTo(X + s * 9, Y - 4);
-    }, 12);
+      for (let a of p) c.lineTo(...a);
+    }, w, col, glow);
   }
-  let angle = .14 + .095 * sin(P * t) * dance + .18 * bow + T * 2 * r(t, 6.37, 9.4);
-  let grip = spin * 92,
-    cx = 370 + travel(t) + 179 + spin * 12 + 16 * sin(P * t) * dance,
-    cy = mix(354, 554 - 207 * cos(angle), dance);
-  cy = mix(cy, 315 + 18 * cos(P * t), spin);
-  const f = t % 1,
-    k = Math.floor(t),
-    h = r(f, .16, .78);
-  let plant = 513 + mix(travel(k), travel(k + 1), h);
-  cx = mix(plant + 207 * sin(angle), cx, spin);
-  cy = mix(554 - 207 * cos(angle) - 22 * sin(P * h) ** 2, cy, spin);
-  let [rx, ry] = local(98, 36);
-  rx = mix(rx, cx, reach);
-  ry = mix(ry, cy, reach);
-  let [sx, sy] = local(54, -6);
-  stroke(() => {
-    c.moveTo(sx, sy);
-    c.quadraticCurveTo(mix(x + 178, rx - 39, reach), mix(y - 54, ry + 34, reach), rx, ry);
-  });
-  let hatX = -2 - 23 * tip,
-    hatY = -115 - 24 * tip,
-    hatA = -.42 * tip - .052 * dance * sin(P * t);
-  let [hx, hy] = local(hatX - 25 * cos(hatA), hatY - 25 * sin(hatA));
-  let salute = win(t, 10.04, 11.25, 13.38, 14.05);
-  let [lx, ly] = local(-98, 36);
-  let wave = win(t, 1.35, 2.1, 9.95, 10.55);
-  lx = mix(mix(lx, x - 173 + 18 * cos(P * t), wave), hx, salute);
-  ly = mix(mix(ly, y - 46 - 50 * sin(P * t) - spin * 37, wave), hy, salute);
-  let [ax, ay] = local(-47, -9);
-  stroke(() => {
-    c.moveTo(ax, ay);
-    c.quadraticCurveTo(x - 159, y + mix(-52, 34, wave) - 90 * salute, lx, ly);
-  });
+  const rise = win(t, .98, 1.48, 5.08, 5.62),
+    snap = win(t, .78, 1, 1.04, 1.32);
+  const kick = win(t, 1.42, 1.72, 1.94, 2.21),
+    kick2 = win(t, 2.1, 2.37, 2.55, 2.85),
+    punch = win(t, 4.05, 4.36, 4.78, 5.09);
+  const spin = win(t, 2.68, 3.01, 3.94, 4.23),
+    sweep = r(t, 2.81, 4.12);
+  const tilt = .24 * (1 - rise) + .05 * snap - .13 * kick + .13 * kick2 - .16 * punch - .08 * spin + .014 * cos(T * t / 6.5);
+  const x = 282 - 25 * (1 - rise) - 40 * kick + 32 * kick2 + 9 * spin + 12 * punch + 8 * sin(T * t / 6.5);
+  const y = 338 + 9 * sin(2 * T * t / 6.5) - 20 * rise + 13 * snap - 12 * (kick + kick2) - 14 * spin - 12 * punch;
   c.save();
   c.translate(x, y);
-  c.rotate(A);
+  c.rotate(tilt);
+  const angle = T * (.55 * sweep + .45 * max(0, min(1, (t - 2.81) / 1.31)));
+  const co = cos(angle),
+    si = sin(angle);
+  const project = (x, y, z = 0) => [x * co + z * si, y];
+
+  // Feet and body share the same plane. Only the hands reach forward.
+  const flat = Math.sign(co) * max(.028, Math.abs(co));
   c.save();
-  c.beginPath();
-  c.moveTo(-7, -107);
-  c.quadraticCurveTo(0, -118, 7, -107);
-  c.lineTo(111, 86);
-  c.quadraticCurveTo(116, 98, 103, 98);
-  c.lineTo(-103, 98);
-  c.quadraticCurveTo(-116, 98, -111, 86);
-  c.closePath();
-  c.shadowColor = '#fff199';
-  c.shadowBlur = 12;
-  c.strokeStyle = '#fffcc9';
-  c.lineWidth = 4;
-  c.stroke();
-  c.shadowBlur = 0;
-  c.clip();
-  c.drawImage(img, -272, -294, 540, 540);
-  c.lineWidth = 4;
-  c.strokeStyle = '#fffde4';
-  c.stroke();
-  c.restore();
-  let blink = Math.max(...[.55, 4, 9.7, 12.3, 14.6].map(k => win(t, k - .14, k - .02, k + .03, k + .17)));
-  let lid = Math.max(blink, bow * .93);
-  dot(0, -19, 30, 27, '#fafafa');
-  dot((reach * 10 - 15 * salute + spin * 4) * cos(.6 * A), -17 + 6 * spin * cos(angle) - tip * 12, 5.3, 19, '#09090b');
-  if (lid > 0) {
-    c.save();
-    c.beginPath();
-    c.moveTo(-42, -19);
-    c.bezierCurveTo(-26, -62, 26, -62, 42, -19);
-    c.bezierCurveTo(25, 24, -25, 24, -42, -19);
-    c.clip();
-    c.fillStyle = '#fffa50';
-    c.fillRect(-45, -55, 90, 60 * lid);
+  const plane = ([u, v]) => [u * flat, v];
+  function leg(s) {
+    const left = s < 0,
+      d = left ? kick2 : kick,
+      other = left ? kick : kick2;
+    const open = left ? win(t, 1.1, 1.51, 5.02, 5.46) : win(t, .9, 1.34, 5.26, 5.76);
+    // Keep the joints fixed during the turn.
+    const hold = win(t, 2.60, 2.81, 4.12, 4.34);
+    const swing = sin(T * t / 6.5) * .045;
+    const thigh = mix(mix(left ? -.23 : -.39, s * (.33 + .76 * d - .21 * other + .18 * punch), open) + swing, s * .33, hold);
+    const shin = mix(mix(left ? .14 : .26, thigh + s * (.08 + .035 * other + .05 * spin), open) + swing * (1 - open), s * .46, hold);
+    const hip = [s * 32, 91],
+      knee = [hip[0] + sin(thigh) * 44, 91 + cos(thigh) * 44];
+    const ank = [knee[0] + sin(shin) * 48, knee[1] + cos(shin) * 48];
+    const toe = mix(left ? -1.42 : -1.35, shin + s * 1.48, open);
+    // Turn the foot through a foreshortened profile as the kick begins.
+    const roll = r(open, .22, .85);
+    const end = left ? [ank[0] + sin(toe) * 25, ank[1] + cos(toe) * 25] : [ank[0] + 25 * mix(sin(-1.35), sin(shin + 1.48), roll), ank[1] + 25 * mix(cos(-1.35), cos(shin + 1.48), roll) + 4 * sin(P * roll)];
     stroke(() => {
-      c.moveTo(-43, -55 + 60 * lid);
-      c.lineTo(43, -55 + 60 * lid);
-    }, 2, '#12100d', false);
+      c.moveTo(...plane(hip));
+      c.lineTo(...plane(knee));
+      c.lineTo(...plane(ank));
+      c.lineTo(...plane(end));
+    }, 11, '#090809');
+  }
+  leg(1);
+  leg(-1);
+  c.restore();
+  const wx = -145 - 20 * kick - 13 * kick2 - 14 * spin + 13 * punch;
+  const wy = -29 - 37 * kick2 + 47 * kick - 35 * punch - 20 * snap - 24 * spin;
+  function leftArm() {
+    const wrist = project(wx, wy, spin * 38);
+    const elbow = project(-117, wy * .35 + 39, spin * 18);
+    const shoulder = project(-49, -5);
+    const palmAngle = -tilt - .07 - .38 * rise + .16 * kick;
+    function outlineArm(glow) {
+      const lineColor = glow ? '#ffeb99a0' : '#0b0909';
+      c.save();
+      c.lineCap = c.lineJoin = 'round';
+      if (glow) {
+        c.shadowBlur = 6;
+        c.shadowColor = '#ffe892';
+      }
+      c.strokeStyle = lineColor;
+      c.lineWidth = glow ? 13 : 11;
+      c.beginPath();
+      c.moveTo(...shoulder);
+      c.lineTo(...elbow);
+      c.lineTo(...wrist);
+      c.stroke();
+      c.translate(...wrist);
+      c.scale(co < 0 ? -1 : 1, 1);
+      c.rotate(palmAngle);
+      c.fillStyle = lineColor;
+      c.beginPath();
+      c.moveTo(6, 4);
+      c.quadraticCurveTo(3, 8, -9, 4);
+      c.lineTo(-23, 4);
+      c.bezierCurveTo(-28, 3, -27, -2, -23, -3);
+      c.lineTo(-11, -5);
+      c.lineTo(-20, -6);
+      c.bezierCurveTo(-25, -8, -22, -12, -18, -12);
+      c.lineTo(-4, -9);
+      c.quadraticCurveTo(0, -8, 3, -11);
+      c.lineTo(8, -16);
+      c.bezierCurveTo(13, -19, 16, -14, 13, -10);
+      c.lineTo(6, 2);
+      c.closePath();
+      if (glow) {
+        c.lineWidth = 2.5;
+        c.stroke();
+      }
+      c.fill();
+      c.restore();
+    }
+    outlineArm(true);
+    outlineArm(false);
+  }
+  function rightArm() {
+    const gx = 164 + 12 * spin + 9 * kick2 - 12 * punch,
+      gy = 10 - 48 * rise - 37 * kick + 51 * kick2 - 44 * punch - 18 * spin;
+    const grip = project(gx, gy, spin * 47);
+    const rot = (-tilt - .12 + .27 * kick - .4 * kick2 - .58 * punch) * co + T * r(t, 2.14, 2.77);
+    path([project(52, -5), project(110, 32 + gy * .30, spin * 21), grip]);
+    // The shaft crosses the palm origin, and the fingers are painted over it.
+    c.save();
+    c.translate(...grip);
+    c.rotate(rot);
+    c.scale(co < 0 ? -1 : 1, 1);
+    c.save();
+    c.shadowColor = '#ffe892';
+    c.shadowBlur = 7;
+    dot(0, 0, 17, 15, '#ffec9799');
+    c.restore();
+    dot(0, 0, 15, 13, '#0b0909');
+    stroke(() => {
+      c.moveTo(-32 * Math.abs(co), -28);
+      c.bezierCurveTo(-32 * Math.abs(co), -62, 0, -62, 0, -28);
+      c.lineTo(0, 126);
+    }, 10, '#090809');
+    for (let j of [-7, 0, 7]) {
+      line(-9, j, 8, j, 7, '#100e0c', false);
+      if (j < 7) line(-6, j + 3.4, 6, j + 3.4, 1.25, '#635238', false);
+    }
+    line(-11, 5, -12, -6, 7, '#100e0c', false);
     c.restore();
   }
+  const frontR = si < -.32,
+    frontL = si > .32;
+  if (!frontR) rightArm();
+  if (!frontL) leftArm();
   c.save();
-  c.translate(hatX, hatY);
-  c.rotate(hatA);
-  c.drawImage(img, 227 * 1254 / 540, 56 * 1254 / 540, 93 * 1254 / 540, 123 * 1254 / 540, -46, -123, 93, 123);
-  c.restore();
-  c.restore();
-  function hand(X, Y, a) {
+  c.scale(flat, 1);
+  c.beginPath();
+  c.moveTo(-6, -102);
+  c.quadraticCurveTo(0, -113, 6, -102);
+  c.lineTo(111, 86);
+  c.quadraticCurveTo(116, 96, 103, 96);
+  c.lineTo(-103, 96);
+  c.quadraticCurveTo(-116, 96, -111, 86);
+  c.closePath();
+  c.fillStyle = '#fffa64';
+  c.shadowColor = '#ffea86';
+  c.shadowBlur = 12;
+  c.fill();
+  c.shadowBlur = 0;
+  c.lineWidth = 5;
+  c.strokeStyle = '#fff9c1';
+  c.stroke();
+  c.clip();
+  if (co < 0) {
+    for (let j = 0; j < 4; j++) {
+      let v = 30 + j * 21;
+      line(-115, v, 115, v, 2, '#ffe54e', false);
+      for (let m = -2; m <= 2; m++) line(m * 57 + j % 2 * 28, v, m * 57 + j % 2 * 28, v + 21, 2, '#ffe54e', false);
+    }
+  } else {
+    c.drawImage(img, -272, -294, 540, 540);
+    let gaze = win(t, .48, .58, 1.67, 1.78) + kick2 + spin - punch;
+    dot(0, -19, 30, 26, '#fafafa');
     c.save();
-    c.translate(X, Y);
-    c.rotate(a);
-    dot(0, 0, 8, 7, '#100e0b');
-    for (let j of [-1, 0, 1]) line(0, 0, 13 + j * 2, j * 7, 5.5, '#100e0b', false);
+    c.translate(17 * gaze - 9 * (1 - rise) * (1 - gaze), -19 - 9 * snap - 5 * gaze);
+    c.rotate(-.16 * gaze);
+    dot(0, 0, 5, 19, '#09090b');
     c.restore();
+    let lid = max(win(t, 1.16, 1.23, 1.29, 1.37), win(t, 4.31, 4.45, 4.81, 4.97), win(t, 5.44, 5.53, 5.59, 5.65));
+    if (lid > 0) {
+      c.fillStyle = '#fffa50';
+      c.fillRect(-45, -65, 90, 93 * lid);
+      let yy = -63 + 71 * lid;
+      stroke(() => {
+        c.moveTo(-41, yy - 9);
+        c.quadraticCurveTo(0, yy + 11, 41, yy - 9);
+      }, 2, '#12100d', false);
+      for (let j = -2; j <= 2; j++) line(13 * j, yy - 4 * j * j * .23, 16 * j, yy + 9 - j * j, 1.8, '#100d08', false);
+    }
   }
-  hand(lx, ly, mix(-2.2 - .45 * wave, -.25, salute));
-  if (magic > 0) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(angle);
-    c.scale(magic, magic);
-    let q = -grip;
-    line(0, q, 0, q + 207, 9, '#100f11');
-    line(-2, q + 15, -2, q + 199, 1.3, '#625337', false);
-    line(0, q + 197, 0, q + 207, 6, '#ffe178', false);
-    line(0, q + 6, 0, q - 14, 10, '#ffde64', false);
-    dot(0, q - 19, 13, 13, '#fff09a');
-    dot(0, q - 19, 10, 10, '#11101b');
-    star(0, q - 19, 7, '#5bf4fe');
-    c.restore();
-    let flare = Math.max(win(t, .78, 1.12, 1.18, 1.8), win(t, 13.55, 13.98, 14, 14.45));
-    if (flare) for (let i = 0; i < 9; i++) star(cx + cos(i * 2.4) * 43 * flare, cy + sin(i * 2.4) * 43 * flare, flare * (4 + i % 4), '#fae28f');
-  }
-  hand(rx, ry, -1.3);
+  c.restore();
+  c.save();
+  c.scale(.28 + .72 * Math.abs(co), 1);
+  c.drawImage(img, 227 * 1254 / 540, 56 * 1254 / 540, 93 * 1254 / 540, 123 * 1254 / 540, -47, -237, 93, 123);
+  c.restore();
+  if (frontR) rightArm();
+  if (frontL) leftArm();
+  c.restore();
 }

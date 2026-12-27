@@ -653,7 +653,9 @@ test('Bill idle has its own schedule and survives frequent background glitches',
   assert.equal(sample(31000 + caneDuration - 1), caneDuration - 1);
   assert.equal(sample(31000 + caneDuration), null);
   assert.equal(idle.playing, false);
-  assert.equal(sample(69000), 0);
+  assert.equal(caneDuration, 6500);
+  assert.equal(sample(31000 + caneDuration + 29999), null);
+  assert.equal(sample(31000 + caneDuration + 30000), 0);
   assert.equal(sample(70000, true), null);
   assert.equal(idle.playing, false);
 });

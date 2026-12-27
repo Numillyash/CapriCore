@@ -3,7 +3,7 @@
   "characterId": "bill-cipher",
   "idle": {
     "enabled": true, "minDelayMs": 30000, "maxDelayMs": 60000,
-    "caneDance": { "durationMs": 8000, "poses": ["neutral"] }
+    "caneDance": { "durationMs": 6500, "poses": ["neutral"] }
   },
   "touch": {
     "durationMs": 1100, "neutral": "surprised", "curious": "concerned",
