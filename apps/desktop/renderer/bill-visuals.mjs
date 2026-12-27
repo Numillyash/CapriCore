@@ -11,7 +11,7 @@ export const billGlitchTiming = {
 // Advance once per burst, never once per rendered frame.
 export function billGlitchSequence() {
   const variants = config.glitch.variants.filter(name =>
-    ['fracture', 'static', 'echo', 'pixels', 'melt'].includes(name));
+    ['fracture', 'static', 'echo', 'pixels', 'crumble'].includes(name));
   let index = 0;
   return () => variants.length ? variants[index++ % variants.length] : 'fracture';
 }
@@ -45,10 +45,7 @@ export function drawBillLid(ctx, id, mood) {
   } else {
     const [left, middle, right] = mood.lid;
     ctx.moveTo(-w, left * h);
-    if (mood.sharp) {
-      ctx.lineTo(0, middle * h);
-      ctx.lineTo(w, right * h);
-    } else ctx.quadraticCurveTo(0, middle * h, w, right * h);
+    ctx.quadraticCurveTo(0, middle * h, w, right * h);
     ctx.lineTo(w, -h * 1.2);
     ctx.lineTo(-w, -h * 1.2);
   }
@@ -58,6 +55,50 @@ export function drawBillLid(ctx, id, mood) {
   ctx.lineWidth = 6;
   ctx.stroke();
   ctx.restore();
+}
+
+// Reuse a single pose per renderer. The detached window reuses its image element
+// when changing poses, so key the cache by the loaded URL as well.
+let cachedRage;
+export function billRageArt(image, mood, eye) {
+  if (!mood?.body || !image.complete || !image.naturalWidth) return null;
+  const url = image.currentSrc || image.src;
+  if (cachedRage?.image === image && cachedRage.url === url && cachedRage.mood === mood)
+    return cachedRage.canvas;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 628;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let frame;
+  try {
+    frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  } catch (error) {
+    if (error.name !== 'SecurityError') throw error;
+    cachedRage = { image, url, mood, canvas: null };
+    return null;
+  }
+  const pixels = frame.data;
+  const [red, green, blue] = mood.body;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue;
+    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+    if (b > r + 20 && g > r + 10) {
+      const x = (i / 4 % canvas.width) * 1254 / canvas.width;
+      const y = Math.floor(i / 4 / canvas.width) * 1254 / canvas.height;
+      if (Math.hypot(x - eye.x, y - eye.y) > 110) continue;
+    }
+    // Map ink to ivory and the yellow brickwork to scarlet, retaining its shading.
+    const ink = Math.max(0, 1 - Math.max(r, g, b) / 160);
+    const gold = Math.min(1, Math.max(0, (Math.min(r, g) - b) / 56));
+    const shade = gold * (.6 * g + .4 * r) / 250;
+    const white = 247 * ink;
+    pixels[i] = white + red * shade + 39 * (1 - gold);
+    pixels[i + 1] = white + green * shade + 8 * (1 - gold);
+    pixels[i + 2] = white + blue * shade + 21 * (1 - gold);
+  }
+  ctx.putImageData(frame, 0, 0);
+  cachedRage = { image, url, mood, canvas };
+  return canvas;
 }
 
 let pixelBuffer;
@@ -80,13 +121,36 @@ function distort(ctx, image, variant, power, random, g) {
     ctx.filter = 'hue-rotate(-72deg) brightness(0.7) saturate(7)';
     for (let y = 0; y < grid; y++)
       ctx.drawImage(pixelBuffer, 0, y, grid, 1, Math.round((random() - .5) * 4) / grid, y / grid, 1, 1 / grid);
-  } else if (variant === 'melt') {
-    const n = Math.min(72, Math.max(8, g.columns));
-    const size = image.naturalWidth;
-    for (let i = 0; i < n; i++) {
-      const length = random() ** 2 * g.meltDepth * power;
-      ctx.drawImage(image, i * size / n, .665 * size, size / n, .085 * size,
-        i / n, .665, 1 / n, .085 + length);
+  } else if (variant === 'crumble') {
+    // Break the silhouette into angular chips. Only paint on the effects layer.
+    for (let i = 0; i < Math.min(80, g.shards); i++) {
+      const side = i % 2 ? 1 : -1;
+      const y = .32 + random() * .42;
+      const x = .5 + side * (.025 + .44 * (y - .32)) * (.5 + random() * .55);
+      const r = .012 + random() * .033;
+      const distance = g.spread * power * (.22 + random() * .78);
+      ctx.save();
+      ctx.translate(x, y);
+      const angle = random() * 6.28;
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(-r, r * .8);
+      ctx.lineTo(r * .75, -r);
+      ctx.lineTo(r, r * .4);
+      ctx.closePath();
+      ctx.fillStyle = '#1b121f';
+      ctx.fill();
+      ctx.rotate(-angle);
+      ctx.translate(side * distance, (random() - .45) * distance);
+      ctx.rotate(angle + side * distance * 10);
+      ctx.beginPath();
+      ctx.moveTo(-r, r * .8);
+      ctx.lineTo(r * .75, -r);
+      ctx.lineTo(r, r * .4);
+      ctx.closePath();
+      ctx.fillStyle = i % 4 ? g.colors[0] : '#fffad6';
+      ctx.fill();
+      ctx.restore();
     }
   } else {
     ctx.filter = 'grayscale(1) contrast(2)';
@@ -178,6 +242,8 @@ export function drawBillPortrait(ctx, image, rect, id, mood, interference, reduc
   ctx.save();
   ctx.translate(rect.x, rect.y);
   ctx.scale(rect.width, rect.height);
+  const rage = billRageArt(image, mood, eye);
+  if (rage) ctx.drawImage(rage, 0, 0, 1, 1);
   ctx.save();
   ctx.scale(1 / 1254, 1 / 1254);
   ctx.translate(eye.x, eye.y);

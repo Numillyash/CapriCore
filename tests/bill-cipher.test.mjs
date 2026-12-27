@@ -298,7 +298,7 @@ test('Bill bolt draws a cyan core and triangular sparks, both suppressed with re
 
 import visualConfig from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
 import {
-  billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
+  billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
 } from '../apps/desktop/renderer/bill-visuals.mjs';
 import { AvatarTapReaction } from '../apps/desktop/renderer/avatar-tap-reaction.mjs';
 
@@ -318,7 +318,8 @@ test('Bill expressions override dialogue mode, including tap escalation and reco
   assert.equal(current(10), moods.irritated);
   taps.set(3, 100);
   assert.equal(current(20000), moods.furious);
-  assert.equal(current(20000).sharp, true);
+  assert.deepEqual(current(20000).body, [239, 39, 57]);
+  assert.equal(current(20000).pupil, '#fffdf1');
   taps.set(0, 21000);
   assert.equal(current(30000), moods.deal);
   assert.equal(billMood('pose-sleep', 'annoyed', 'talk', false), null);
@@ -378,10 +379,46 @@ test('Bill keeps the approved eye styles and reserves the cyan variation for fra
 test('all configured bursts cycle once and respect disabled motion and zero intensity', () => {
   const next = billGlitchSequence();
   assert.deepEqual(visualConfig.glitch.variants.map(() => next()),
-    ['fracture', 'static', 'echo', 'pixels', 'melt']);
+    ['fracture', 'static', 'echo', 'pixels', 'crumble']);
   assert.equal(next(), 'fracture');
   for (const variant of visualConfig.glitch.variants) {
     billFracture(null, null, { variant, seed: 1, strength: 1 }, true);
     billFracture(null, null, { variant, seed: 1, strength: 0 });
   }
+});
+
+test('rage preserves blue fire, recolors the eye and caches only the loaded pose', t => {
+  const sprite = { complete: true, naturalWidth: 1254, src: 'first' };
+  const mood = visualConfig.emotions.furious;
+  const eye = { x: 0, y: 0 };
+  const data = new Uint8ClampedArray(400);
+  data.set([0, 230, 250, 255, 251, 248, 82, 255, 0, 0, 0, 255]);
+  data.set([0, 230, 250, 255], 396);
+  const old = globalThis.document;
+  t.after(() => {
+    if (old === undefined) delete globalThis.document;
+    else globalThis.document = old;
+  });
+  const ctx = { drawImage() {}, getImageData: () => ({ data }), putImageData() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  const art = billRageArt(sprite, mood, eye);
+  assert.deepEqual([...data.slice(0, 4)], [39, 8, 21, 255]);
+  assert.ok(data[4] > 220 && data[5] < 60 && data[6] < 80);
+  assert.ok(data[8] > 240 && data[9] > 240 && data[10] > 240);
+  assert.deepEqual([...data.slice(396)], [0, 230, 250, 255]);
+  assert.equal(billRageArt(sprite, mood, eye), art);
+  sprite.src = 'second';
+  assert.notEqual(billRageArt(sprite, mood, eye), art);
+  assert.equal(billRageArt(sprite, visualConfig.emotions.neutral, eye), null);
+});
+
+test('crumble draws bounded pairs of cracks and chips', () => {
+  let depth = 0, fills = 0;
+  const ctx = {
+    save() { depth++; }, restore() { depth--; }, beginPath() {}, closePath() {},
+    translate() {}, rotate() {}, moveTo() {}, lineTo() {}, fill() { fills++; },
+  };
+  billFracture(ctx, {}, { variant: 'crumble', strength: 1, seed: 42 });
+  assert.equal(depth, 0);
+  assert.equal(fills, visualConfig.glitch.shards * 2);
 });

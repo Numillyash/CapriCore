@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billGlitchTiming } from './bill-visuals.mjs';
+import { billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billGlitchTiming } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
@@ -749,6 +749,7 @@ Object.assign(billLid.style, {
   position: 'absolute', pointerEvents: 'none', width: 224 / 12.54 + '%', height: 224 / 12.54 + '%',
 });
 portrait.append(billLid);
+let rageLayer;
 let billCursor, fractureLayer, fractureTimer, lidMood, lidPose, activeVariant;
 function clearFracture() {
   clearTimeout(fractureTimer);
@@ -806,6 +807,17 @@ function alignBill(url) {
   const mood = bill && billGlitchMood(billMood(id, expression, meshMode, sleeping), activeVariant);
   parkedImage.style.filter = billPoseFilter(url);
   const eye = mood && parkedPoint && parkedAnchor && billEye(id, parkedPoint, parkedAnchor, target);
+  const rage = eye && parkedImage.src === url ? billRageArt(parkedImage, mood, eye) : null;
+  if (rageLayer !== rage) {
+    rageLayer?.remove();
+    rageLayer = rage;
+    if (rage) {
+      Object.assign(rage.style, {
+        position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none',
+      });
+      portrait.insertBefore(rage, billIris);
+    }
+  }
   billIris.hidden = !eye;
   billLid.hidden = !eye || !(mood.lid || mood.lower);
   if (!billLid.hidden && (lidMood !== mood || lidPose !== id)) {
