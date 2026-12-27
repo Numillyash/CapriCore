@@ -88,7 +88,6 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
-import { billArmMask, paintBillBase, billEffects, billBurst, billFrame, billStep, billGlitchSequence, billMood, billTouch, drawBillPortrait } from './bill-visuals.mjs';
 import { billArt, billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
@@ -2230,7 +2229,24 @@ const cameraPublisher = new CameraFramePublisher({
   loadBackground: (revision) => api.callCameraBackgroundImage(revision),
 });
 window.addEventListener('pagehide', () => cameraPublisher.stop(), { once: true });
-let billExpression, billTouchReaction;
+let billExpression, billTouchReaction, billVisuals, billLoading, nextBillGlitch;
+let activeBillBurst = null;
+
+// A missing optional character module must not block bootstrap or other characters.
+function loadBillVisuals() {
+  billLoading ??= import('./bill-visuals.mjs').then(module => {
+    nextBillGlitch = module.billGlitchSequence();
+    billVisuals = module;
+    document.body.dataset.billVisuals = 'ready';
+    signalFx?.invalidate();
+    return module;
+  }).catch(error => {
+    document.body.dataset.billVisuals = 'failed';
+    console.error('Bill visuals unavailable', error);
+    return null;
+  });
+  return billLoading;
+}
 let mouthShape = 'closed',
   desktopMouth,
   reportedAvatarFace;
@@ -2238,7 +2254,7 @@ function animateCharacter(now, snapshot, reduced, retryPalette = true) {
   if (!catalogReady) return;
   if (activeBillBurst && (!snapshot.expanded || avatarDetachPhase !== 'attached' || reduced || startupIntro?.active)) {
     activeBillBurst = null;
-    billArmMask(elements.sprite, false);
+    billVisuals?.billArmMask(elements.sprite, false);
   }
   if (
     avatarDetachPhase !== 'attached' &&
@@ -3140,7 +3156,7 @@ function onEvent(event) {
   }
   if (event.type === 'avatar.tap') {
     if (billArt(elements.sprite.src) && !presence.sleeping) {
-      billTouchReaction = event.level === undefined ? billTouch(event.tone, performance.now()) : null;
+      billTouchReaction = event.level === undefined ? billVisuals?.billTouch(event.tone, performance.now()) : null;
       signalFx?.invalidate();
     }
     if (tapReaction.set(event.level)) {
@@ -4528,13 +4544,13 @@ signalFx = new SignalFX({
   onFrame: animateCharacter,
   text: signalLabel,
 });
-const nextBillGlitch = billGlitchSequence();
-let activeBillBurst = null;
 signalFx.paintCharacter = (ctx, interference, reduced) => {
   const sprite = elements.sprite;
+  if (!billVisuals) return false;
+  const { billMood, billFrame, drawBillPortrait } = billVisuals;
   if (!billArt(sprite.src) || portraitWave.image || presence.sleeping) {
     activeBillBurst = null;
-    billArmMask(sprite, false);
+    billVisuals?.billArmMask(sprite, false);
     return billArt(sprite.src);
   }
   const id = renderedFrame?.id ?? 'neutral';
@@ -4545,18 +4561,19 @@ signalFx.paintCharacter = (ctx, interference, reduced) => {
   const frame = billFrame(activeBillBurst, performance.now(), id,
     reduced || !settings.glitchEnabled || !settings.glitchStrength);
   if (!frame) activeBillBurst = null;
-  billArmMask(sprite, frame?.variant === 'arms' && frame.strength > .04);
+  billVisuals?.billArmMask(sprite, frame?.variant === 'arms' && frame.strength > .04);
   drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, frame ?? { strength: 0 }, reduced);
   return true;
 };
 signalFx.onGlitch = (value) => {
   const pose = renderedFrame?.id ?? 'neutral';
-  if (billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached') {
+  if (billVisuals && billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached') {
+    const { billFrame, billBurst } = billVisuals;
     if (!billFrame(activeBillBurst, value.start, pose))
       activeBillBurst = billBurst(nextBillGlitch(pose), value.start, value.settings.glitchStrength / 100, pose);
   } else {
     activeBillBurst = null;
-    billArmMask(elements.sprite, false);
+    billVisuals?.billArmMask(elements.sprite, false);
   }
   api.glitchFrame(value).catch(() => {});
 };
@@ -4564,6 +4581,9 @@ signalFx.onGlitch = (value) => {
 // A local canvas keeps manual previews out of presence, IPC and the live schedule.
 async function previewBillEffects() {
   const epoch = characterEpoch;
+  const visuals = await loadBillVisuals();
+  if (!visuals || epoch !== characterEpoch) return;
+  const { paintBillBase, billEffects, billBurst, billFrame, billStep, billMood, drawBillPortrait } = visuals;
   const image = await (frameImages ?? decodedImages).get('neutral', avatarPalette);
   if (epoch !== characterEpoch || document.querySelector('dialog[open]')) return;
   const ru = ui.language?.startsWith('ru');
@@ -4738,6 +4758,7 @@ function setCharacterIdentity(snapshot) {
   companionPanel.setCharacter(snapshot.characters?.active?.characterId);
   const bill = snapshot.characters?.active?.characterId === 'bill-cipher';
   billExpression = billTouchReaction = null;
+  if (bill) void loadBillVisuals();
   presence.keepPortraitAtRest = bill;
   guideImage.src = bill ? 'character-previews/bill-cipher.webp'
     : johnny ? 'character-previews/johnny-guide.webp' : 'sprite.png';
@@ -4844,7 +4865,7 @@ async function activateCharacterScene(epoch, attempt) {
     frameImages?.cache.clear();
     decodedImages?.cache.clear();
     document.getElementById('bill-preview')?.close();
-    billArmMask(elements.sprite, false);
+    billVisuals?.billArmMask(elements.sprite, false);
     activeBillBurst = null;
     frameImages = decodedImages = director = renderedFrame = null;
     frameCatalog.clear();
@@ -5009,7 +5030,9 @@ try {
   controls();
   resumeRestartedMicrophone();
   scheduleRegions();
-} catch {
+} catch (error) {
+  document.body.dataset.initializationFailed = 'true';
+  console.error('Capri renderer initialization failed', error);
   startupIntro?.cancel();
   backend = { phase: 'offline', message: 'Capri could not initialize.' };
   notice('Restart Capri to restore the connection.');

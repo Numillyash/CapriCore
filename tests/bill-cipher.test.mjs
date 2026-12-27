@@ -464,3 +464,22 @@ test('spectrum shifts through five hues before returning to neutral', () => {
     billFracture(ctx, { naturalWidth: 1254 }, billFrame(burst, t, 'neutral'));
   assert.equal(colors.size, 5);
 });
+
+test('both character windows allow the exact Bill config and bootstrap loads effects lazily', async () => {
+  const directory = path.join(root, 'apps/desktop');
+  const resources = new Map(['index.html', 'avatar-detach.html', 'settings.html'].map(name =>
+    ['/' + name, { file: path.join(directory, 'renderer', name === 'settings.html' ? 'index.html' : name),
+      type: 'text/html' }]));
+  const configUrl = 'capri://desktop/bill-cipher.visuals.json';
+  for (const name of ['index.html', 'avatar-detach.html', 'settings.html']) {
+    const response = await resourceResponse({ url: 'capri://desktop/' + name, method: 'GET' }, resources);
+    const policy = response.headers.get('content-security-policy');
+    const allowed = policy.match(/connect-src ([^;]+)/)[1].split(' ');
+    assert.equal(allowed.includes(configUrl), name !== 'settings.html');
+    assert.ok(!allowed.includes('capri://desktop/'));
+    if (name === 'index.html') assert.ok((await response.text()).includes('content="' + policy + '"'));
+  }
+  const renderer = readFileSync(path.join(directory, 'renderer/app.js'), 'utf8');
+  assert.doesNotMatch(renderer, /from ['"].*bill-visuals\.mjs['"]/);
+  assert.match(renderer, /if \(bill\) void loadBillVisuals\(\)/);
+});

@@ -10,6 +10,10 @@ const AVATAR_CSP = DESKTOP_CSP.replace(
   'connect-src capri://desktop/model/ capri://desktop/capri-wave.webp capri://desktop/mannequin-wave.webp capri://desktop/avatar-face-poses.json capri://desktop/avatar-face-gestures.json ',
 );
 const UI_SOUND_CSP = AVATAR_CSP.replace('connect-src ', 'connect-src capri://desktop/ui-sounds/ ');
+// Only the two character surfaces load this local JSON module.
+const withBillVisuals = policy => policy.replace(
+  'connect-src ', 'connect-src capri://desktop/bill-cipher.visuals.json ',
+);
 const immutableReads = new WeakMap();
 
 async function resourceSize(handle, maximum) {
@@ -102,9 +106,9 @@ export function resourceResponse(request, resources, { attachments, avatarRecolo
                 'connect-src capri://desktop/index.html capri://desktop/hall-of-fame.json ',
               )
             : url.pathname === '/index.html'
-              ? UI_SOUND_CSP
+              ? withBillVisuals(UI_SOUND_CSP)
               : url.pathname === '/avatar-detach.html'
-                ? AVATAR_CSP
+                ? withBillVisuals(AVATAR_CSP)
                 : DESKTOP_CSP,
         'x-content-type-options': 'nosniff',
         'cache-control': 'no-store',

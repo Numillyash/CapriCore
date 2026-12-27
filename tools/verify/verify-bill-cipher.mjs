@@ -30,9 +30,12 @@ const application = await electron.launch({
   env,
   timeout: 60000,
 });
+let page;
 try {
-  const page = await application.firstWindow();
-  await page.waitForSelector('body[data-initialized="true"]');
+  page = await application.firstWindow();
+  await page.waitForSelector('body[data-initialized="true"],body[data-initialization-failed="true"]',
+    { state: 'attached' });
+  assert.equal(await page.getAttribute('body', 'data-initialized'), 'true', 'Renderer bootstrap failed');
   console.log('PASS desktop initialized');
   const settings = await settingsView(application, 'characters');
   const result = await settings.evaluate(async () => {
@@ -68,6 +71,8 @@ try {
   assert.match(persona.text, /Ты Билл Шифр/);
   assert.match(persona.text, /Реальность — иллюзия, вселенная — голограмма, скупай золото, пока!/);
   console.log('PASS Bill sprite and personality. Screenshot:', path.join(folder, 'bill.png'));
+  await page.waitForSelector('body[data-bill-visuals]', { state: 'attached', timeout: 5000 });
+  assert.equal(await page.getAttribute('body', 'data-bill-visuals'), 'ready', 'Bill visuals failed to load');
   await page.bringToFront();
   if (await page.locator('#guide-close').isVisible()) await page.locator('#guide-close').click();
   await page.keyboard.press('Control+Shift+g');
@@ -84,6 +89,19 @@ try {
   await page.keyboard.press('Escape');
   await preview.waitFor({ state: 'detached' });
   console.log('PASS Bill glitch preview. Screenshot:', path.join(folder, 'bill-arms.png'));
+} catch (error) {
+  // Include errors from before firstWindow() resolved, including module load failures.
+  if (page && !page.isClosed()) {
+    const errors = await page.pageErrors().catch(() => []);
+    const messages = await page.consoleMessages().catch(() => []);
+    const details = [
+      ...errors.map(e => e.stack ?? e.message),
+      ...messages.filter(m => m.type() === 'error').map(m => m.text()),
+    ];
+    console.error('Renderer:', page.url().split('?')[0], [...new Set(details)].slice(-12).join('\n'));
+    await page.screenshot({ path: path.join(folder, 'failure.png'), timeout: 3000 }).catch(() => {});
+  }
+  throw error;
 } finally {
   await application.close();
 }
