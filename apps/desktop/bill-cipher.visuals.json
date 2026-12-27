@@ -25,9 +25,18 @@
   },
   "glitch": {
     "fractureEye": { "width": 16, "height": 0.65, "pupil": "#071326", "eye": "#5cecff", "tilt": -12 },
-    "variants": ["fracture", "static", "echo", "pixels", "crumble"],
-    "pixelGrid": 38, "shards": 29, "echoShift": 0.13, "spread": 0.22,
-    "enabled": true, "durationMs": 420, "stepMs": 56, "slices": 5, "shift": 0.105, "triangles": 6,
+    "longChance": 0.2,
+    "variants": {
+      "fracture": { "group": "short", "durationMs": 420 },
+      "static": { "group": "short", "durationMs": 240 },
+      "echo": { "group": "short", "durationMs": 360 },
+      "pixels": { "group": "short", "durationMs": 320 },
+      "spectrum": { "group": "long", "durationMs": 1800, "hues": [236, 136, 35, -36, 210] },
+      "arms": { "group": "long", "durationMs": 2500, "poses": ["neutral"],
+        "openMs": 300, "igniteMs": 400, "closeMs": 400 }
+    },
+    "pixelGrid": 38, "echoShift": 0.13,
+    "enabled": true, "stepMs": 40, "slices": 5, "shift": 0.105, "triangles": 6,
     "colors": ["#ffe23d", "#43eaff", "#ff375a"], "invert": 0.74
   }
 }

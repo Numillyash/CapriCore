@@ -68,6 +68,22 @@ try {
   assert.match(persona.text, /Ты Билл Шифр/);
   assert.match(persona.text, /Реальность — иллюзия, вселенная — голограмма, скупай золото, пока!/);
   console.log('PASS Bill sprite and personality. Screenshot:', path.join(folder, 'bill.png'));
+  await page.bringToFront();
+  if (await page.locator('#guide-close').isVisible()) await page.locator('#guide-close').click();
+  await page.keyboard.press('Control+Shift+g');
+  const preview = page.locator('#bill-preview[open]');
+  await preview.waitFor({ timeout: 5000 });
+  const buttons = preview.locator('button');
+  assert.equal(await buttons.count(), 8);
+  for (const [i, duration] of [420, 240, 360, 320, 1800, 2500].entries()) {
+    await buttons.nth(i).click();
+    assert.ok((await preview.textContent()).includes(String(duration)));
+  }
+  await page.waitForTimeout(1000);
+  await preview.screenshot({ path: path.join(folder, 'bill-arms.png') });
+  await page.keyboard.press('Escape');
+  await preview.waitFor({ state: 'detached' });
+  console.log('PASS Bill glitch preview. Screenshot:', path.join(folder, 'bill-arms.png'));
 } finally {
   await application.close();
 }

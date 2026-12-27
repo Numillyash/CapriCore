@@ -298,7 +298,7 @@ test('Bill bolt draws a cyan core and triangular sparks, both suppressed with re
 
 import visualConfig from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
 import {
-  billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
+  billArmMask, billBurst, billFrame, billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
 } from '../apps/desktop/renderer/bill-visuals.mjs';
 import { AvatarTapReaction } from '../apps/desktop/renderer/avatar-tap-reaction.mjs';
 
@@ -376,12 +376,18 @@ test('Bill keeps the approved eye styles and reserves the cyan variation for fra
   }
 });
 
-test('all configured bursts cycle once and respect disabled motion and zero intensity', () => {
-  const next = billGlitchSequence();
-  assert.deepEqual(visualConfig.glitch.variants.map(() => next()),
-    ['fracture', 'static', 'echo', 'pixels', 'crumble']);
-  assert.equal(next(), 'fracture');
-  for (const variant of visualConfig.glitch.variants) {
+test('Bill selects the four short and two long effects with an 80/20 split', () => {
+  const variants = Object.keys(visualConfig.glitch.variants);
+  assert.deepEqual(variants, ['fracture', 'static', 'echo', 'pixels', 'spectrum', 'arms']);
+  const pick = (a, b, pose) => {
+    const values = [a, b];
+    return billGlitchSequence(() => values.shift())(pose);
+  };
+  assert.deepEqual([0, .25, .5, .75].map(x => pick(.2, x)), variants.slice(0, 4));
+  assert.equal(pick(.1999, .499), 'spectrum');
+  assert.equal(pick(.1999, .5), 'arms');
+  assert.equal(pick(.1, .9, 'pose-sit-floor'), 'spectrum');
+  for (const variant of variants) {
     billFracture(null, null, { variant, seed: 1, strength: 1 }, true);
     billFracture(null, null, { variant, seed: 1, strength: 0 });
   }
@@ -412,13 +418,49 @@ test('rage preserves blue fire, recolors the eye and caches only the loaded pose
   assert.equal(billRageArt(sprite, visualConfig.emotions.neutral, eye), null);
 });
 
-test('crumble draws bounded pairs of cracks and chips', () => {
-  let depth = 0, fills = 0;
+test('Bill effects expire independently of CRT damage and stop on pose or motion changes', () => {
+  for (const [variant, spec] of Object.entries(visualConfig.glitch.variants)) {
+    const burst = billBurst(variant, 500, .65, 'neutral');
+    assert.equal(billFrame(burst, 500, 'neutral').strength, .65);
+    assert.ok(billFrame(burst, 499 + spec.durationMs, 'neutral'));
+    assert.equal(billFrame(burst, 500 + spec.durationMs, 'neutral'), null);
+    assert.equal(billFrame(burst, 501, 'neutral', true), null);
+    assert.equal(billFrame(burst, 501, 'pose-sleep'), null);
+    assert.equal(billBurst(variant, 500, 0, 'neutral'), null);
+  }
+  assert.equal(billBurst('arms', 0, 1, 'pose-sit-edge'), null);
+  assert.equal(billBurst('arms', 0, 1, 'neutral').duration, 2500);
+  assert.equal(billBurst('spectrum', 0, 1, 'neutral').duration, 1800);
+});
+
+test('six arms light two flames only during the hold and release the original sprite', () => {
+  const sprite = { style: { clipPath: 'inset(1px)' } };
+  billArmMask(sprite, true);
+  billArmMask(sprite, true);
+  assert.match(sprite.style.clipPath, /^polygon/);
+  billArmMask(sprite, false);
+  assert.equal(sprite.style.clipPath, 'inset(1px)');
+  let depth = 0, flames = 0, strokes = 0;
   const ctx = {
     save() { depth++; }, restore() { depth--; }, beginPath() {}, closePath() {},
-    translate() {}, rotate() {}, moveTo() {}, lineTo() {}, fill() { fills++; },
+    translate() {}, scale() {}, moveTo() {}, lineTo() {}, rect() {}, clip() {},
+    drawImage() {}, quadraticCurveTo() {}, bezierCurveTo() {}, stroke() { strokes++; }, fill() { flames++; },
+    createLinearGradient: () => ({ addColorStop() {} }),
   };
-  billFracture(ctx, {}, { variant: 'crumble', strength: 1, seed: 42 });
+  const burst = billBurst('arms', 0, 1, 'neutral');
+  billFracture(ctx, { naturalWidth: 1254 }, billFrame(burst, 200, 'neutral'));
+  assert.equal(flames, 0);
+  assert.equal(strokes, 12);
+  billFracture(ctx, {}, billFrame(burst, 900, 'neutral'));
+  assert.equal(flames, 2);
   assert.equal(depth, 0);
-  assert.equal(fills, visualConfig.glitch.shards * 2);
+});
+
+test('spectrum shifts through five hues before returning to neutral', () => {
+  const colors = new Set();
+  const ctx = { save() {}, restore() {}, drawImage() { colors.add(this.filter); } };
+  const burst = billBurst('spectrum', 0, 1, 'neutral');
+  for (let t = 0; t < 1800; t += 40)
+    billFracture(ctx, { naturalWidth: 1254 }, billFrame(burst, t, 'neutral'));
+  assert.equal(colors.size, 5);
 });

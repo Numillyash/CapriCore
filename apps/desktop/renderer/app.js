@@ -88,7 +88,7 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
-import { billGlitchSequence, billMood, billTouch, drawBillPortrait } from './bill-visuals.mjs';
+import { billArmMask, paintBillBase, billEffects, billBurst, billFrame, billStep, billGlitchSequence, billMood, billTouch, drawBillPortrait } from './bill-visuals.mjs';
 import { billArt, billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
@@ -2236,6 +2236,10 @@ let mouthShape = 'closed',
   reportedAvatarFace;
 function animateCharacter(now, snapshot, reduced, retryPalette = true) {
   if (!catalogReady) return;
+  if (activeBillBurst && (!snapshot.expanded || avatarDetachPhase !== 'attached' || reduced || startupIntro?.active)) {
+    activeBillBurst = null;
+    billArmMask(elements.sprite, false);
+  }
   if (
     avatarDetachPhase !== 'attached' &&
     companionSettings?.detachedStyle === 'dialogue' &&
@@ -3932,7 +3936,7 @@ function publishRegions() {
   }
   guide.scheduleLayout();
   const compact = mode === 'core' || avatarDock === 'compact';
-  const modal = confirmDialog.dialog.open || guide.active;
+  const modal = confirmDialog.dialog.open || guide.active || Boolean(document.querySelector('#bill-preview[open]'));
   const detached = avatarDetach === 'detached';
   const resizable =
     !modal && !newYearLetter.expanded &&
@@ -4250,6 +4254,13 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('keydown', (event) => {
+  if (document.querySelector('#bill-preview[open]')) return;
+  if (event.ctrlKey && event.shiftKey && event.code === 'KeyG' && !event.repeat &&
+      !guide.active && !newYearLetter.expanded && billArt(elements.sprite.src)) {
+    event.preventDefault();
+    previewBillEffects().catch(error => console.warn('Bill preview unavailable', error));
+    return;
+  }
   if (newYearLetter.expanded) return;
   if (event.key === 'Escape' && document.querySelector('select:open')) return;
   if (event.key === 'Escape' && !modelsPanel.panel.hidden && !confirmDialog.dialog.open) {
@@ -4518,23 +4529,116 @@ signalFx = new SignalFX({
   text: signalLabel,
 });
 const nextBillGlitch = billGlitchSequence();
-let billVariant;
+let activeBillBurst = null;
 signalFx.paintCharacter = (ctx, interference, reduced) => {
   const sprite = elements.sprite;
-  if (!billArt(sprite.src)) return false;
-  if (portraitWave.image || presence.sleeping) return true;
+  if (!billArt(sprite.src) || portraitWave.image || presence.sleeping) {
+    activeBillBurst = null;
+    billArmMask(sprite, false);
+    return billArt(sprite.src);
+  }
   const id = renderedFrame?.id ?? 'neutral';
   const reaction = tapReaction.face(performance.now(), reduced);
   const mood = billMood(id, reaction?.expression ?? headpat.expression ?? billExpression,
     meshDialogueMode(), presence.sleeping);
-  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, { ...interference, variant: billVariant }, reduced);
+  const settings = signalFx.glitches.settings;
+  const frame = billFrame(activeBillBurst, performance.now(), id,
+    reduced || !settings.glitchEnabled || !settings.glitchStrength);
+  if (!frame) activeBillBurst = null;
+  billArmMask(sprite, frame?.variant === 'arms' && frame.strength > .04);
+  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, frame ?? { strength: 0 }, reduced);
   return true;
 };
 signalFx.onGlitch = (value) => {
-  if (billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached')
-    billVariant = nextBillGlitch();
+  const pose = renderedFrame?.id ?? 'neutral';
+  if (billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached') {
+    if (!billFrame(activeBillBurst, value.start, pose))
+      activeBillBurst = billBurst(nextBillGlitch(pose), value.start, value.settings.glitchStrength / 100, pose);
+  } else {
+    activeBillBurst = null;
+    billArmMask(elements.sprite, false);
+  }
   api.glitchFrame(value).catch(() => {});
 };
+
+// A local canvas keeps manual previews out of presence, IPC and the live schedule.
+async function previewBillEffects() {
+  const epoch = characterEpoch;
+  const image = await (frameImages ?? decodedImages).get('neutral', avatarPalette);
+  if (epoch !== characterEpoch || document.querySelector('dialog[open]')) return;
+  const ru = ui.language?.startsWith('ru');
+  const dialog = document.createElement('dialog');
+  dialog.id = 'bill-preview';
+  dialog.setAttribute('aria-label', ru ? 'Глитчи Билла' : 'Bill glitches');
+  Object.assign(dialog.style, {
+    background: '#101e2b', color: '#eafcff', border: '1px solid #65dfd7', padding: '12px',
+    borderRadius: '12px', width: 'min(360px, 92vw)', maxHeight: '94vh', overflow: 'auto',
+    margin: 'auto', pointerEvents: 'auto', appRegion: 'no-drag',
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  Object.assign(canvas.style, { width: 'min(100%, 41vh)', display: 'block', margin: 'auto' });
+  const ctx = canvas.getContext('2d');
+  const label = document.createElement('div');
+  label.textContent = ru ? 'Глитчи Билла' : 'Bill glitches';
+  const grid = document.createElement('div');
+  Object.assign(grid.style, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' });
+  dialog.append(label, canvas, grid);
+  const add = (name, action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    Object.assign(button.style, {
+      padding: '8px 3px', color: '#affff6', background: '#1e3946', fontSize: '13px',
+      cursor: 'pointer', width: '100%', height: 'auto', position: 'static',
+    });
+    button.onclick = action;
+    grid.append(button);
+    return button;
+  };
+  let timer, slow = false;
+  function paint(frame) {
+    ctx.clearRect(0, 0, 512, 512);
+    paintBillBase(ctx, image, { x: 0, y: 0, width: 512, height: 512 }, frame?.variant === 'arms');
+    drawBillPortrait(ctx, image, { x: 0, y: 0, width: 512, height: 512 }, 'neutral',
+      billMood('neutral', null, 'idle', false), frame ?? { strength: 0 }, false);
+  }
+  const names = ru
+    ? ['01 Разлом', '02 Помехи', '03 Двойники', '04 Пиксели', '06 Спектр', '07В Шесть рук']
+    : ['01 Fracture', '02 Static', '03 Echo', '04 Pixels', '06 Spectrum', '07B Six arms'];
+  billEffects.forEach(([variant, spec], i) => add(names[i], () => {
+    clearTimeout(timer);
+    grid.dataset.effect = String(i);
+    const start = performance.now();
+    const factor = slow ? 4 : 1;
+    const burst = billBurst(variant, start, 1, 'neutral');
+    label.textContent = names[i] + ' · ' + spec.durationMs + (ru ? ' мс' : ' ms');
+    const tick = () => {
+      const frame = billFrame(burst, start + (performance.now() - start) / factor, 'neutral',
+        signalFx.motion.matches);
+      paint(frame);
+      if (frame) timer = setTimeout(tick, billStep * factor);
+      else if (signalFx.motion.matches)
+        label.textContent = ru ? 'Включено уменьшение движения' : 'Reduced motion enabled';
+    };
+    tick();
+  }));
+  const speed = add('1×', () => {
+    slow = !slow;
+    speed.textContent = slow ? '0.25×' : '1×';
+    if (grid.dataset.effect) grid.children[Number(grid.dataset.effect)].click();
+  });
+  add(ru ? 'Закрыть' : 'Close', () => dialog.close());
+  dialog.onclose = () => {
+    clearTimeout(timer);
+    dialog.remove();
+    scheduleRegions();
+  };
+  document.body.append(dialog);
+  paint(null);
+  dialog.showModal();
+  scheduleRegions();
+}
 window.addEventListener(
   'beforeunload',
   () => {
@@ -4739,6 +4843,9 @@ async function activateCharacterScene(epoch, attempt) {
     poseSettle?.cancel();
     frameImages?.cache.clear();
     decodedImages?.cache.clear();
+    document.getElementById('bill-preview')?.close();
+    billArmMask(elements.sprite, false);
+    activeBillBurst = null;
     frameImages = decodedImages = director = renderedFrame = null;
     frameCatalog.clear();
     avatars.clear();

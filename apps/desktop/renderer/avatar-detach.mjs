@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billGlitchTiming } from './bill-visuals.mjs';
+import { billArmMask, billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billBurst, billFrame, billStep } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
@@ -753,6 +753,7 @@ let rageLayer;
 let billCursor, fractureLayer, fractureTimer, lidMood, lidPose, activeVariant;
 function clearFracture() {
   clearTimeout(fractureTimer);
+  billArmMask(parkedImage, false);
   if (fractureLayer) fractureLayer.hidden = true;
   if (activeVariant) {
     activeVariant = null;
@@ -763,18 +764,20 @@ function clearFracture() {
 function billGlitch({ timestamp, strength }) {
   clearFracture();
   const url = parkedImage.src;
-  const { duration, step } = billGlitchTiming;
-  if (!duration || !billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
+  if (!billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
   if (sleeping || motionPreference.matches || parked.hidden || frameIdFor(url) === 'pose-sleep') return;
-  const variant = nextBillGlitch();
+  const pose = frameIdFor(url);
+  const variant = nextBillGlitch(pose);
+  const burst = billBurst(variant, timestamp, strength, pose);
   const tick = () => {
-    const age = Math.max(0, Date.now() - timestamp);
-    if (age >= duration || parked.hidden || sleeping || motionPreference.matches || flight ||
+    const frame = billFrame(burst, Date.now(), pose);
+    if (!frame || parked.hidden || sleeping || motionPreference.matches || flight ||
         document.body.dataset.presentation === 'dialogue' || parkedImage.src !== url ||
         frameIdFor(url) === 'pose-sleep' || !parkedImage.complete || !parkedImage.naturalWidth)
       return clearFracture();
     if (!activeVariant) {
       activeVariant = variant;
+      billArmMask(parkedImage, variant === 'arms' && strength > .04);
       alignBill(url);
     }
     if (!fractureLayer) {
@@ -788,9 +791,9 @@ function billGlitch({ timestamp, strength }) {
     const ctx = fractureLayer.getContext('2d');
     ctx.setTransform(512, 0, 0, 512, 0, 0);
     ctx.clearRect(0, 0, 1, 1);
-    billFracture(ctx, parkedImage, { variant, strength: strength * (1 - age / duration), seed: Math.floor(timestamp / step) + Math.floor(age / step) });
+    billFracture(ctx, parkedImage, frame);
     fractureLayer.hidden = false;
-    fractureTimer = setTimeout(tick, step);
+    fractureTimer = setTimeout(tick, billStep);
   };
   tick();
 }
@@ -818,6 +821,7 @@ function alignBill(url) {
       portrait.insertBefore(rage, billIris);
     }
   }
+  if (rage) billArmMask(rage, activeVariant === 'arms');
   billIris.hidden = !eye;
   billLid.hidden = !eye || !(mood.lid || mood.lower);
   if (!billLid.hidden && (lidMood !== mood || lidPose !== id)) {

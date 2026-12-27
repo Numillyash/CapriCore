@@ -3,17 +3,38 @@ import config from '../bill-cipher.visuals.json' with { type: 'json' };
 import { billEye } from '../bill-layout.mjs';
 import { signalRandom } from './presence-model.mjs';
 
-export const billGlitchTiming = {
-  duration: config.glitch.enabled ? Math.min(1200, Math.max(0, Number(config.glitch.durationMs) || 0)) : 0,
-  step: Math.min(200, Math.max(40, Number(config.glitch.stepMs) || 56)),
-};
+const g = config.glitch;
+export const billEffects = Object.entries(g.variants);
+export const billStep = Math.max(32, Math.min(100, g.stepMs));
 
-// Advance once per burst, never once per rendered frame.
-export function billGlitchSequence() {
-  const variants = config.glitch.variants.filter(name =>
-    ['fracture', 'static', 'echo', 'pixels', 'crumble'].includes(name));
-  let index = 0;
-  return () => variants.length ? variants[index++ % variants.length] : 'fracture';
+// Pick the category first so adding an effect does not change the short/long ratio.
+export function billGlitchSequence(random = Math.random) {
+  return (pose = 'neutral') => {
+    const group = random() < g.longChance ? 'long' : 'short';
+    const choices = billEffects.filter(([, effect]) =>
+      effect.group === group && (!effect.poses || effect.poses.includes(pose)));
+    return choices[Math.floor(random() * choices.length)]?.[0] ?? 'fracture';
+  };
+}
+
+export function billBurst(variant, start, strength, pose) {
+  const spec = g.variants[variant];
+  if (!g.enabled || !spec?.durationMs || !(strength > 0) || !Number.isFinite(start) ||
+      (spec.poses && !spec.poses.includes(pose))) return null;
+  return { variant, start, strength: Math.min(1, strength), pose, duration: spec.durationMs };
+}
+
+export function billFrame(burst, now, pose, reduced = false) {
+  if (!burst || reduced || burst.pose !== pose) return null;
+  const age = Math.max(0, now - burst.start);
+  const progress = age / burst.duration;
+  if (!(progress < 1)) return null;
+  const long = g.variants[burst.variant].group === 'long';
+  return {
+    variant: burst.variant, progress,
+    seed: Math.floor(burst.start / billStep) + Math.floor(age / billStep),
+    strength: burst.strength * (long ? 1 : 1 - progress),
+  };
 }
 
 export function billGlitchMood(mood, variant) {
@@ -101,8 +122,121 @@ export function billRageArt(image, mood, eye) {
   return canvas;
 }
 
+// Crop only the two bent arms of neutral.png while the procedural arms are visible.
+const outline = [[0,0],[270,0],[270,135],[161,135],[191,191],[270,191],[270,270],
+  [0,270],[0,191],[80,191],[110,135],[0,135]];
+const mask = 'polygon(' + outline.map(([x, y]) => x / 2.7 + '% ' + y / 2.7 + '%').join(',') + ')';
+const masked = new WeakMap();
+export function billArmMask(sprite, on) {
+  if (on && !masked.has(sprite)) {
+    masked.set(sprite, sprite.style.clipPath);
+    sprite.style.clipPath = mask;
+  } else if (!on && masked.has(sprite)) {
+    sprite.style.clipPath = masked.get(sprite);
+    masked.delete(sprite);
+  }
+}
+
+export function paintBillBase(ctx, image, rect, arms) {
+  ctx.save();
+  ctx.translate(rect.x, rect.y);
+  ctx.scale(rect.width / 270, rect.height / 270);
+  if (arms) {
+    ctx.beginPath();
+    for (const [x, y] of outline) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.clip();
+  }
+  ctx.drawImage(image, 0, 0, 270, 270);
+  ctx.restore();
+}
+
+function drawArms(ctx, progress, power) {
+  const phase = g.variants.arms;
+  const ms = progress * phase.durationMs;
+  const ease = x => {
+    const v = Math.max(0, Math.min(1, x));
+    return v * v * (3 - 2 * v);
+  };
+  const end = phase.durationMs - ms;
+  const open = ease(ms / phase.openMs) * ease(end / phase.closeMs);
+  const fire = ease((ms - phase.openMs) / phase.igniteMs) * ease(end / phase.closeMs);
+  ctx.scale(1 / 270, 1 / 270);
+  ctx.beginPath();
+  ctx.rect(0, 0, 270, 270);
+  ctx.moveTo(136, 89);
+  ctx.lineTo(80, 196);
+  ctx.lineTo(192, 196);
+  ctx.closePath();
+  ctx.clip('evenodd');
+  ctx.globalAlpha = open * Math.sqrt(power);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const sign of [-1, 1]) {
+    for (const row of [-1, 0, 1]) {
+      const top = row === -1, middle = row === 0;
+      ctx.save();
+      ctx.translate(135, 154);
+      ctx.scale(sign, 1);
+      const wave = Math.sin(ms / 245 + sign * .4 + (top ? 0 : 1.5));
+      const x = 30 + (top ? 36 : middle ? 72 : 60) * open;
+      const y = middle ? 3 * wave : top ? -17 - 33 * open + 3 * wave : 18 + 34 * open + 4 * wave;
+      ctx.beginPath();
+      ctx.moveTo(20, row * 17);
+      ctx.quadraticCurveTo(x - (top ? 1 : 13), row * 23, x, y);
+      if (top) {
+        ctx.lineTo(x + 7, y - 2);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 1, y - 5);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 6, y + 1);
+      } else if (middle) {
+        for (const dy of [-5, 0, 5]) {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (dy ? 5 : 8), y + dy);
+        }
+      } else {
+        for (const dx of [-2, 4, 9]) {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + dx, y + (dx === 9 ? 2 : 7));
+        }
+      }
+      ctx.shadowColor = '#ffe683';
+      ctx.shadowBlur = 5;
+      ctx.strokeStyle = '#ffec9990';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#09090b';
+      ctx.stroke();
+      if (top && fire > 0) {
+        ctx.translate(x + 2, y - 8);
+        const flicker = Math.sin(ms / 76 + sign);
+        ctx.scale(.9 * fire, fire * (.91 + .09 * flicker));
+        ctx.shadowColor = '#25d5ff';
+        ctx.shadowBlur = 8;
+        const flame = ctx.createLinearGradient(0, -40, 0, 0);
+        flame.addColorStop(0, '#1c54fc');
+        flame.addColorStop(.7, '#08c7ff');
+        flame.addColorStop(1, '#88ffff');
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-20, -2, -6, -18, -9, -24);
+        ctx.lineTo(-5, -18);
+        ctx.bezierCurveTo(-6, -30, 6 * flicker, -29, 4 * flicker, -42);
+        ctx.bezierCurveTo(10, -29, 3, -23, 6, -21);
+        ctx.lineTo(10, -26);
+        ctx.bezierCurveTo(8, -18, 20, -3, 0, 0);
+        ctx.fillStyle = flame;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+}
+
 let pixelBuffer;
-function distort(ctx, image, variant, power, random, g) {
+function distort(ctx, image, variant, power, random, g, progress) {
   ctx.globalAlpha = power;
   if (variant === 'echo') {
     ctx.globalAlpha *= 0.55;
@@ -121,36 +255,27 @@ function distort(ctx, image, variant, power, random, g) {
     ctx.filter = 'hue-rotate(-72deg) brightness(0.7) saturate(7)';
     for (let y = 0; y < grid; y++)
       ctx.drawImage(pixelBuffer, 0, y, grid, 1, Math.round((random() - .5) * 4) / grid, y / grid, 1, 1 / grid);
-  } else if (variant === 'crumble') {
-    // Break the silhouette into angular chips. Only paint on the effects layer.
-    for (let i = 0; i < Math.min(80, g.shards); i++) {
-      const side = i % 2 ? 1 : -1;
-      const y = .32 + random() * .42;
-      const x = .5 + side * (.025 + .44 * (y - .32)) * (.5 + random() * .55);
-      const r = .012 + random() * .033;
-      const distance = g.spread * power * (.22 + random() * .78);
+  } else if (variant === 'arms') {
+    const arms = g.variants.arms;
+    const edge = Math.max(0, 1 - Math.min(progress * arms.durationMs / arms.openMs,
+      (1 - progress) * arms.durationMs / arms.closeMs));
+    if (edge > 0) {
       ctx.save();
-      ctx.translate(x, y);
-      const angle = random() * 6.28;
-      ctx.rotate(angle);
-      ctx.beginPath();
-      ctx.moveTo(-r, r * .8);
-      ctx.lineTo(r * .75, -r);
-      ctx.lineTo(r, r * .4);
-      ctx.closePath();
-      ctx.fillStyle = '#1b121f';
-      ctx.fill();
-      ctx.rotate(-angle);
-      ctx.translate(side * distance, (random() - .45) * distance);
-      ctx.rotate(angle + side * distance * 10);
-      ctx.beginPath();
-      ctx.moveTo(-r, r * .8);
-      ctx.lineTo(r * .75, -r);
-      ctx.lineTo(r, r * .4);
-      ctx.closePath();
-      ctx.fillStyle = i % 4 ? g.colors[0] : '#fffad6';
-      ctx.fill();
+      distort(ctx, image, 'static', power * edge, random, g, progress);
       ctx.restore();
+    }
+    drawArms(ctx, progress, power);
+  } else if (variant === 'spectrum') {
+    const hues = g.variants.spectrum.hues;
+    const hue = hues[Math.min(hues.length - 1, Math.floor(progress * hues.length))];
+    ctx.filter = 'hue-rotate(' + hue + 'deg) saturate(2)';
+    ctx.globalAlpha = Math.min(1, power * 1.45) * Math.min(1, (1 - progress) * 7);
+    ctx.drawImage(image, 0, 0, 1, 1);
+    const size = image.naturalWidth;
+    for (let i = 0; i < 4; i++) {
+      const y = .37 + random() * .35;
+      ctx.drawImage(image, 0, y * size, size, .022 * size,
+        (i % 2 ? 1 : -1) * .037 * power, y, 1, .022);
     }
   } else {
     ctx.filter = 'grayscale(1) contrast(2)';
@@ -189,14 +314,14 @@ export function billFeatures(id, eye, mood) {
 }
 
 // Draw in normalized sprite space. The existing screen schedule owns timing and intensity.
-export function billFracture(ctx, image, { strength, seed, variant = 'fracture' }, reduced = false) {
+export function billFracture(ctx, image, { strength, seed, progress = 0, variant = 'fracture' }, reduced = false) {
   const g = config.glitch;
   if (!g.enabled || reduced || !(strength > 0.04)) return;
   const random = signalRandom(seed);
   const power = Math.min(1, strength);
   ctx.save();
   if (variant !== 'fracture') {
-    distort(ctx, image, variant, power, random, g);
+    distort(ctx, image, variant, power, random, g, progress);
     ctx.restore();
     return;
   }
@@ -243,7 +368,7 @@ export function drawBillPortrait(ctx, image, rect, id, mood, interference, reduc
   ctx.translate(rect.x, rect.y);
   ctx.scale(rect.width, rect.height);
   const rage = billRageArt(image, mood, eye);
-  if (rage) ctx.drawImage(rage, 0, 0, 1, 1);
+  if (rage) paintBillBase(ctx, rage, { x: 0, y: 0, width: 1, height: 1 }, interference.variant === 'arms');
   ctx.save();
   ctx.scale(1 / 1254, 1 / 1254);
   ctx.translate(eye.x, eye.y);
