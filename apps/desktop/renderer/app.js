@@ -88,7 +88,7 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
-import { billMood, billTouch, drawBillPortrait } from './bill-visuals.mjs';
+import { billGlitchSequence, billMood, billTouch, drawBillPortrait } from './bill-visuals.mjs';
 import { billArt, billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
@@ -4517,6 +4517,8 @@ signalFx = new SignalFX({
   onFrame: animateCharacter,
   text: signalLabel,
 });
+const nextBillGlitch = billGlitchSequence();
+let billVariant;
 signalFx.paintCharacter = (ctx, interference, reduced) => {
   const sprite = elements.sprite;
   if (!billArt(sprite.src)) return false;
@@ -4525,10 +4527,14 @@ signalFx.paintCharacter = (ctx, interference, reduced) => {
   const reaction = tapReaction.face(performance.now(), reduced);
   const mood = billMood(id, reaction?.expression ?? headpat.expression ?? billExpression,
     meshDialogueMode(), presence.sleeping);
-  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, interference, reduced);
+  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, { ...interference, variant: billVariant }, reduced);
   return true;
 };
-signalFx.onGlitch = (value) => api.glitchFrame(value).catch(() => {});
+signalFx.onGlitch = (value) => {
+  if (billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached')
+    billVariant = nextBillGlitch();
+  api.glitchFrame(value).catch(() => {});
+};
 window.addEventListener(
   'beforeunload',
   () => {

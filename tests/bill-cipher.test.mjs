@@ -298,7 +298,7 @@ test('Bill bolt draws a cyan core and triangular sparks, both suppressed with re
 
 import visualConfig from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
 import {
-  billBodyFilter, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
+  billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
 } from '../apps/desktop/renderer/bill-visuals.mjs';
 import { AvatarTapReaction } from '../apps/desktop/renderer/avatar-tap-reaction.mjs';
 
@@ -318,12 +318,12 @@ test('Bill expressions override dialogue mode, including tap escalation and reco
   assert.equal(current(10), moods.irritated);
   taps.set(3, 100);
   assert.equal(current(20000), moods.furious);
-  assert.match(billBodyFilter(current(20000)), /hue-rotate/);
+  assert.equal(current(20000).sharp, true);
   taps.set(0, 21000);
   assert.equal(current(30000), moods.deal);
   assert.equal(billMood('pose-sleep', 'annoyed', 'talk', false), null);
   assert.equal(billMood('neutral', 'annoyed', 'talk', true), null);
-  assert.equal(billBodyFilter(null), '');
+  assert.equal(billGlitchMood(null, 'fracture'), null);
 });
 
 test('pupil stays inside the eye at extreme gaze across all Bill emotions and poses', () => {
@@ -361,4 +361,27 @@ test('fractures draw clipped slices and triangles only for active, unrestricted 
   assert.equal(slices, visualConfig.glitch.slices);
   assert.equal(triangles, visualConfig.glitch.triangles);
   assert.equal(depth, 0);
+});
+
+test('Bill keeps the approved eye styles and reserves the cyan variation for fractures', () => {
+  const moods = visualConfig.emotions;
+  assert.deepEqual(moods.neutral, { width: 25, height: 0.82, pupil: '#050505' });
+  assert.deepEqual(moods.alert, { width: 34, height: 0.88, pupil: '#060514', eye: '#fffac7' });
+  assert.deepEqual(moods.startled, { width: 12, height: 0.49, pupil: '#111111', eye: '#ffffff' });
+  for (const mood of Object.values(moods)) {
+    assert.equal(mood.hue, undefined);
+    assert.equal(billGlitchMood(mood, 'echo'), mood);
+    assert.equal(billGlitchMood(mood, 'fracture').eye, '#5cecff');
+  }
+});
+
+test('all configured bursts cycle once and respect disabled motion and zero intensity', () => {
+  const next = billGlitchSequence();
+  assert.deepEqual(visualConfig.glitch.variants.map(() => next()),
+    ['fracture', 'static', 'echo', 'pixels', 'melt']);
+  assert.equal(next(), 'fracture');
+  for (const variant of visualConfig.glitch.variants) {
+    billFracture(null, null, { variant, seed: 1, strength: 1 }, true);
+    billFracture(null, null, { variant, seed: 1, strength: 0 });
+  }
 });

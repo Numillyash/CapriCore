@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { billMood, billBodyFilter, billFeatures, billFracture, billGlitchTiming } from './bill-visuals.mjs';
+import { billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billGlitchTiming } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
@@ -741,10 +741,22 @@ const billPupil = document.createElement('span');
 billIris.append(billPupil);
 portrait.append(billIris);
 billIris.hidden = true;
-let billCursor, fractureLayer, fractureTimer;
+const nextBillGlitch = billGlitchSequence();
+const billLid = document.createElement('canvas');
+billLid.width = billLid.height = 224;
+billLid.hidden = true;
+Object.assign(billLid.style, {
+  position: 'absolute', pointerEvents: 'none', width: 224 / 12.54 + '%', height: 224 / 12.54 + '%',
+});
+portrait.append(billLid);
+let billCursor, fractureLayer, fractureTimer, lidMood, lidPose, activeVariant;
 function clearFracture() {
   clearTimeout(fractureTimer);
   if (fractureLayer) fractureLayer.hidden = true;
+  if (activeVariant) {
+    activeVariant = null;
+    alignBill(parkedImage.src);
+  }
 }
 
 function billGlitch({ timestamp, strength }) {
@@ -752,12 +764,18 @@ function billGlitch({ timestamp, strength }) {
   const url = parkedImage.src;
   const { duration, step } = billGlitchTiming;
   if (!duration || !billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
+  if (sleeping || motionPreference.matches || parked.hidden || frameIdFor(url) === 'pose-sleep') return;
+  const variant = nextBillGlitch();
   const tick = () => {
     const age = Math.max(0, Date.now() - timestamp);
     if (age >= duration || parked.hidden || sleeping || motionPreference.matches || flight ||
         document.body.dataset.presentation === 'dialogue' || parkedImage.src !== url ||
         frameIdFor(url) === 'pose-sleep' || !parkedImage.complete || !parkedImage.naturalWidth)
       return clearFracture();
+    if (!activeVariant) {
+      activeVariant = variant;
+      alignBill(url);
+    }
     if (!fractureLayer) {
       fractureLayer = document.createElement('canvas');
       fractureLayer.width = fractureLayer.height = 512;
@@ -769,7 +787,7 @@ function billGlitch({ timestamp, strength }) {
     const ctx = fractureLayer.getContext('2d');
     ctx.setTransform(512, 0, 0, 512, 0, 0);
     ctx.clearRect(0, 0, 1, 1);
-    billFracture(ctx, parkedImage, { strength: strength * (1 - age / duration), seed: Math.floor(timestamp / step) + Math.floor(age / step) });
+    billFracture(ctx, parkedImage, { variant, strength: strength * (1 - age / duration), seed: Math.floor(timestamp / step) + Math.floor(age / step) });
     fractureLayer.hidden = false;
     fractureTimer = setTimeout(tick, step);
   };
@@ -785,11 +803,24 @@ function alignBill(url) {
   const target = billCursor ?? { x: innerWidth / 2, y: innerHeight / 2 };
   const expression = tapReaction.face(performance.now(), motionPreference.matches)?.expression ??
     pat.expression ?? desktopExpression;
-  const mood = bill && billMood(id, expression, meshMode, sleeping);
-  const filter = [billPoseFilter(url), billBodyFilter(mood)].filter(Boolean).join(' ');
-  parkedImage.style.filter = filter;
+  const mood = bill && billGlitchMood(billMood(id, expression, meshMode, sleeping), activeVariant);
+  parkedImage.style.filter = billPoseFilter(url);
   const eye = mood && parkedPoint && parkedAnchor && billEye(id, parkedPoint, parkedAnchor, target);
   billIris.hidden = !eye;
+  billLid.hidden = !eye || !(mood.lid || mood.lower);
+  if (!billLid.hidden && (lidMood !== mood || lidPose !== id)) {
+    lidMood = mood;
+    lidPose = id;
+    const ctx = billLid.getContext('2d');
+    ctx.clearRect(0, 0, 224, 224);
+    ctx.save();
+    ctx.translate(112, 112);
+    drawBillLid(ctx, id, mood);
+    ctx.restore();
+    billLid.style.left = (eye.x - 112) / 12.54 + '%';
+    billLid.style.top = (eye.y - 112) / 12.54 + '%';
+    billLid.style.transform = 'rotate(' + eye.angle + 'deg)';
+  }
   if (!eye) return;
   const { width: w, height: h, color, dx, dy, pupilHeight, tilt } = billFeatures(id, eye, mood);
   Object.assign(billIris.style, {

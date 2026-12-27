@@ -16,14 +16,17 @@
   "emotions": {
     "neutral":    { "width": 25, "height": 0.82, "pupil": "#050505" },
     "alert":      { "width": 34, "height": 0.88, "pupil": "#060514", "eye": "#fffac7" },
-    "suspicious": { "width": 16, "height": 0.65, "pupil": "#071326", "eye": "#5cecff", "tilt": -12 },
-    "deal":       { "width": 20, "height": 0.78, "pupil": "#ffe454", "eye": "#171121", "tilt": 9 },
+    "suspicious": { "pupil": "#050505", "width": 23, "height": 0.79, "lid": [-0.08, -0.32, 0.12] },
+    "deal":       { "pupil": "#050505", "width": 29, "height": 0.78, "lower": 0.36 },
     "startled":   { "width": 12, "height": 0.49, "pupil": "#111111", "eye": "#ffffff" },
-    "uneasy":     { "width": 28, "height": 0.55, "pupil": "#14142c", "eye": "#c7c0ff", "tilt": 15 },
-    "irritated":  { "width": 18, "height": 0.72, "pupil": "#240303", "eye": "#ff9c4a", "tilt": -16, "hue": -40, "brightness": 0.9, "saturation": 2 },
-    "furious":    { "width": 17, "height": 0.88, "pupil": "#fff481", "eye": "#170505", "hue": -68, "brightness": 0.65, "saturation": 9 }
+    "uneasy":     { "pupil": "#050505", "width": 20, "height": 0.62, "lid": [0.08, -0.92, 0.08] },
+    "irritated":  { "pupil": "#050505", "width": 21, "height": 0.81, "lid": [-0.17, 0.08, -0.17] },
+    "furious":    { "pupil": "#050505", "width": 14, "height": 0.87, "lid": [-0.62, 0.12, -0.62], "sharp": true }
   },
   "glitch": {
+    "fractureEye": { "width": 16, "height": 0.65, "pupil": "#071326", "eye": "#5cecff", "tilt": -12 },
+    "variants": ["fracture", "static", "echo", "pixels", "melt"],
+    "pixelGrid": 38, "columns": 34, "echoShift": 0.13, "meltDepth": 0.18,
     "enabled": true, "durationMs": 420, "stepMs": 56, "slices": 5, "shift": 0.105, "triangles": 6,
     "colors": ["#ffe23d", "#43eaff", "#ff375a"], "invert": 0.74
   }
