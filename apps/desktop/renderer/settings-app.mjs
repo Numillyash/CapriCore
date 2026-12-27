@@ -296,7 +296,8 @@ companion = new CompanionPanel({
     const [visuals] = await Promise.all([import('./bill-visuals.mjs'), image.decode()]);
     if (language.characterId !== 'bill-cipher' || document.querySelector('dialog[open]')) return;
     visuals.openBillPreview(image, ui.language, {
-      autoplay: 'static',
+      autoplay: 'spectrum',
+      onPlay: billVariant => api.glitchPreview({ ...settings, billVariant }).catch(error => console.warn('Live preview failed', error)),
       strength: settings.glitchEnabled ? settings.glitchStrength / 100 : 0,
     });
   },

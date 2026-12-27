@@ -39,7 +39,7 @@ import { AvatarSurfacePerformance } from './avatar-surface-performance.mjs';
 import { cameraBreathScale, CameraFramePublisher, cameraPoseMotion } from './call-camera-frame.mjs';
 import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
-import { billArmMask, billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billBurst, billFrame, billStep } from './bill-visuals.mjs';
+import { billPreviewBurst, billMotionAllowed, billArmMask, billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billBurst, billFrame, billStep } from './bill-visuals.mjs';
 import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
@@ -761,17 +761,20 @@ function clearFracture() {
   }
 }
 
-function billGlitch({ timestamp, strength }) {
+function billGlitch({ timestamp, strength, billVariant }) {
   clearFracture();
   const url = parkedImage.src;
   if (!billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
-  if (sleeping || motionPreference.matches || parked.hidden || frameIdFor(url) === 'pose-sleep') return;
+  if (sleeping || !billMotionAllowed(motionPreference.matches) || parked.hidden || frameIdFor(url) === 'pose-sleep') return;
   const pose = frameIdFor(url);
-  const variant = nextBillGlitch(pose);
-  const burst = billBurst(variant, timestamp, strength, pose);
+  const burst = billVariant
+    ? billPreviewBurst(billVariant, Date.now(), strength, pose)
+    : billBurst(nextBillGlitch(pose), timestamp, strength, pose);
+  if (!burst) return;
+  const { variant } = burst;
   const tick = () => {
     const frame = billFrame(burst, Date.now(), pose);
-    if (!frame || parked.hidden || sleeping || motionPreference.matches || flight ||
+    if (!frame || parked.hidden || sleeping || !billMotionAllowed(motionPreference.matches) || flight ||
         document.body.dataset.presentation === 'dialogue' || parkedImage.src !== url ||
         frameIdFor(url) === 'pose-sleep' || !parkedImage.complete || !parkedImage.naturalWidth)
       return clearFracture();

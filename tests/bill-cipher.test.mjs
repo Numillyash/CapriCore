@@ -298,7 +298,7 @@ test('Bill bolt draws a cyan core and triangular sparks, both suppressed with re
 
 import visualConfig from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
 import {
-  billArmMask, billBurst, billFrame, billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
+  billPreviewBurst, billMotionAllowed, billArmMask, billBurst, billFrame, billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
 } from '../apps/desktop/renderer/bill-visuals.mjs';
 import { AvatarTapReaction } from '../apps/desktop/renderer/avatar-tap-reaction.mjs';
 
@@ -500,4 +500,35 @@ test('Bill drop corrects stale global mouse coordinates only when the OS agrees 
   live = { x: -960, y: 540 };
   avatar.mouse(event);
   assert.deepEqual(dropped, live);
+});
+
+test('Bill respects reduced motion unless explicitly opted in and handles blocked storage', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    let stored = null;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem(key) { return key === 'capri.bill.allowReducedGlitches.v1' ? stored : null; },
+    } });
+    assert.equal(billMotionAllowed(false), true);
+    assert.equal(billMotionAllowed(true), false);
+    stored = '1';
+    assert.equal(billMotionAllowed(true), true);
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('blocked'); } });
+    assert.equal(billMotionAllowed(true), false);
+    assert.equal(billMotionAllowed(false), true);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('Manual playback preserves the selection and only substitutes incompatible arms', () => {
+  for (const variant of Object.keys(visualConfig.glitch.variants)) {
+    const preview = billPreviewBurst(variant, 500, .65, 'neutral');
+    assert.equal(preview.manual, true);
+    assert.equal(billFrame(preview, 540, 'neutral').variant, variant);
+    assert.equal(billPreviewBurst(variant, 500, .65, 'pose-sit-floor').variant,
+      variant === 'arms' ? 'spectrum' : variant);
+    assert.equal(billPreviewBurst(variant, 500, 0, 'neutral'), null);
+  }
 });

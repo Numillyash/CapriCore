@@ -24,6 +24,13 @@ export function billBurst(variant, start, strength, pose) {
   return { variant, start, strength: Math.min(1, strength), pose, duration: spec.durationMs };
 }
 
+export function billPreviewBurst(variant, start, strength, pose) {
+  // The six-arm mask fits only the neutral sprite.
+  if (variant === 'arms' && pose !== 'neutral') variant = 'spectrum';
+  const burst = billBurst(variant, start, strength, pose);
+  return burst && { ...burst, manual: true };
+}
+
 export function billFrame(burst, now, pose, reduced = false) {
   if (!burst || reduced || burst.pose !== pose) return null;
   const age = Math.max(0, now - burst.start);
@@ -387,7 +394,15 @@ export function drawBillPortrait(ctx, image, rect, id, mood, interference, reduc
   ctx.restore();
 }
 
-export function openBillPreview(image, language, { strength = 1, autoplay, onLayout } = {}) {
+// Opt-in is scoped to Bill. Keep all other system motion preferences intact.
+const motionKey = 'capri.bill.allowReducedGlitches.v1';
+export function billMotionAllowed(reduced) {
+  if (!reduced) return true;
+  try { return localStorage.getItem(motionKey) === '1'; }
+  catch { return false; }
+}
+
+export function openBillPreview(image, language, { strength = 1, autoplay, onLayout, onPlay } = {}) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const ru = language?.startsWith('ru');
   const dialog = document.createElement('dialog');
@@ -407,6 +422,31 @@ export function openBillPreview(image, language, { strength = 1, autoplay, onLay
   const grid = document.createElement('div');
   Object.assign(grid.style, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' });
   dialog.append(label, canvas, grid);
+  const preference = document.createElement('label');
+  const allow = document.createElement('input');
+  allow.type = 'checkbox';
+  allow.checked = motion.matches && billMotionAllowed(true);
+  preference.append(allow, document.createTextNode(ru
+    ? ' Разрешить глитчи Билла при уменьшении движения в системе'
+    : ' Allow Bill glitches when system motion is reduced'));
+  preference.hidden = !motion.matches;
+  dialog.append(preference);
+  const refresh = () => {
+    preference.hidden = !motion.matches;
+    allow.checked = motion.matches && billMotionAllowed(true);
+  };
+  motion.addEventListener('change', refresh);
+  allow.onchange = () => {
+    try {
+      if (allow.checked) localStorage.setItem(motionKey, '1');
+      else localStorage.removeItem(motionKey);
+    } catch {
+      refresh();
+      label.textContent = ru ? 'Не удалось сохранить выбор' : 'Could not save preference';
+      return;
+    }
+    grid.children[Number(grid.dataset.effect ?? 1)].click();
+  };
   const add = (name, action) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -436,14 +476,20 @@ export function openBillPreview(image, language, { strength = 1, autoplay, onLay
     const factor = slow ? 4 : 1;
     const burst = billBurst(variant, start, strength, 'neutral');
     label.textContent = names[i] + ' · ' + spec.durationMs + (ru ? ' мс' : ' ms');
+    if (burst && billMotionAllowed(motion.matches)) onPlay?.(variant);
+    // Keep short previews legible even when a remote desktop stalls between paints.
+    let elapsed = 0, last = start;
     const tick = () => {
-      const frame = billFrame(burst, start + (performance.now() - start) / factor, 'neutral',
-        motion.matches);
+      const now = performance.now();
+      elapsed += Math.min(billStep, (now - last) / factor);
+      last = now;
+      const frame = billFrame(burst, start + elapsed, 'neutral',
+        !billMotionAllowed(motion.matches));
       paint(frame);
       canvas.dataset.effect = frame?.variant ?? 'idle';
       if (frame) timer = setTimeout(tick, billStep * factor);
       else if (!strength) label.textContent = ru ? 'Интенсивность равна нулю' : 'Intensity is zero';
-      else if (motion.matches)
+      else if (!billMotionAllowed(motion.matches))
         label.textContent = ru ? 'Включено уменьшение движения' : 'Reduced motion enabled';
     };
     tick();
@@ -456,6 +502,7 @@ export function openBillPreview(image, language, { strength = 1, autoplay, onLay
   add(ru ? 'Закрыть' : 'Close', () => dialog.close());
   dialog.onclose = () => {
     clearTimeout(timer);
+    motion.removeEventListener('change', refresh);
     dialog.remove();
     onLayout?.();
   };

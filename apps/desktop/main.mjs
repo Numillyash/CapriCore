@@ -9726,7 +9726,11 @@ async function initializeDesktop() {
       if (role !== 'settings') throw new Error('Settings window required.');
       return previewCursorPrank(settingsHost?.window);
     });
-    handle('capri:glitch-preview', (value = {}) => {
+    handle('capri:glitch-preview', (request = {}) => {
+      const { billVariant, ...value } = request;
+      if (billVariant !== undefined && (profile.characterId !== 'bill-cipher' ||
+          !['fracture', 'static', 'echo', 'pixels', 'spectrum', 'arms'].includes(billVariant)))
+        throw new Error('Invalid character glitch');
       if (
         Object.keys(value).some(
           (key) =>
@@ -9737,7 +9741,11 @@ async function initializeDesktop() {
       )
         throw new Error('Invalid glitch preview');
       const settings = validateCompanionSettings({ ...companionPreferences.snapshot(), ...value });
-      emit({ type: 'glitch.preview', settings });
+      emit({ type: 'glitch.preview', settings, billVariant });
+      if (billVariant && avatarDetach?.available && settings.glitchEnabled && settings.glitchStrength)
+        avatarDetach.playReaction('billGlitch', {
+          timestamp: Date.now(), strength: settings.glitchStrength / 100, billVariant,
+        });
       return true;
     });
     handle('capri:glitch-frame', (value) => {

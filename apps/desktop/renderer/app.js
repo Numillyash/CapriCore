@@ -2252,7 +2252,8 @@ let mouthShape = 'closed',
   reportedAvatarFace;
 function animateCharacter(now, snapshot, reduced, retryPalette = true) {
   if (!catalogReady) return;
-  if (activeBillBurst && (!snapshot.expanded || avatarDetachPhase !== 'attached' || reduced || startupIntro?.active)) {
+  if (activeBillBurst && (!snapshot.expanded || avatarDetachPhase !== 'attached' ||
+      !billVisuals?.billMotionAllowed(reduced) || startupIntro?.active)) {
     activeBillBurst = null;
     billVisuals?.billArmMask(elements.sprite, false);
   }
@@ -3251,7 +3252,16 @@ function onEvent(event) {
     return;
   }
   if (event.type === 'glitch.preview') {
-    signalFx.preview(event.settings);
+    if (event.billVariant) {
+      // The host sends the same variant directly to a detached avatar.
+      if (billArt(elements.sprite.src) && billVisuals && avatarDetachPhase === 'attached' &&
+          !presence.sleeping && event.settings.glitchEnabled &&
+          billVisuals.billMotionAllowed(matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        activeBillBurst = billVisuals.billPreviewBurst(event.billVariant, performance.now(),
+          event.settings.glitchStrength / 100, renderedFrame?.id ?? 'neutral');
+        signalFx.invalidate();
+      }
+    } else signalFx.preview(event.settings);
     return;
   }
   if (event.type === 'open-time') {
@@ -4274,7 +4284,10 @@ window.addEventListener('keydown', (event) => {
   if (event.ctrlKey && event.shiftKey && event.code === 'KeyG' && !event.repeat &&
       !guide.active && !newYearLetter.expanded && billArt(elements.sprite.src)) {
     event.preventDefault();
-    previewBillEffects().catch(error => console.warn('Bill preview unavailable', error));
+    previewBillEffects().catch(error => {
+      console.warn('Bill preview unavailable', error);
+      notice(ui.language?.startsWith('ru') ? 'Не удалось загрузить эффекты Билла' : 'Bill preview unavailable');
+    });
     return;
   }
   if (newYearLetter.expanded) return;
@@ -4544,6 +4557,8 @@ signalFx = new SignalFX({
   onFrame: animateCharacter,
   text: signalLabel,
 });
+signalFx.allowCharacterGlitch = () =>
+  billArt(elements.sprite.src) && billVisuals?.billMotionAllowed(true);
 signalFx.paintCharacter = (ctx, interference, reduced) => {
   const sprite = elements.sprite;
   if (!billVisuals) return false;
@@ -4558,11 +4573,12 @@ signalFx.paintCharacter = (ctx, interference, reduced) => {
   const mood = billMood(id, reaction?.expression ?? headpat.expression ?? billExpression,
     meshDialogueMode(), presence.sleeping);
   const settings = signalFx.glitches.settings;
+  const blocked = !billVisuals.billMotionAllowed(reduced);
   const frame = billFrame(activeBillBurst, performance.now(), id,
-    reduced || !settings.glitchEnabled || !settings.glitchStrength);
+    blocked || (!activeBillBurst?.manual && (!settings.glitchEnabled || !settings.glitchStrength)));
   if (!frame) activeBillBurst = null;
   billVisuals?.billArmMask(sprite, frame?.variant === 'arms' && frame.strength > .04);
-  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, frame ?? { strength: 0 }, reduced);
+  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, frame ?? { strength: 0 }, blocked);
   return true;
 };
 signalFx.onGlitch = (value) => {
@@ -4582,10 +4598,11 @@ signalFx.onGlitch = (value) => {
 async function previewBillEffects() {
   const epoch = characterEpoch;
   const visuals = await loadBillVisuals();
-  if (!visuals || epoch !== characterEpoch) return;
+  if (epoch !== characterEpoch) return;
+  if (!visuals) throw new Error('Bill visuals unavailable');
   const image = await (frameImages ?? decodedImages).get('neutral', avatarPalette);
   if (epoch !== characterEpoch || document.querySelector('dialog[open]')) return;
-  visuals.openBillPreview(image, ui.language, { onLayout: scheduleRegions });
+  visuals.openBillPreview(image, ui.language, { autoplay: 'spectrum', onLayout: scheduleRegions });
 }
 window.addEventListener(
   'beforeunload',

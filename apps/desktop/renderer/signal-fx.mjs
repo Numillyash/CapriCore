@@ -195,6 +195,7 @@ export class SignalFX {
       this.onLayout();
     }
     const reduced = this.motion.matches;
+    const characterOnly = reduced && this.allowCharacterGlitch?.() === true;
     const revealAge = now - (this.revealAt ?? -Infinity);
     const reveal = this.motion.matches ? 1 : Math.min(1, Math.max(0, revealAge / 360));
     if (reveal !== this.reveal) {
@@ -255,7 +256,7 @@ export class SignalFX {
     if (
       !changed &&
       !this.dirty &&
-      (reduced
+      (reduced && !characterOnly
         ? snapshot.state !== 'speaking' || now - this.lastDraw < 1000 / 12
         : !moving && now - this.lastDraw < 1000 / (snapshot.expanded ? 30 : 24))
     )
@@ -266,23 +267,24 @@ export class SignalFX {
     const scheduledInterference = this.glitches.frame(
       now,
       Math.max(snapshot.burstAt, this.stateAt),
-      reduced,
+      reduced && !characterOnly,
     );
-    const interference = introActive
+    const interference = introActive || characterOnly
       ? { ...scheduledInterference, strength: 0, x: 0, y: 0 }
       : scheduledInterference;
     document.body.dataset.glitch = interference.strength > 0.04 ? 'active' : 'quiet';
     document.body.style.setProperty('--glitch-strength', interference.strength.toFixed(3));
     document.body.style.setProperty('--glitch-x', `${interference.x.toFixed(2)}px`);
     document.body.style.setProperty('--glitch-y', `${interference.y.toFixed(2)}px`);
-    if (this.onGlitch && interference.strength > 0.04 && !this.sentGlitch)
+    const trigger = !introActive && scheduledInterference.strength > 0.04;
+    if (this.onGlitch && trigger && !this.sentGlitch)
       this.onGlitch({
         start: now,
         timestamp: Date.now(),
         eventAt: Number.isFinite(this.glitches.eventAt) ? this.glitches.eventAt : -1e12,
         settings: this.glitches.settings,
       });
-    this.sentGlitch = interference.strength > 0.04;
+    this.sentGlitch = trigger;
     const ratio = Math.min(devicePixelRatio || 1, 1.25),
       origin = this.canvas.getBoundingClientRect();
     for (const [canvas, ctx] of [

@@ -30,14 +30,62 @@ const application = await electron.launch({
   env,
   timeout: 60000,
 });
-let page;
+let page, settings;
+// Exercise a real Electron canvas. A changed label or timer alone is not playback.
+async function preparePreview(dialog) {
+  const allow = dialog.locator('input[type="checkbox"]');
+  if (await allow.isVisible() && !await allow.isChecked()) {
+    assert.equal(await dialog.locator('canvas').getAttribute('data-effect'), 'idle');
+    await allow.check();
+    console.log('Reduced motion detected, enabled Bill only in verification profile');
+  }
+  assert.match(await dialog.textContent(), /06 .+1800/);
+  await dialog.locator('canvas[data-effect="idle"]').waitFor({ timeout: 8000 });
+}
+async function checkPlayback(view, index, name) {
+  const values = await view.evaluate(async (dialog, index) => {
+    const canvas = dialog.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const snapshot = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const base = snapshot();
+    const button = dialog.querySelectorAll('button')[index];
+    button.click();
+    let changed = 0, previous = base, frames = 0;
+    for (let n = 0; n < 35; n++) {
+      const current = snapshot();
+      let pixels = 0;
+      for (let i = 0; i < base.length; i += 4) {
+        if (Math.abs(current[i] - previous[i]) + Math.abs(current[i+1] - previous[i+1]) +
+            Math.abs(current[i+2] - previous[i+2]) + Math.abs(current[i+3] - previous[i+3]) > 50)
+          pixels++;
+      }
+      changed = Math.max(changed, pixels);
+      if (pixels > 200 && canvas.dataset.effect !== 'idle') frames++;
+      if (frames >= 2) break;
+      previous = current;
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    return { changed, frames, effect: canvas.dataset.effect, label: dialog.firstChild.textContent,
+      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  }, index);
+  console.log(name, values);
+  assert.ok(values.frames >= 2, 'No visible pixel change in ' + name);
+}
+
 try {
   page = await application.firstWindow();
   await page.waitForSelector('body[data-initialized="true"],body[data-initialization-failed="true"]',
     { state: 'attached' });
   assert.equal(await page.getAttribute('body', 'data-initialized'), 'true', 'Renderer bootstrap failed');
   console.log('PASS desktop initialized');
-  const settings = await settingsView(application, 'characters');
+  settings = await settingsView(application, 'characters');
+  for (const surface of [page, settings]) {
+    const status = await surface.evaluate(() => ({
+      url: location.pathname, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      visibility: document.visibilityState,
+    }));
+    console.log('Native renderer state', status);
+  }
   const result = await settings.evaluate(async () => {
     const characterId = 'bill-cipher';
     const state = await window.capri.characters({ action: 'snapshot' });
@@ -93,11 +141,22 @@ try {
   console.log('PASS Settings guide, gallery thumbnail and full pose');
   await settings.locator('[data-section="appearance"]').click();
   const manual = settings.locator('#bill-preview[open]');
+  await page.evaluate(() => {
+    window.billPreviewEvents = [];
+    window.stopBillPreviewProbe = window.capri.onEvent(event => {
+      if (event.type === 'glitch.preview') window.billPreviewEvents.push(event.billVariant);
+    });
+  });
   await settings.locator('#glitch-preview').click();
   await manual.waitFor({ timeout: 5000 });
-  assert.match(await manual.textContent(), /02 .+240/);
-  await manual.locator('button').nth(6).click();
-  await manual.locator('canvas[data-effect="static"]').waitFor({ timeout: 2000 });
+  await preparePreview(manual);
+  await manual.locator('canvas[data-effect="idle"]').waitFor({ timeout: 3000 });
+  await checkPlayback(manual, 1, 'Settings static');
+  await page.waitForFunction(() => window.billPreviewEvents.includes('static'), undefined, { timeout: 5000 });
+  console.log('PASS Live preview IPC', await page.evaluate(() => {
+    window.stopBillPreviewProbe?.();
+    return window.billPreviewEvents;
+  }));
   await settings.keyboard.press('Escape');
   await manual.waitFor({ state: 'detached' });
   console.log('PASS Settings manual glitch playback');
@@ -106,10 +165,12 @@ try {
   await page.keyboard.press('Control+Shift+g');
   const preview = page.locator('#bill-preview[open]');
   await preview.waitFor({ timeout: 5000 });
+  await preparePreview(preview);
   const buttons = preview.locator('button');
   assert.equal(await buttons.count(), 8);
   for (const [i, duration] of [420, 240, 360, 320, 1800, 2500].entries()) {
-    await buttons.nth(i).click();
+    await checkPlayback(preview, i, 'Main preview ' + (i + 1));
+    if (i !== 5) await preview.locator('canvas[data-effect="idle"]').waitFor({ timeout: 8000 });
     assert.ok((await preview.textContent()).includes(String(duration)));
   }
   await page.waitForTimeout(1000);
@@ -119,15 +180,16 @@ try {
   console.log('PASS Bill glitch preview. Screenshot:', path.join(folder, 'bill-arms.png'));
 } catch (error) {
   // Include errors from before firstWindow() resolved, including module load failures.
-  if (page && !page.isClosed()) {
-    const errors = await page.pageErrors().catch(() => []);
-    const messages = await page.consoleMessages().catch(() => []);
+  for (const view of [page, settings]) {
+    if (!view || view.isClosed()) continue;
+    const errors = await view.pageErrors().catch(() => []);
+    const messages = await view.consoleMessages().catch(() => []);
     const details = [
       ...errors.map(e => e.stack ?? e.message),
       ...messages.filter(m => m.type() === 'error').map(m => m.text()),
     ];
-    console.error('Renderer:', page.url().split('?')[0], [...new Set(details)].slice(-12).join('\n'));
-    await page.screenshot({ path: path.join(folder, 'failure.png'), timeout: 3000 }).catch(() => {});
+    console.error('Renderer:', view.url().split('?')[0], [...new Set(details)].slice(-12).join('\n'));
+    await view.screenshot({ path: path.join(folder, view === settings ? 'failure-settings.png' : 'failure.png'), timeout: 3000 }).catch(() => {});
   }
   throw error;
 } finally {
