@@ -2213,7 +2213,7 @@ function currentAvatarImage() {
   if (characterMesh && !characterMesh.canvas.hidden) return characterMesh.canvas;
   const animation = startupIntro?.texture ?? portraitWave.image;
   if (animation) return animation;
-  const source = portraitMouth.image(elements.sprite);
+  const source = billTexture ?? portraitMouth.image(elements.sprite);
   const body = musicPose.image(source, currentMusicMotion);
   return body === source && characterRig === 'capri'
     ? portraitTexture.compose(source, renderedFrame?.id)
@@ -2230,7 +2230,13 @@ const cameraPublisher = new CameraFramePublisher({
 });
 window.addEventListener('pagehide', () => cameraPublisher.stop(), { once: true });
 let billExpression, billTouchReaction, billVisuals, billLoading, nextBillGlitch;
-let activeBillBurst = null;
+let activeBillBurst = null, composeBill, billTexture;
+function setBillTexture(texture) {
+  if (texture === billTexture) return;
+  billTexture?.remove();
+  billTexture = texture;
+  if (texture) elements['sprite-region'].append(texture);
+}
 
 // A missing optional character module must not block bootstrap or other characters.
 function loadBillVisuals() {
@@ -2255,7 +2261,6 @@ function animateCharacter(now, snapshot, reduced, retryPalette = true) {
   if (activeBillBurst && (!snapshot.expanded || avatarDetachPhase !== 'attached' ||
       !billVisuals?.billMotionAllowed(reduced) || startupIntro?.active)) {
     activeBillBurst = null;
-    billVisuals?.billArmMask(elements.sprite, false);
   }
   if (
     avatarDetachPhase !== 'attached' &&
@@ -2368,7 +2373,7 @@ function animateCharacter(now, snapshot, reduced, retryPalette = true) {
     elements.sprite.complete &&
     elements.sprite.naturalWidth
   ) {
-    const source = portraitMouth.image(elements.sprite);
+    const source = billTexture ?? portraitMouth.image(elements.sprite);
     const body = musicPose.image(source, currentMusicMotion);
     if (body !== source && body !== portraitBeatBody) {
       portraitBeatBody?.remove();
@@ -4457,6 +4462,7 @@ const portraitPanel = document.getElementById('portrait-panel');
 const regionObserver = new ResizeObserver((entries) => {
   if (entries.some(({ target }) => target === portraitPanel || target === inputDock))
     portraitLayoutDirty = true;
+  if (portraitLayoutDirty) signalFx?.invalidate();
   scheduleRegions();
 });
 let composerWidth;
@@ -4559,13 +4565,13 @@ signalFx = new SignalFX({
 });
 signalFx.allowCharacterGlitch = () =>
   billArt(elements.sprite.src) && billVisuals?.billMotionAllowed(true);
-signalFx.paintCharacter = (ctx, interference, reduced) => {
+signalFx.prepareCharacter = (reduced, visible) => {
   const sprite = elements.sprite;
   if (!billVisuals) return false;
-  const { billMood, billFrame, drawBillPortrait } = billVisuals;
-  if (!billArt(sprite.src) || portraitWave.image || presence.sleeping) {
+  const { billMood, billFrame } = billVisuals;
+  if (!visible || !billArt(sprite.src) || portraitWave.image || presence.sleeping) {
     activeBillBurst = null;
-    billVisuals?.billArmMask(sprite, false);
+    setBillTexture(null);
     return billArt(sprite.src);
   }
   const id = renderedFrame?.id ?? 'neutral';
@@ -4577,8 +4583,8 @@ signalFx.paintCharacter = (ctx, interference, reduced) => {
   const frame = billFrame(activeBillBurst, performance.now(), id,
     blocked || (!activeBillBurst?.manual && (!settings.glitchEnabled || !settings.glitchStrength)));
   if (!frame) activeBillBurst = null;
-  billVisuals?.billArmMask(sprite, frame?.variant === 'arms' && frame.strength > .04);
-  drawBillPortrait(ctx, sprite, sprite.getBoundingClientRect(), id, mood, frame ?? { strength: 0 }, blocked);
+  composeBill ??= billVisuals.billPortraitTexture();
+  setBillTexture(composeBill(sprite, id, mood, frame));
   return true;
 };
 signalFx.onGlitch = (value) => {
@@ -4589,7 +4595,6 @@ signalFx.onGlitch = (value) => {
       activeBillBurst = billBurst(nextBillGlitch(pose), value.start, value.settings.glitchStrength / 100, pose);
   } else {
     activeBillBurst = null;
-    billVisuals?.billArmMask(elements.sprite, false);
   }
   api.glitchFrame(value).catch(() => {});
 };
@@ -4810,7 +4815,8 @@ async function activateCharacterScene(epoch, attempt) {
     frameImages?.cache.clear();
     decodedImages?.cache.clear();
     document.getElementById('bill-preview')?.close();
-    billVisuals?.billArmMask(elements.sprite, false);
+    setBillTexture(null);
+    composeBill = null;
     activeBillBurst = null;
     frameImages = decodedImages = director = renderedFrame = null;
     frameCatalog.clear();

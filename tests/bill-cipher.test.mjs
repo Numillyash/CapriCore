@@ -298,7 +298,7 @@ test('Bill bolt draws a cyan core and triangular sparks, both suppressed with re
 
 import visualConfig from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
 import {
-  billPreviewBurst, billMotionAllowed, billArmMask, billBurst, billFrame, billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
+  billPortraitTexture, billPreviewBurst, billMotionAllowed, billArmMask, billBurst, billFrame, billRageArt, billGlitchMood, billGlitchSequence, billFeatures, billFracture, billMood, billTouch, drawBillPortrait,
 } from '../apps/desktop/renderer/bill-visuals.mjs';
 import { AvatarTapReaction } from '../apps/desktop/renderer/avatar-tap-reaction.mjs';
 
@@ -386,7 +386,7 @@ test('Bill selects the four short and two long effects with an 80/20 split', () 
   assert.deepEqual([0, .25, .5, .75].map(x => pick(.2, x)), variants.slice(0, 4));
   assert.equal(pick(.1999, .499), 'spectrum');
   assert.equal(pick(.1999, .5), 'arms');
-  assert.equal(pick(.1, .9, 'pose-sit-floor'), 'spectrum');
+  assert.equal(pick(.1, .9, 'pose-sit-floor'), 'arms');
   for (const variant of variants) {
     billFracture(null, null, { variant, seed: 1, strength: 1 }, true);
     billFracture(null, null, { variant, seed: 1, strength: 0 });
@@ -428,7 +428,7 @@ test('Bill effects expire independently of CRT damage and stop on pose or motion
     assert.equal(billFrame(burst, 501, 'pose-sleep'), null);
     assert.equal(billBurst(variant, 500, 0, 'neutral'), null);
   }
-  assert.equal(billBurst('arms', 0, 1, 'pose-sit-edge'), null);
+  assert.equal(billBurst('arms', 0, 1, 'pose-sleep'), null);
   assert.equal(billBurst('arms', 0, 1, 'neutral').duration, 2500);
   assert.equal(billBurst('spectrum', 0, 1, 'neutral').duration, 1800);
 });
@@ -522,13 +522,49 @@ test('Bill respects reduced motion unless explicitly opted in and handles blocke
   }
 });
 
-test('Manual playback preserves the selection and only substitutes incompatible arms', () => {
-  for (const variant of Object.keys(visualConfig.glitch.variants)) {
-    const preview = billPreviewBurst(variant, 500, .65, 'neutral');
-    assert.equal(preview.manual, true);
-    assert.equal(billFrame(preview, 540, 'neutral').variant, variant);
-    assert.equal(billPreviewBurst(variant, 500, .65, 'pose-sit-floor').variant,
-      variant === 'arms' ? 'spectrum' : variant);
-    assert.equal(billPreviewBurst(variant, 500, 0, 'neutral'), null);
+test('All six manual and automatic effects work on every awake Bill pose', () => {
+  const poses = ['neutral', 'pose-ceiling', 'pose-ceiling-upside-down', 'pose-sit-edge',
+    'pose-sit-floor', 'pose-crouch', 'pose-dock-left', 'pose-dock-right'];
+  for (const pose of poses) {
+    for (const variant of Object.keys(visualConfig.glitch.variants)) {
+      const preview = billPreviewBurst(variant, 500, .65, pose);
+      assert.equal(preview.manual, true);
+      assert.equal(billFrame(preview, 540, pose).variant, variant);
+      assert.equal(billFrame(billBurst(variant, 500, .65, pose), 540, pose).pose, pose);
+      assert.equal(billPreviewBurst(variant, 500, 0, pose), null);
+    }
+    const sprite = { style: { clipPath: '' } };
+    billArmMask(sprite, true, pose);
+    const original = pose === 'neutral' || pose === 'pose-ceiling';
+    assert.equal(Boolean(sprite.style.clipPath), original);
+    let strokes = 0;
+    const ctx = new Proxy({ stroke() { strokes++; } }, {
+      get(target, key) { return target[key] ?? (() => {}); },
+    });
+    billFracture(ctx, {}, billFrame(billBurst('arms', 0, 1, pose), 300, pose));
+    assert.equal(strokes, original ? 12 : 8, pose);
   }
+});
+
+test('Bill draws the eye and body on one texture independent of window coordinates', t => {
+  const old = globalThis.document;
+  t.after(() => {
+    if (old === undefined) delete globalThis.document;
+    else globalThis.document = old;
+  });
+  const calls = [];
+  const ctx = new Proxy({}, { get: (_, key) => (...args) => calls.push([key, ...args]) });
+  globalThis.document = { createElement: () => ({ getContext: () => ctx, setAttribute() {} }) };
+  const sprite = { complete: true, naturalWidth: 1254, src: 'first',
+    getBoundingClientRect() { throw Error('window coordinates used for eye'); } };
+  const compose = billPortraitTexture();
+  const mood = visualConfig.emotions.neutral;
+  const canvas = compose(sprite, 'neutral', mood);
+  assert.equal(calls.filter(([op]) => op === 'drawImage').length, 1);
+  assert.equal(calls.filter(([op]) => op === 'ellipse').length, 2);
+  assert.equal(compose(sprite, 'neutral', mood), canvas);
+  assert.equal(canvas.avatarTextureRevision, 1);
+  compose(sprite, 'neutral', visualConfig.emotions.alert);
+  assert.equal(canvas.avatarTextureRevision, 2);
+  assert.equal(compose(sprite, 'pose-sleep', null), null);
 });

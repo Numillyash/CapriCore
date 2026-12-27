@@ -25,8 +25,6 @@ export function billBurst(variant, start, strength, pose) {
 }
 
 export function billPreviewBurst(variant, start, strength, pose) {
-  // The six-arm mask fits only the neutral sprite.
-  if (variant === 'arms' && pose !== 'neutral') variant = 'spectrum';
   const burst = billBurst(variant, start, strength, pose);
   return burst && { ...burst, manual: true };
 }
@@ -38,7 +36,7 @@ export function billFrame(burst, now, pose, reduced = false) {
   if (!(progress < 1)) return null;
   const long = g.variants[burst.variant].group === 'long';
   return {
-    variant: burst.variant, progress,
+    variant: burst.variant, pose, progress,
     seed: Math.floor(burst.start / billStep) + Math.floor(age / billStep),
     strength: burst.strength * (long ? 1 : 1 - progress),
   };
@@ -134,7 +132,9 @@ const outline = [[0,0],[270,0],[270,135],[161,135],[191,191],[270,191],[270,270]
   [0,270],[0,191],[80,191],[110,135],[0,135]];
 const mask = 'polygon(' + outline.map(([x, y]) => x / 2.7 + '% ' + y / 2.7 + '%').join(',') + ')';
 const masked = new WeakMap();
-export function billArmMask(sprite, on) {
+export function billArmMask(sprite, on, pose = 'neutral') {
+  // For posed art keep the two original arms and add four behind the body.
+  on = on && !g.variants.arms.extraArms[pose];
   if (on && !masked.has(sprite)) {
     masked.set(sprite, sprite.style.clipPath);
     sprite.style.clipPath = mask;
@@ -158,7 +158,7 @@ export function paintBillBase(ctx, image, rect, arms) {
   ctx.restore();
 }
 
-function drawArms(ctx, progress, power) {
+function drawArms(ctx, progress, power, pose) {
   const phase = g.variants.arms;
   const ms = progress * phase.durationMs;
   const ease = x => {
@@ -171,25 +171,32 @@ function drawArms(ctx, progress, power) {
   ctx.scale(1 / 270, 1 / 270);
   ctx.beginPath();
   ctx.rect(0, 0, 270, 270);
-  ctx.moveTo(136, 89);
-  ctx.lineTo(80, 196);
-  ctx.lineTo(192, 196);
+  // Coordinates use the same 270-unit square as the neutral art.
+  const layout = phase.extraArms[pose];
+  const [ax, ay, bx, by, cx, cy] = layout?.body ?? [136, 89, 80, 196, 192, 196];
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.lineTo(cx, cy);
   ctx.closePath();
   ctx.clip('evenodd');
   ctx.globalAlpha = open * Math.sqrt(power);
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const sign of [-1, 1]) {
-    for (const row of [-1, 0, 1]) {
+    for (const row of layout ? [-1, 1] : [-1, 0, 1]) {
       const top = row === -1, middle = row === 0;
       ctx.save();
-      ctx.translate(135, 154);
+      const [px, py] = layout?.pivot ?? [135, 154];
+      ctx.translate(px, py);
       ctx.scale(sign, 1);
       const wave = Math.sin(ms / 245 + sign * .4 + (top ? 0 : 1.5));
-      const x = 30 + (top ? 36 : middle ? 72 : 60) * open;
-      const y = middle ? 3 * wave : top ? -17 - 33 * open + 3 * wave : 18 + 34 * open + 4 * wave;
+      const hand = layout?.hands[(sign === 1 ? 2 : 0) + (top ? 0 : 1)];
+      const reach = hand ? hand[0] - 30 : top ? 36 : middle ? 72 : 60;
+      const x = 30 + reach * open;
+      const y = hand ? row * 17 + (hand[1] - py - row * 17) * open + 3 * wave : middle ? 3 * wave : top ? -17 - 33 * open + 3 * wave : 18 + 34 * open + 4 * wave;
       ctx.beginPath();
-      ctx.moveTo(20, row * 17);
-      ctx.quadraticCurveTo(x - (top ? 1 : 13), row * 23, x, y);
+      ctx.moveTo(layout ? 0 : 20, row * 17);
+      const bend = layout && top && hand[1] >= py ? 0 : row * 23;
+      ctx.quadraticCurveTo(x - (top ? 1 : 13), bend, x, y);
       if (top) {
         ctx.lineTo(x + 7, y - 2);
         ctx.moveTo(x, y);
@@ -243,7 +250,7 @@ function drawArms(ctx, progress, power) {
 }
 
 let pixelBuffer;
-function distort(ctx, image, variant, power, random, g, progress) {
+function distort(ctx, image, variant, power, random, g, progress, pose) {
   ctx.globalAlpha = power;
   if (variant === 'echo') {
     ctx.globalAlpha *= 0.55;
@@ -271,7 +278,7 @@ function distort(ctx, image, variant, power, random, g, progress) {
       distort(ctx, image, 'static', power * edge, random, g, progress);
       ctx.restore();
     }
-    drawArms(ctx, progress, power);
+    drawArms(ctx, progress, power, pose);
   } else if (variant === 'spectrum') {
     const hues = g.variants.spectrum.hues;
     const hue = hues[Math.min(hues.length - 1, Math.floor(progress * hues.length))];
@@ -321,14 +328,14 @@ export function billFeatures(id, eye, mood) {
 }
 
 // Draw in normalized sprite space. The existing screen schedule owns timing and intensity.
-export function billFracture(ctx, image, { strength, seed, progress = 0, variant = 'fracture' }, reduced = false) {
+export function billFracture(ctx, image, { strength, seed, progress = 0, variant = 'fracture', pose = 'neutral' }, reduced = false) {
   const g = config.glitch;
   if (!g.enabled || reduced || !(strength > 0.04)) return;
   const random = signalRandom(seed);
   const power = Math.min(1, strength);
   ctx.save();
   if (variant !== 'fracture') {
-    distort(ctx, image, variant, power, random, g, progress);
+    distort(ctx, image, variant, power, random, g, progress, pose);
     ctx.restore();
     return;
   }
@@ -375,7 +382,7 @@ export function drawBillPortrait(ctx, image, rect, id, mood, interference, reduc
   ctx.translate(rect.x, rect.y);
   ctx.scale(rect.width, rect.height);
   const rage = billRageArt(image, mood, eye);
-  if (rage) paintBillBase(ctx, rage, { x: 0, y: 0, width: 1, height: 1 }, interference.variant === 'arms');
+  if (rage) paintBillBase(ctx, rage, { x: 0, y: 0, width: 1, height: 1 }, interference.variant === 'arms' && !g.variants.arms.extraArms[id]);
   ctx.save();
   ctx.scale(1 / 1254, 1 / 1254);
   ctx.translate(eye.x, eye.y);
@@ -392,6 +399,29 @@ export function drawBillPortrait(ctx, image, rect, id, mood, interference, reduc
   ctx.restore();
   billFracture(ctx, image, interference, reduced);
   ctx.restore();
+}
+
+// Composite before placement so a dock resize, CRT warp or music transform
+// cannot move the pupil independently of the original eye.
+export function billPortraitTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'bill-portrait';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.width = canvas.height = 768;
+  const rect = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+  const ctx = canvas.getContext('2d');
+  let last;
+  return (sprite, id, mood, frame) => {
+    if (!mood || !sprite.complete || !sprite.naturalWidth) return null;
+    const key = sprite.src + '|' + id;
+    if (!frame && last?.key === key && last.mood === mood) return canvas;
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    paintBillBase(ctx, sprite, rect, frame?.variant === 'arms' && !g.variants.arms.extraArms[id]);
+    drawBillPortrait(ctx, sprite, rect, id, mood, frame ?? { strength: 0 }, false);
+    canvas.avatarTextureRevision = (canvas.avatarTextureRevision ?? 0) + 1;
+    last = frame ? null : { key, mood };
+    return canvas;
+  };
 }
 
 // Opt-in is scoped to Bill. Keep all other system motion preferences intact.

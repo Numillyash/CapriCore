@@ -162,6 +162,44 @@ try {
   console.log('PASS Settings manual glitch playback');
   await page.bringToFront();
   if (await page.locator('#guide-close').isVisible()) await page.locator('#guide-close').click();
+  // The verification backend can be offline. Never replace sleeping art with an open eye.
+  const layout = await page.evaluate(async () => {
+    const sprite = document.getElementById('sprite');
+    const warnings = document.getElementById('resource-warnings');
+    const wait = () => new Promise(resolve => setTimeout(resolve, 450));
+    const measure = () => {
+      const art = document.querySelector('#sprite-region > .bill-portrait');
+      const rect = sprite.getBoundingClientRect();
+      if (!art) {
+        if (document.body.dataset.sleeping === 'true' || sprite.src.includes('pose-sleep') ||
+            document.body.dataset.presence === 'core') return null;
+        throw Error('Missing awake Bill portrait');
+      }
+      const layer = art.getBoundingClientRect();
+      return { top: rect.top, error: Math.max(...['x','y','width','height']
+        .map(k => Math.abs(rect[k] - layer[k]))) };
+    };
+    const hidden = warnings.hidden;
+    const warning = document.createElement('div');
+    warning.style.minHeight = '56px';
+    warning.textContent = 'VRAM 95%';
+    const before = measure();
+    try {
+      warnings.append(warning);
+      warnings.hidden = false;
+      await wait();
+      const during = measure();
+      return { before, during };
+    } finally {
+      warning.remove();
+      warnings.hidden = hidden;
+      await wait();
+    }
+  });
+  if (layout.before && layout.during) {
+    assert.ok(layout.before.error < 1 && layout.during.error < 1, 'Bill portrait left the sprite bounds');
+    console.log('PASS Bill warning alignment', layout);
+  } else console.log('SKIP awake eye alignment (sleeping or collapsed)', layout);
   await page.keyboard.press('Control+Shift+g');
   const preview = page.locator('#bill-preview[open]');
   await preview.waitFor({ timeout: 5000 });

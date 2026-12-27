@@ -32,7 +32,18 @@
       "echo": { "group": "short", "durationMs": 360 },
       "pixels": { "group": "short", "durationMs": 320 },
       "spectrum": { "group": "long", "durationMs": 1800, "hues": [236, 136, 35, -36, 210] },
-      "arms": { "group": "long", "durationMs": 2500, "poses": ["neutral"],
+      "arms": { "group": "long", "durationMs": 2500, "poses": [
+          "neutral", "pose-ceiling", "pose-ceiling-upside-down", "pose-crouch",
+          "pose-dock-left", "pose-dock-right", "pose-sit-floor", "pose-sit-edge"
+        ],
+        "extraArms": {
+          "pose-ceiling-upside-down": { "body": [74,86,194,86,135,192], "pivot": [135,122], "hands": [[66,65],[96,176],[66,65],[96,176]] },
+          "pose-crouch": { "body": [135,91,81,201,190,201], "pivot": [135,149], "hands": [[70,98],[99,150],[70,98],[99,150]] },
+          "pose-sit-floor": { "body": [135,88,83,195,186,195], "pivot": [135,143], "hands": [[66,96],[95,148],[66,96],[95,148]] },
+          "pose-sit-edge": { "body": [106,83,76,202,185,188], "pivot": [124,144], "hands": [[65,95],[95,152],[44,85],[97,191]] },
+          "pose-dock-left": { "body": [172,87,90,176,191,197], "pivot": [150,145], "hands": [[70,91],[105,187],[63,101],[93,194]] },
+          "pose-dock-right": { "body": [112,83,66,191,179,182], "pivot": [120,145], "hands": [[94,151],[91,196],[70,91],[103,186]] }
+        },
         "openMs": 300, "igniteMs": 400, "closeMs": 400 }
     },
     "pixelGrid": 38, "echoShift": 0.13,

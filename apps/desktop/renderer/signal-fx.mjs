@@ -304,6 +304,8 @@ export class SignalFX {
     }
     const frame = this.frame.getBoundingClientRect();
     const spriteEffects = document.body.dataset.characterRig !== 'mesh3d';
+    const custom = this.prepareCharacter?.(reduced,
+      spriteEffects && snapshot.expanded && !detached && !arriving && !introActive);
     if (spriteEffects) this.crt.draw({
       now,
       frame,
@@ -315,7 +317,7 @@ export class SignalFX {
       visible: snapshot.expanded && !detached && intro !== 'pending',
     });
     if (snapshot.expanded && !detached && !arriving && !introActive) {
-      if (spriteEffects) this.drawPortrait(interference, now, frame);
+      if (spriteEffects) this.drawPortrait(interference, now, frame, custom);
       this.drawVoiceMeter(now, snapshot, frame);
     }
     if (interference.strength > 0.04) this.drawFrameDamage(interference, detached || arriving);
@@ -324,13 +326,12 @@ export class SignalFX {
     // transition settles; otherwise the first drag would resize the sprite.
     if (changed || revealAge < 500) this.onLayout();
   }
-  drawPortrait(interference, now, frame) {
+  drawPortrait(interference, now, frame, custom) {
     const ctx = this.ctx;
     ctx.save();
     ctx.beginPath();
     ctx.rect(frame.x + 8, frame.y + 10, frame.width - 16, frame.height - 20);
     ctx.clip();
-    const custom = this.paintCharacter?.(ctx, interference, this.motion.matches);
     // Phosphor structure, slow retrace and edge falloff remain visible online.
     ctx.fillStyle = '#01040a';
     ctx.globalAlpha = 0.16;

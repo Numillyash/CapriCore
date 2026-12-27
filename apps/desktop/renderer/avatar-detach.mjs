@@ -780,7 +780,7 @@ function billGlitch({ timestamp, strength, billVariant }) {
       return clearFracture();
     if (!activeVariant) {
       activeVariant = variant;
-      billArmMask(parkedImage, variant === 'arms' && strength > .04);
+      billArmMask(parkedImage, variant === 'arms' && strength > .04, pose);
       alignBill(url);
     }
     if (!fractureLayer) {
@@ -824,7 +824,7 @@ function alignBill(url) {
       portrait.insertBefore(rage, billIris);
     }
   }
-  if (rage) billArmMask(rage, activeVariant === 'arms');
+  if (rage) billArmMask(rage, activeVariant === 'arms', id);
   billIris.hidden = !eye;
   billLid.hidden = !eye || !(mood.lid || mood.lower);
   if (!billLid.hidden && (lidMood !== mood || lidPose !== id)) {
