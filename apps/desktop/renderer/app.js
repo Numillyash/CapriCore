@@ -4583,81 +4583,9 @@ async function previewBillEffects() {
   const epoch = characterEpoch;
   const visuals = await loadBillVisuals();
   if (!visuals || epoch !== characterEpoch) return;
-  const { paintBillBase, billEffects, billBurst, billFrame, billStep, billMood, drawBillPortrait } = visuals;
   const image = await (frameImages ?? decodedImages).get('neutral', avatarPalette);
   if (epoch !== characterEpoch || document.querySelector('dialog[open]')) return;
-  const ru = ui.language?.startsWith('ru');
-  const dialog = document.createElement('dialog');
-  dialog.id = 'bill-preview';
-  dialog.setAttribute('aria-label', ru ? 'Глитчи Билла' : 'Bill glitches');
-  Object.assign(dialog.style, {
-    background: '#101e2b', color: '#eafcff', border: '1px solid #65dfd7', padding: '12px',
-    borderRadius: '12px', width: 'min(360px, 92vw)', maxHeight: '94vh', overflow: 'auto',
-    margin: 'auto', pointerEvents: 'auto', appRegion: 'no-drag',
-  });
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
-  Object.assign(canvas.style, { width: 'min(100%, 41vh)', display: 'block', margin: 'auto' });
-  const ctx = canvas.getContext('2d');
-  const label = document.createElement('div');
-  label.textContent = ru ? 'Глитчи Билла' : 'Bill glitches';
-  const grid = document.createElement('div');
-  Object.assign(grid.style, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' });
-  dialog.append(label, canvas, grid);
-  const add = (name, action) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = name;
-    Object.assign(button.style, {
-      padding: '8px 3px', color: '#affff6', background: '#1e3946', fontSize: '13px',
-      cursor: 'pointer', width: '100%', height: 'auto', position: 'static',
-    });
-    button.onclick = action;
-    grid.append(button);
-    return button;
-  };
-  let timer, slow = false;
-  function paint(frame) {
-    ctx.clearRect(0, 0, 512, 512);
-    paintBillBase(ctx, image, { x: 0, y: 0, width: 512, height: 512 }, frame?.variant === 'arms');
-    drawBillPortrait(ctx, image, { x: 0, y: 0, width: 512, height: 512 }, 'neutral',
-      billMood('neutral', null, 'idle', false), frame ?? { strength: 0 }, false);
-  }
-  const names = ru
-    ? ['01 Разлом', '02 Помехи', '03 Двойники', '04 Пиксели', '06 Спектр', '07В Шесть рук']
-    : ['01 Fracture', '02 Static', '03 Echo', '04 Pixels', '06 Spectrum', '07B Six arms'];
-  billEffects.forEach(([variant, spec], i) => add(names[i], () => {
-    clearTimeout(timer);
-    grid.dataset.effect = String(i);
-    const start = performance.now();
-    const factor = slow ? 4 : 1;
-    const burst = billBurst(variant, start, 1, 'neutral');
-    label.textContent = names[i] + ' · ' + spec.durationMs + (ru ? ' мс' : ' ms');
-    const tick = () => {
-      const frame = billFrame(burst, start + (performance.now() - start) / factor, 'neutral',
-        signalFx.motion.matches);
-      paint(frame);
-      if (frame) timer = setTimeout(tick, billStep * factor);
-      else if (signalFx.motion.matches)
-        label.textContent = ru ? 'Включено уменьшение движения' : 'Reduced motion enabled';
-    };
-    tick();
-  }));
-  const speed = add('1×', () => {
-    slow = !slow;
-    speed.textContent = slow ? '0.25×' : '1×';
-    if (grid.dataset.effect) grid.children[Number(grid.dataset.effect)].click();
-  });
-  add(ru ? 'Закрыть' : 'Close', () => dialog.close());
-  dialog.onclose = () => {
-    clearTimeout(timer);
-    dialog.remove();
-    scheduleRegions();
-  };
-  document.body.append(dialog);
-  paint(null);
-  dialog.showModal();
-  scheduleRegions();
+  visuals.openBillPreview(image, ui.language, { onLayout: scheduleRegions });
 }
 window.addEventListener(
   'beforeunload',

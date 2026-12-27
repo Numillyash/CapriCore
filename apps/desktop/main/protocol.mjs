@@ -10,7 +10,7 @@ const AVATAR_CSP = DESKTOP_CSP.replace(
   'connect-src capri://desktop/model/ capri://desktop/capri-wave.webp capri://desktop/mannequin-wave.webp capri://desktop/avatar-face-poses.json capri://desktop/avatar-face-gestures.json ',
 );
 const UI_SOUND_CSP = AVATAR_CSP.replace('connect-src ', 'connect-src capri://desktop/ui-sounds/ ');
-// Only the two character surfaces load this local JSON module.
+// Allow the local visual config on character surfaces and their Settings preview.
 const withBillVisuals = policy => policy.replace(
   'connect-src ', 'connect-src capri://desktop/bill-cipher.visuals.json ',
 );
@@ -101,7 +101,7 @@ export function resourceResponse(request, resources, { attachments, avatarRecolo
         'content-type': type,
         'content-security-policy':
           url.pathname === '/settings.html'
-            ? UI_SOUND_CSP.replace(
+            ? withBillVisuals(UI_SOUND_CSP).replace(
                 'connect-src ',
                 'connect-src capri://desktop/index.html capri://desktop/hall-of-fame.json ',
               )

@@ -238,6 +238,7 @@ export class CompanionPanel {
     confirm,
     wakeOutputDevice,
     deferDrafts = false,
+    previewGlitch = settings => api.glitchPreview(settings),
   }) {
     Object.assign(this, {
       api,
@@ -973,13 +974,12 @@ export class CompanionPanel {
     ])
       this.get(id).addEventListener('input', this.motionControls);
     this.get('glitch-preview').onclick = () =>
-      api
-        .glitchPreview({
-          glitchEnabled: this.get('companion-glitch-enabled').checked,
-          glitchStrength: Number(this.get('companion-glitch-strength').value),
-          glitchIntervalSeconds: Number(this.get('companion-glitch-interval').value),
-          glitchEvents: this.get('companion-glitch-events').checked,
-        })
+      previewGlitch({
+        glitchEnabled: this.get('companion-glitch-enabled').checked,
+        glitchStrength: Number(this.get('companion-glitch-strength').value),
+        glitchIntervalSeconds: Number(this.get('companion-glitch-interval').value),
+        glitchEvents: this.get('companion-glitch-events').checked,
+      })
         .catch((error) => onError(error.message));
     const glitchControls = () => {
       const enabled = this.get('companion-glitch-enabled').checked;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { drawSantaHat, santaPoster, SantaTexture, watchSantaHat } from './new-year/santa.mjs';
+import { billPoseFilter } from '../bill-layout.mjs';
 import { avatarPoseSegments } from '../avatar-pose-motion.mjs';
 import { drawAvatarSway } from './avatar-sway-paint.mjs';
 import {
@@ -490,6 +491,7 @@ export class AvatarGallery {
         image.loading = 'lazy';
         image.decoding = 'async';
         image.src = withArtKey(entry.poster.url, this.artKey);
+        image.style.filter = billPoseFilter(image.src);
         if (entry.poster.id === 'pose-sleep') image.dataset.frame = entry.poster.id;
         thumbnail.append(image);
         if (this.characterId === 'capri' && !this.mannequin) {
@@ -523,6 +525,7 @@ export class AvatarGallery {
       const poster = this.johnny ? this.meshPoster : entry.poster;
       if (poster) {
         this.poster.src = this.johnny ? poster.url : withArtKey(poster.url, this.artKey);
+        this.poster.style.filter = billPoseFilter(this.poster.src);
         this.poster.dataset.frame = poster.id;
         if (!this.johnny && !entry.kind && isPose(poster) && this.poster.currentSrc === this.poster.src)
           this.poseFace.update(this.poster, 'closed', poster.id);
@@ -678,6 +681,7 @@ export class AvatarGallery {
 
   animate(run, { duration, paint }) {
     const ctx = this.canvas.getContext('2d');
+    this.canvas.style.filter = billPoseFilter(this.entry?.poster?.url);
     this.canvas.hidden = false;
     const start = performance.now();
     let exposure = -1;

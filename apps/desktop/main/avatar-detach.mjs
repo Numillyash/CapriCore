@@ -1168,10 +1168,17 @@ export class AvatarDetach {
     } else if (mouse.type === 'mouseUp' && this.press) {
       const { area } = this.session;
       const point = { x: mouse.x, y: mouse.y };
-      const cursor =
+      let cursor =
         Number.isFinite(mouse.globalX) && Number.isFinite(mouse.globalY)
           ? { x: mouse.globalX, y: mouse.globalY }
           : { x: area.x + point.x, y: area.y + point.y };
+      // If mouseUp disagrees with the overlay, trust local coordinates only
+      // when the OS cursor independently confirms them (e.g. after a DPI change).
+      const local = { x: area.x + point.x, y: area.y + point.y };
+      if (billArt(this.session.spriteUrl) && Math.hypot(local.x - cursor.x, local.y - cursor.y) > 8) {
+        const live = this.screen.getCursorScreenPoint();
+        if (Math.hypot(live.x - local.x, live.y - local.y) <= 4) cursor = local;
+      }
       this.releasePress(point, cursor);
     }
   }

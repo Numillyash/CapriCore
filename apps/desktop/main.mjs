@@ -6637,7 +6637,10 @@ async function initializeDesktop() {
     const floorKinds = johnny ? ['floor'] : undefined;
     const screenDock = nearestDisplayAvatarDock(point, display, radius, floorKinds);
     const perchAtEdge = (dock) => perchOn(null, null, { ...dock, display }, grab, stillAllowed);
-    if (screenDock && (reserved || (!johnny && screenDock.distance <= Math.min(12, radius))))
+    // A window under a manual Bill drop can disappear and trigger a random hop.
+    // Prefer a stable display edge throughout the configured snap radius.
+    const manualBillDrop = dragPress && profile.characterId === 'bill-cipher';
+    if (screenDock && (reserved || manualBillDrop || (!johnny && screenDock.distance <= Math.min(12, radius))))
       return perchAtEdge(screenDock);
     if (reserved) return false;
     const { target, dock } = await findNativeAvatarDock({

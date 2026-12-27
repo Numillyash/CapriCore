@@ -104,7 +104,9 @@ export class SignalFX {
   }
   preview(value) {
     clearTimeout(this.previewTimer);
-    if (value) this.glitches.configure(value);
+    // A manual preview is independent of automatic speech and pose triggers.
+    if (value) this.glitches.configure({ ...value, glitchEvents: true });
+    this.sentGlitch = false;
     this.previewTimer = setTimeout(() => {
       if (this.savedGlitches) this.glitches.configure(this.savedGlitches);
       this.lastKey = '';

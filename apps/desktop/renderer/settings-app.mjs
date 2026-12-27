@@ -286,6 +286,20 @@ language = new LanguagePanel({
 });
 companion = new CompanionPanel({
   ...shared,
+  previewGlitch: async settings => {
+    if (language.characterId !== 'bill-cipher') return api.glitchPreview(settings);
+    const gallery = latest.avatarGallery;
+    const frame = gallery.frames.find(item => item.id === gallery.defaultId);
+    if (!frame) throw new Error('Bill preview unavailable');
+    const image = new Image();
+    image.src = frame.url;
+    const [visuals] = await Promise.all([import('./bill-visuals.mjs'), image.decode()]);
+    if (language.characterId !== 'bill-cipher' || document.querySelector('dialog[open]')) return;
+    visuals.openBillPreview(image, ui.language, {
+      autoplay: 'static',
+      strength: settings.glitchEnabled ? settings.glitchStrength / 100 : 0,
+    });
+  },
   confirm,
   wakeOutputDevice: () => audioPlaybackDevice,
   deferDrafts: true,
@@ -2674,8 +2688,11 @@ function show(snapshot) {
   avatarColorsCard.hidden = current !== 'appearance' || !companionSettingAvailable(avatarColorsCard);
   const guideImage = document.querySelector('#capri-guide .guide-avatar img');
   const johnny = language.characterId === 'johnny';
-  guideImage.src = johnny ? 'character-previews/johnny-guide.webp' : 'sprite.png';
-  guideImage.toggleAttribute('data-headshot', johnny);
+  const bill = language.characterId === 'bill-cipher';
+  guideImage.src = bill ? 'character-previews/bill-cipher.webp'
+    : johnny ? 'character-previews/johnny-guide.webp' : 'sprite.png';
+  guideImage.toggleAttribute('data-headshot', johnny || bill);
+  if (!bill) document.getElementById('bill-preview')?.close();
   voiceApi.characterId = language.characterId;
   language.platform = snapshot.speechPlatform ?? 'win32';
   deliveryCard.hidden = language.platform !== 'win32' || language.characterId !== 'capri';

@@ -465,21 +465,39 @@ test('spectrum shifts through five hues before returning to neutral', () => {
   assert.equal(colors.size, 5);
 });
 
-test('both character windows allow the exact Bill config and bootstrap loads effects lazily', async () => {
+test('character windows and Settings allow the exact Bill config and bootstrap loads effects lazily', async () => {
   const directory = path.join(root, 'apps/desktop');
   const resources = new Map(['index.html', 'avatar-detach.html', 'settings.html'].map(name =>
-    ['/' + name, { file: path.join(directory, 'renderer', name === 'settings.html' ? 'index.html' : name),
+    ['/' + name, { file: path.join(directory, 'renderer', name),
       type: 'text/html' }]));
   const configUrl = 'capri://desktop/bill-cipher.visuals.json';
   for (const name of ['index.html', 'avatar-detach.html', 'settings.html']) {
     const response = await resourceResponse({ url: 'capri://desktop/' + name, method: 'GET' }, resources);
     const policy = response.headers.get('content-security-policy');
     const allowed = policy.match(/connect-src ([^;]+)/)[1].split(' ');
-    assert.equal(allowed.includes(configUrl), name !== 'settings.html');
+    assert.ok(allowed.includes(configUrl));
     assert.ok(!allowed.includes('capri://desktop/'));
+    if (name === 'settings.html') assert.ok((await response.text()).includes(configUrl));
     if (name === 'index.html') assert.ok((await response.text()).includes('content="' + policy + '"'));
   }
   const renderer = readFileSync(path.join(directory, 'renderer/app.js'), 'utf8');
   assert.doesNotMatch(renderer, /from ['"].*bill-visuals\.mjs['"]/);
   assert.match(renderer, /if \(bill\) void loadBillVisuals\(\)/);
+});
+
+test('Bill drop corrects stale global mouse coordinates only when the OS agrees with the overlay', () => {
+  let live = { x: -1919, y: 402 };
+  const avatar = new AvatarDetach({ screen: { getCursorScreenPoint: () => live } });
+  avatar.phase = 'detached';
+  avatar.overlay = { isVisible: () => true };
+  avatar.session = { area: { x: -1920, y: 100 }, spriteUrl: 'capri://desktop/characters/bill-cipher/0.1.1/sprite.png' };
+  avatar.press = {};
+  let dropped;
+  avatar.releasePress = (_, cursor) => { dropped = cursor; };
+  const event = { type: 'mouseUp', button: 'left', x: 1, y: 301, globalX: -960, globalY: 540 };
+  avatar.mouse(event);
+  assert.deepEqual(dropped, { x: -1919, y: 401 });
+  live = { x: -960, y: 540 };
+  avatar.mouse(event);
+  assert.deepEqual(dropped, live);
 });
