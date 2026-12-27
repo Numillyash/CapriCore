@@ -125,6 +125,7 @@ export function galleryEntries({ frames = [], clips = [], defaultId = 'neutral',
   if (billArt(byId.get(defaultId)?.url)) {
     add('bill-cane-dance', 'Cane dance', 'bill-idle', defaultId, { clip: 'caneDance' });
     add('bill-all-seeing-eye', 'All-seeing eye', 'bill-idle', defaultId, { clip: 'allSeeingEye' });
+    add('bill-power', 'Ascension', 'bill-idle', defaultId, { clip: 'power' });
     add('bill-cane-hover', 'Floating with a cane', 'bill-idle', defaultId, { clip: 'caneHover' });
   }
   clips.forEach(addClip);
@@ -549,6 +550,7 @@ export class AvatarGallery {
   }
 
   title(value) {
+    if (value === 'Ascension') return this.ui.language?.startsWith('ru') ? 'Обретение могущества' : value;
     if (value === 'All-seeing eye') return this.ui.language?.startsWith('ru') ? 'Всевидящее око' : value;
     if (value === 'Floating with a cane') return this.ui.language?.startsWith('ru') ? 'Парение с тростью' : value;
     if (value === 'Cane dance') return this.ui.language?.startsWith('ru') ? 'Танец с тростью' : value;

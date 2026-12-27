@@ -5351,6 +5351,12 @@ async function initializeDesktop() {
   }
 
   function emit(event) {
+    if (['computer-access', 'application.access', 'skills.settings'].includes(event.type)) {
+      const billPowerAllowed = idleCursorAccess();
+      event = { ...event, billPowerAllowed };
+      if (avatarDetach?.status && avatarDetach.status.billPowerAllowed !== billPowerAllowed)
+        avatarDetach.sendStatus({ ...avatarDetach.status, billPowerAllowed });
+    }
     if (
       /^(?:avatar\.|turn\.|voice\.|initiative\.|reminder\.|companion\.settings$|conversation\.)/.test(
         event.type,
@@ -7072,8 +7078,9 @@ async function initializeDesktop() {
 
   let idleCursorMoving = false;
   let lastCursorMovement = null;
-  const idleCursorAccess = () =>
-    skillEnabled('capri.computer') && fullComputerAccess.enabled && applicationAccess.enabled;
+  function idleCursorAccess() {
+    return skillEnabled('capri.computer') && fullComputerAccess.enabled && applicationAccess.enabled;
+  }
   function idleCursorBlockReason() {
     if (!companionPreferences.value.avatarRoamCursorPranks) return 'disabled';
     if (process.platform !== 'win32' || verification) return 'unavailable';
@@ -11832,6 +11839,7 @@ async function initializeDesktop() {
         ),
         speechInstallation: speechInstaller.snapshot(),
         voiceAccelerationInstalling: voiceCatalog.installingAcceleration(),
+        billPowerAllowed: idleCursorAccess(),
         fileAccess: fileAccessSnapshot(),
         applications: applications.snapshot(),
         applicationAccess: applicationAccess.snapshot(),
@@ -12857,6 +12865,7 @@ async function initializeDesktop() {
         return false;
       const language = settingsPreview.interface ?? languages.value.interface;
       avatarDetach.sendStatus({
+        billPowerAllowed: idleCursorAccess(),
         text: value.text,
         color: value.color,
         sleeping: avatarSleeping(),
@@ -13820,6 +13829,7 @@ async function initializeDesktop() {
         );
         protocol.handle('capri', (req) =>
           resourceResponse(req, allowedResources, {
+            nativeImage,
             attachments: attachmentHistory,
             avatarRecolor,
           }),

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { billSprite } from './bill-bricks.mjs';
 import { readFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -64,7 +65,7 @@ async function streamResource(entry) {
   return Buffer.alloc(0);
 }
 
-export function resourceResponse(request, resources, { attachments, avatarRecolor } = {}) {
+export function resourceResponse(request, resources, { attachments, avatarRecolor, nativeImage } = {}) {
   const url = new URL(request.url);
   const artKey = avatarRecolor && isAvatarArt(url.pathname) ? artKeyFromUrl(url.href) : '';
   const trusted =
@@ -96,7 +97,8 @@ export function resourceResponse(request, resources, { attachments, avatarRecolo
   const entry = trusted ? resources.get(url.pathname) : null;
   if (!entry) return new Response('Not found', { status: 404 });
   const respond = (bytes, type = entry.type) =>
-    new Response(bytes, {
+    new Response(nativeImage && type === 'image/png' && url.pathname.startsWith('/characters/bill-cipher/')
+      ? billSprite(nativeImage, bytes, url.pathname) : bytes, {
       headers: {
         'content-type': type,
         'content-security-policy':

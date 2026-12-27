@@ -275,6 +275,7 @@ let pendingAction = null;
 let pendingActionTimer;
 let dueReminder;
 let computerTaskLabel;
+let billPowerAllowed = false;
 new ButtonFeedback((button, sound) => {
   if (
     !button.matches(
@@ -3029,6 +3030,7 @@ function showClipping(state) {
   scheduleRegions();
 }
 function onEvent(event) {
+  if (typeof event.billPowerAllowed === 'boolean') billPowerAllowed = event.billPowerAllowed;
   if (event.type === 'letter.preview') {
     presence.reveal();
     newYearLetter.preview(event.recipient);
@@ -4589,7 +4591,7 @@ signalFx.prepareCharacter = (reduced, visible) => {
   const idleTime = billIdle.sample(performance.now(), id,
     !reduced && !document.hidden && meshDialogueMode() === 'idle' && !presence.interacting &&
     !reaction && !headpat.expression && !billTouchReaction && !musicAnimationReady(musicState),
-    Boolean(frame));
+    Boolean(frame), billPowerAllowed);
   setBillTexture(composeBill(sprite, id, mood, frame, idleTime));
   return true;
 };
@@ -4951,6 +4953,7 @@ try {
   languagePanel.installStatus(snapshot.speechInstallation ?? { phase: 'idle' });
   languagePanel.show(snapshot.languages);
   modelsPanel.setConversationLanguage(snapshot.languages.conversation);
+  billPowerAllowed = snapshot.billPowerAllowed === true;
   fileAccessPanel.show(snapshot.fileAccess);
   ui.apply(ui.language);
   applyCharacterLabels();

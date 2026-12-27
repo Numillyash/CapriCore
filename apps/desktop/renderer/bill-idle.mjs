@@ -2,6 +2,7 @@
 import config from '../bill-cipher.visuals.json' with { type: 'json' };
 
 const idle = config.idle;
+const brickColor = '#eac033';
 const clips = ['caneDance', 'caneHover', 'allSeeingEye'];
 export const idleDuration = clip => idle[clip].durationMs;
 
@@ -51,7 +52,7 @@ export function createBillIdle(random = Math.random) {
   return {
     reset,
     get playing() { return started !== undefined; },
-    sample(now, pose, available, busy) {
+    sample(now, pose, available, busy, powerAllowed = false) {
       if (!idle.enabled || !available || !clips.some(id => idle[id].poses.includes(pose))) {
         reset();
         return null;
@@ -63,15 +64,21 @@ export function createBillIdle(random = Math.random) {
       }
       if (now < due) return null;
       if (started === undefined) {
-        const eligible = clips.filter(id => idle[id].poses.includes(pose));
-        if (eligible.every(id => played.has(id))) played.clear();
-        const choices = eligible.filter(id => !played.has(id) && (id !== clip || eligible.length === 1));
-        clip = choices[Math.floor(random() * choices.length)] ?? eligible[0];
-        played.add(clip);
+        // A bonus clip leaves the ordinary shuffle bag intact.
+        if (powerAllowed && clip !== 'power' && idle.power.poses.includes(pose) &&
+            random() < idle.power.chance) {
+          clip = 'power';
+        } else {
+          const eligible = clips.filter(id => idle[id].poses.includes(pose));
+          if (eligible.every(id => played.has(id))) played.clear();
+          const choices = eligible.filter(id => !played.has(id) && (id !== clip || eligible.length === 1));
+          clip = choices[Math.floor(random() * choices.length)] ?? eligible[0];
+          played.add(clip);
+        }
         playback = idlePlayback(clip, random);
         started = now;
       }
-      if (!idle[clip].poses.includes(pose)) {
+      if (!idle[clip].poses.includes(pose) || (clip === 'power' && !powerAllowed)) {
         reset();
         return null;
       }
@@ -87,7 +94,8 @@ export function paintBillIdle(ctx, image, { clip, time, picture }, size) {
   ctx.save();
   try {
     ctx.scale(size / 600, size / 600);
-    if (clip === 'caneHover') drawHover(ctx, image, phase * 7);
+    if (clip === 'power') drawPower(ctx, image, phase * 8);
+    else if (clip === 'caneHover') drawHover(ctx, image, phase * 7);
     else if (clip === 'allSeeingEye') drawEye(ctx, image, phase * 5, picture);
     else drawDance(ctx, image, phase * 6.5);
   } finally {
@@ -308,8 +316,8 @@ function drawDance(c, img, t) {
   if (co < 0) {
     for (let j = 0; j < 4; j++) {
       let v = 30 + j * 21;
-      line(-115, v, 115, v, 2, '#ffe54e', false);
-      for (let m = -2; m <= 2; m++) line(m * 57 + j % 2 * 28, v, m * 57 + j % 2 * 28, v + 21, 2, '#ffe54e', false);
+      line(-115, v, 115, v, 2, brickColor, false);
+      for (let m = -2; m <= 2; m++) line(m * 57 + j % 2 * 28, v, m * 57 + j % 2 * 28, v + 21, 2, brickColor, false);
     }
   } else {
     c.drawImage(img, -272, -294, 540, 540);
@@ -837,8 +845,8 @@ function drawEye(c, img, t, picture) {
   c.clip();
   for (let j = 0; j < 4; j++) {
     let v = 30 + j * 21;
-    line(-115, v, 115, v, 2, '#ffe54e', false);
-    for (let m = -2; m <= 2; m++) line(m * 57 + j % 2 * 28, v, m * 57 + j % 2 * 28, v + 21, 2, '#ffe54e', false);
+    line(-115, v, 115, v, 2, brickColor, false);
+    for (let m = -2; m <= 2; m++) line(m * 57 + j % 2 * 28, v, m * 57 + j % 2 * 28, v + 21, 2, brickColor, false);
   }
   if (show > 0) {
     c.save();
@@ -871,3 +879,234 @@ function drawEye(c, img, t, picture) {
   c.restore();
   c.restore();
 }
+
+// Ascension v2. Each tier rotates under a fixed eye. No background fill on the overlay.
+function drawPower(c, img, t) {
+  const { dot, stroke, line, path } = toolsFor(c);
+  // Match the native sprite exactly at both boundaries.
+  const blend = win(t, 0, .32, 7.68, 8);
+  if (blend < 1) {
+    c.save();
+    c.globalAlpha *= 1 - blend;
+    c.drawImage(img, 0, 0, 600, 600);
+    c.restore();
+    if (!blend) return;
+    c.globalAlpha *= blend;
+  }
+  const poly = pts => {
+    c.beginPath();
+    for (const p of pts) c.lineTo(...p);
+    c.closePath();
+  };
+  const hue = (h, l = 75) => 'hsl(' + (h % 360 + 360) % 360 + ',100%,' + l + '%)';
+  function rays(t, k) {
+    if (!k) return;
+    c.save();
+    c.globalAlpha = k * k;
+    let g = c.createRadialGradient(0, 0, 45, 0, 0, 305);
+    ['#fff6bb', '#fc586fb0', '#fc541a00'].forEach((a, i) => g.addColorStop(i / 2, a));
+    c.fillStyle = g;
+    c.fillRect(-320, -340, 640, 680);
+    for (let side = 0; side < 2; side++) {
+      c.rotate(P / 2);
+      c.save();
+      c.scale(1, k);
+      for (let j = -15; j <= 15; j++) {
+        let grad = c.createLinearGradient(-300, 0, 300, 0);
+        for (let i = 0; i <= 20; i++) {
+          let l = i * 0.05;
+          grad.addColorStop(l, 'hsla(' + (48 + 14 * sin(i + t * 4) + ((j + 30) % 7 === 0 ? 166 : 0) + 10 * cos(j + t * 5)) + ',100%,' + (66 + 20 * sin(i * 3 + j - t * 6)) + '%,' + min(1, i / 4, (20 - i) / 4) + ')');
+        }
+        c.beginPath();
+        for (let x = -300; x <= 300; x += 3) {
+          let f = x * .04 - t * 3 + side,
+            jj = j / 15;
+          c.lineTo(x, jj * (46 + 9 * sin(f) + 6 * cos(1.7 * f + j * .16)) + 8 * sin(1.3 * f + jj) + 3 * cos(3 * f + jj * 8) + 1.4 * sin(7 * f + j * .4));
+        }
+        c.strokeStyle = grad;
+        c.lineWidth = 7 * k;
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  function fire(x, y, a, t) {
+    if (a <= 0) return;
+    c.save();
+    c.translate(x, y);
+    c.scale(a, a);
+    let g = c.createRadialGradient(0, -16, 0, 0, -16, 44);
+    g.addColorStop(0, '#a8faff');
+    g.addColorStop(.4, '#6251ff99');
+    g.addColorStop(1, '#932dff00');
+    dot(0, -16, 44, 44, g);
+    for (let i = 0; i < 3; i++) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      let h = 37 + 5 * sin(10 * t);
+      c.bezierCurveTo(-20, -4, -1, -18, -3, -26);
+      c.quadraticCurveTo(0, -25, 4 * sin(9 * t), -h);
+      c.bezierCurveTo(11, -15, 14, -4, 0, 0);
+      c.fillStyle = ['#1051ff', '#21ecff', '#e1ffff'][i];
+      c.fill();
+      c.scale(.65, .68);
+    }
+    c.restore();
+  }
+  let q = win(t, .48, 2.52, 5.48, 7.52),
+    e = win(t, .95, 2.7, 5.3, 7.05),
+    a = win(t, .32, 2.14, 5.86, 7.68),
+    k = win(t, 1.23, 2.94, 5.06, 6.77);
+  c.save();
+  c.translate(300, 330 + 5 * cos(T * t / 8) - 20 * q + 6 * q * sin(4 * t));
+  rays(t, k);
+  for (let s of [-1, 1]) {
+    c.save();
+    c.globalAlpha *= 1 - r(q, .44, .84);
+    c.translate(s * 30, 86);
+    c.scale(1, 1 - .94 * q);
+    path([[0, 0], [-8, 48], [20, 35], [15, 66]], 11);
+    c.restore();
+    for (let j of [1, -1, 0]) {
+      let w = j === 0 ? a : win(t, .82 + j * .12, 2.42 + j * .12, 5.58 - j * .12, 7.18 - j * .12);
+      if (j && !w) continue;
+      c.save();
+      c.scale(s, 1);
+      c.globalAlpha *= j ? r(w, 0, .4) : 1;
+      let X = mix(103, 218 + 27 * j + 6 * sin(3 * t + s + j), w),
+        Y = mix(49, -70 + 78 * j + 9 * sin(3 * t + s * 2 + j), w),
+        u = 58 + j * 32,
+        v = j === -1 ? -59 : j === 0 ? 29 : 110;
+      let b = mix(132, X, w),
+        d = mix(6, Y + 42, w);
+      stroke(() => {
+        c.moveTo(mix(46, u, w), mix(13, v, w));
+        c.quadraticCurveTo(mix(172, (u + b) / 2, w), mix(-26, (d + v) / 2, w), b, d);
+        c.lineTo(X, Y);
+      }, 10);
+      c.save();
+      c.translate(X, Y);
+      c.rotate((1 - w) * -1.6);
+      dot(0, 0, 7, 6, '#110e0c');
+      for (let f of [-1, 0, 1]) line(0, 1, f * 9, -6 + 3 * (1 - Math.abs(f)), 5, '#100d10', false);
+      c.restore();
+      fire(X, Y - 7, win(t, 1.65 + .19 * j, 2.5 + .19 * j, 5.5 - .19 * j, 6.35 - .19 * j), t + j + s * .4);
+      c.restore();
+    }
+  }
+  let top = -111 - 45 * q,
+    base = 96 + 47 * q,
+    half = 112 + 57 * q,
+    split = top + (base - top) * .43,
+    ey = mix(-19, top + 80, q);
+  c.save();
+  c.translate(0, top - 3);
+  c.scale(1 - .55 * q, 1 - .55 * q);
+  let z = img.width / 540;
+  c.drawImage(img, 227 * z, 56 * z, 93 * z, 123 * z, -47, -123, 93, 123);
+  c.restore();
+  let ink = win(t, .92, 1.96, 6.04, 7.08);
+  if (ink < 1) {
+    c.save();
+    c.globalAlpha *= 1 - ink ** 4;
+    poly([[0, top - 4], [-half, base], [half, base]]);
+    c.lineJoin = 'round';
+    c.lineWidth = 6;
+    c.strokeStyle = '#fffddd';
+    c.shadowColor = '#ffea66';
+    c.shadowBlur = 14;
+    c.stroke();
+    c.fillStyle = '#fff758';
+    c.fill();
+    c.shadowBlur = 0;
+    c.clip();
+    for (let y = base - 22; y > base - 76; y -= 22) {
+      line(-half, y, half, y, 1.85, brickColor, false);
+      for (let x = -140 + (base - y) % 44; x < half; x += 58) line(x, y, x, y + 22, 1.85, brickColor, false);
+    }
+    c.restore();
+  }
+  if (ink > 0) {
+    c.save();
+    c.globalAlpha = 1 - (1 - ink) ** 3;
+    function face(pts, col, edge) {
+      poly(pts);
+      c.shadowBlur = 10;
+      c.shadowColor = '#fcbcff';
+      c.strokeStyle = edge;
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.shadowBlur = 0;
+      c.fillStyle = col;
+      c.fill();
+    }
+    function tier(lo, hi, phase, rows) {
+      let angle = phase + t * 1.48;
+      function pt(n, l) {
+        let h = l,
+          y = mix(top, base, h),
+          R = h * half;
+        return [R * cos(n), y - R * .085 * e * sin(n)];
+      }
+      let A = Array.from({
+        length: 4
+      }, (_, i) => angle + i * P / 2);
+      face(A.map(n => pt(n, hi)), '#080411', '#ffceef');
+      for (let n of A) {
+        let m = n + P / 2;
+        if (sin(n) + sin(m) <= 0) continue;
+        let color = hue(130 * t + 150 * cos(n) + phase * 80);
+        face([pt(n, lo), pt(m, lo), pt(m, hi), pt(n, hi)], '#06040b', color);
+        let uv = (x, y) => {
+          let b = pt(n, mix(lo, hi, y)),
+            d = pt(m, mix(lo, hi, y));
+          return b.map((v, i) => mix(v, d[i], x));
+        };
+        for (let i = 0; i < rows; i++) {
+          let y = i / rows;
+          if (i) line(...uv(0, y), ...uv(1, y), 1.65, color, false);
+          for (let j = 1 - i % 2 * .5; j < 4; j++) line(...uv(j / 4, y), ...uv(j / 4, y + 1 / rows), 1.55, color, false);
+        }
+      }
+    }
+    tier(.775, 1, .4, 4);
+    tier(.525, .688, 1.4, 3);
+    face([[0, top], [-half * .43, split], [0, split + 12 * e], [half * .43, split]], '#08050b', '#fff7cd');
+    c.restore();
+  }
+  c.save();
+  c.translate(0, mix(50, split + 18, q));
+  c.scale(1 - .33 * q, 1 - .33 * q);
+  c.shadowBlur = 6 * q;
+  c.shadowColor = "#ffe8ac";
+  poly([[-26, -14], [26, 14], [26, -14], [-26, 14]]);
+  c.fillStyle = '#090608';
+  c.fill();
+  c.restore();
+  c.save();
+  c.translate(0, ey);
+  let blink = 1 - .96 * (win(t, .61, .8, .82, 1.18) + win(t, 6.82, 7.18, 7.2, 7.39));
+  c.scale(1 - .22 * q, blink * (1 - .32 * q));
+  for (let i = -2; i <= 2; i++) {
+    let y = -31 + 2 * i * i;
+    line(i * 10, y, i * 13, y - 12, 1.8, '#0c0907', false);
+  }
+  for (let i = -1; i <= 1; i++) line(i * 15, 29, i * 19, 38, 1.7, '#0c0907', false);
+  c.beginPath();
+  c.moveTo(-42, 0);
+  c.bezierCurveTo(-24, -43, 24, -43, 42, 0);
+  c.bezierCurveTo(24, 43, -24, 43, -42, 0);
+  c.shadowColor = '#ffc432';
+  c.shadowBlur = ink * 18;
+  c.fillStyle = '#fffcfa';
+  c.fill();
+  c.shadowBlur = 0;
+  c.lineWidth = 2;
+  c.strokeStyle = '#141018';
+  c.stroke();
+  dot(0, 2, 5.5 - 2 * q, 21, '#070608');
+  c.restore();
+  c.restore();
+}
+

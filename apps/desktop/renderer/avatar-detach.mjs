@@ -191,6 +191,7 @@ let musicFrame = 0,
 const musicAnimation = new MusicAnimation();
 const beatBody = new MusicPoseLayer();
 let sleeping = false;
+let billPowerAllowed = false;
 const wave = new AvatarWave(parked, {
   canPlay: () => !parked.hidden && document.body.dataset.presentation !== 'dialogue',
   getArtKey: () => artKeyForImage(parkedImage),
@@ -773,7 +774,7 @@ function scheduleBillIdle(url) {
       meshMode === 'idle' && !flight && !prepared && !musicDragging && !musicAnimationReady(music) &&
       !surface.active && !wave.image && !pat.expression && !tapReaction.active &&
       parkedImage.complete && parkedImage.naturalWidth > 0;
-    const time = billIdle.sample(performance.now(), 'neutral', available, Boolean(activeVariant));
+    const time = billIdle.sample(performance.now(), 'neutral', available, Boolean(activeVariant), billPowerAllowed);
     if (time !== null) {
       if (!idleLayer) {
         idleLayer = document.createElement('canvas');
@@ -1478,6 +1479,7 @@ function setStatus(value) {
   meshPoseEffects = value?.poseEffects ?? TELEPORT_LIGHTNING_DEFAULTS;
   const wasSleeping = sleeping;
   sleeping = value?.sleeping === true;
+  billPowerAllowed = value?.billPowerAllowed === true;
   if (billArt(parkedImage.src)) {
     if (sleeping || meshSpeaking || meshMode !== 'idle') stopBillDance();
     if (sleeping) clearFracture();

@@ -719,3 +719,42 @@ test('All-seeing eye shuffles 20 pictures once per gallery loop, never per repai
   const restart = idlePlayback('allSeeingEye', () => .42);
   assert.notDeepEqual(Array.from({ length: 20 }, (_, i) => restart(1500 + i*100).picture), previous);
 });
+
+test('Ascension requires existing access for automatic play, never repeats, and stops on revocation', () => {
+  const clock = createBillIdle(() => 0);
+  const at = (t, allowed) => clock.sample(t, 'neutral', true, false, allowed);
+  assert.equal(at(0, false), null);
+  assert.equal(at(30000, false).clip, 'caneDance');
+  assert.equal(at(36500, true), null);
+  assert.deepEqual(at(66500, true), { clip: 'power', time: 0 });
+  assert.equal(at(74499, true).time, 7999);
+  assert.equal(at(74500, true), null);
+  assert.equal(at(104500, true).clip, 'caneHover');
+  assert.equal(at(111500, true), null);
+  assert.equal(at(141500, true).clip, 'power');
+  assert.equal(at(141501, false), null);
+  assert.equal(clock.playing, false);
+  assert.deepEqual(idlePlayback('power')(8100), { clip: 'power', time: 100 });
+});
+
+test('Bill brick contrast affects only yellow seams and reuses the rendered PNG', async () => {
+  const { billSprite } = await import('../apps/desktop/main/bill-bricks.mjs');
+  const bytes = Buffer.alloc(24);
+  bytes.writeUInt32BE(1254, 16);
+  bytes.writeUInt32BE(1254, 20);
+  const bitmap = Buffer.alloc(1254 * 1254 * 4);
+  bitmap.set([46, 226, 251, 255], 128);
+  bitmap.set([84, 248, 252, 255], 160);
+  bitmap.set([255, 255, 255, 255], 192);
+  const nativeImage = {
+    createFromBuffer: () => ({ toBitmap: () => bitmap }),
+    createFromBitmap: data => ({ toPNG: () => data.subarray(128, 196) }),
+  };
+  const path = '/characters/bill-cipher/0.1.1/sprite-neutral.png';
+  const out = billSprite(nativeImage, bytes, path);
+  assert.deepEqual([...out.subarray(0, 4)], [41, 195, 234, 255]);
+  assert.deepEqual([...out.subarray(32, 36)], [84, 248, 252, 255]);
+  assert.deepEqual([...out.subarray(64)], [255, 255, 255, 255]);
+  assert.equal(billSprite(null, bytes, path), out);
+  assert.equal(billSprite(null, bytes, '/other.png'), bytes);
+});
