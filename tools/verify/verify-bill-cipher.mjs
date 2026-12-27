@@ -49,9 +49,11 @@ try {
     return sprite?.complete && sprite.naturalWidth === 1254 &&
       new URL(sprite.src).pathname.startsWith('/characters/bill-cipher/');
   }, undefined, { timeout: 60000 });
+  await page.waitForFunction(() => /двигает моё окно|moving my window/.test(document.querySelector('#welcome p')?.textContent));
   await page.screenshot({ path: path.join(folder, 'bill.png') });
   const persona = await settings.evaluate(() => window.capri.getPersonality());
   assert.match(persona.text, /Ты Билл Шифр/);
+  assert.match(persona.text, /Реальность — иллюзия, вселенная — голограмма, скупай золото, пока!/);
   console.log('PASS Bill sprite and personality. Screenshot:', path.join(folder, 'bill.png'));
 } finally {
   await application.close();

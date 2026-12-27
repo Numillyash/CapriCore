@@ -756,7 +756,7 @@ async function initializeDesktop() {
       characterId === 'capri'
         ? hasCapriSource
         : characterId === 'bill-cipher'
-          ? hasBillSource && revision === '0.1.0'
+          ? hasBillSource && revision === '0.1.1'
           : characterId === 'johnny' && hasJohnnySource && revision === johnnySourceRevision,
     async pickLocalArchive(filename) {
       const owner = settingsHost?.window;
@@ -2914,8 +2914,11 @@ async function initializeDesktop() {
           id: randomUUID(),
           turnId: input.id,
           role: 'assistant',
-          text:
-            languages.value.conversation === 'ru'
+          text: profile.characterId === 'bill-cipher'
+            ? languages.value.conversation === 'ru'
+              ? 'Я медитирую. Следующее сообщение вернёт меня в ваше измерение.'
+              : 'I’m meditating. Your next message will bring me back to your dimension.'
+            : languages.value.conversation === 'ru'
               ? 'Ушла спать. Разбуди меня следующим сообщением.'
               : 'Going to sleep. Your next message will wake me.',
           status: 'complete',
@@ -8047,7 +8050,11 @@ async function initializeDesktop() {
       }
       return;
     }
-    const message = 'Stopping Capri and freeing model memory…';
+    const message = profile.characterId === 'bill-cipher'
+      ? languages.value.conversation === 'ru'
+        ? 'Реальность — иллюзия, вселенная — голограмма, скупай золото, пока!'
+        : 'Buy gold, bye!'
+      : 'Stopping Capri and freeing model memory…';
     try {
       await shutdownForRestart(message, { keepParked: true });
     } catch (error) {

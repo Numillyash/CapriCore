@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sequence": 2,
+  "sequence": 3,
   "characters": [
     {
       "id": "capri",
@@ -80,6 +80,20 @@
         "off"
       ],
       "revisions": [
+        {
+          "revision": "0.1.1",
+          "channel": "stable",
+          "minimumCore": "1.5.0",
+          "beforeCore": "2.0.0",
+          "artifact": {
+            "file": "bill-cipher-0.1.1.tar.gz",
+            "localOnly": true,
+            "bytes": 1856249,
+            "unpackedBytes": 1945121,
+            "sha256": "8561475156e25f459fbf309a1a7a5cb4c73ce62048cabe5d8b4acab3dcf40c86",
+            "inventorySha256": "5f5d35c4be8caeda5df956fe6f94ea0d0d0f6dfdfb9168b828ec650aa876a50e"
+          }
+        },
         {
           "revision": "0.1.0",
           "channel": "stable",

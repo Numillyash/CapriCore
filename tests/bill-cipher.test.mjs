@@ -16,7 +16,7 @@ import { AvatarMouthLayer } from '../apps/desktop/renderer/avatar-mouth.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const characterId = 'bill-cipher';
-const selection = { characterId, revision: '0.1.0' };
+const selection = { characterId, revision: '0.1.1' };
 function sandbox(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'bill-cipher-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -65,7 +65,7 @@ test('Bill installs offline, persists with his own persona, and renders eight po
   useMannequinGeometry(avatar.geometry);
   t.after(() => useMannequinGeometry(null));
   for (const { id, url } of avatar.catalog.frames) {
-    assert.ok(url.startsWith('capri://desktop/characters/bill-cipher/0.1.0/'));
+    assert.ok(url.startsWith('capri://desktop/characters/bill-cipher/0.1.1/'));
     for (const shape of ['closed', 'small', 'wide', 'round']) {
       const canvas = { hidden: false };
       const layer = Object.create(AvatarMouthLayer.prototype);
@@ -105,4 +105,26 @@ test('Bill archive matches the catalog and installs independently of the source 
   await store.install(selection, { acceptDownload: true, archive });
   await store.activate(selection);
   assert.equal(loadCharacterAvatar(store.resolveActive(), root).catalog.desktopPoseFrames.length, 8);
+});
+
+test('Bill system prompt survives compact dialogue and preserves a custom persona', async t => {
+  const { personaPrompt } = await import('../packages/runtime/src/context.mjs');
+  const { savePersonality } = await import('../packages/runtime/src/personality.mjs');
+  const workspace = sandbox(t);
+  const defaultPersonality = readFileSync(path.join(root,
+    'assets/character-sources/bill-cipher/Personality/default.md'), 'utf8').trim();
+  const rt = { characterId, workspace, characterName: 'Билл Шифр', defaultPersonality };
+  for (const style of ['neutral', 'business', 'romantic', 'wild']) {
+    for (const compactDialogue of [false, true]) {
+      const prompt = personaPrompt(rt, { style, compactDialogue });
+      assert.ok(prompt.startsWith('ACTIVE CHARACTER (PERSONALITY.md):'));
+      assert.ok(prompt.includes(defaultPersonality));
+      assert.ok(prompt.includes('Реальность — иллюзия, вселенная — голограмма, скупай золото, пока!'));
+      assert.ok(prompt.includes('COMMUNICATION STYLE: ' + style + '\nBill Cipher'));
+    }
+  }
+  savePersonality(workspace, 'Пользовательская версия');
+  const custom = personaPrompt(rt);
+  assert.match(custom, /Пользовательская версия/);
+  assert.doesNotMatch(custom, /скупай золото/);
 });

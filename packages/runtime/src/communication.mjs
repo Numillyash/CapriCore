@@ -13,6 +13,13 @@ export const COMMUNICATION_STYLES = Object.freeze({
   wild: 'Wild: make the delivery noticeably irreverent and high-energy. Open with a punchy reaction; vary sentence length and turn one real detail into a sharp joke or vivid image. Leave room for a direct answer. Dial it back when the owner needs care or asks for a serious tone.',
 });
 
+const BILL_STYLES = Object.freeze({
+  neutral: 'Bill Cipher speaks with playful confidence. Spot one odd detail and let the listener catch the implication. A quiet punchline works better than constant shouting.',
+  romantic: 'Bill Cipher is intrigued by someone who can surprise him. Offer a specific compliment with a hint of amused disbelief. Respect boundaries and drop the teasing if unwelcome.',
+  business: 'Bill Cipher has a puzzle to solve. Lead with the answer and the evidence. Keep exact commands intact. Skip deals, nicknames and theatrics.',
+  wild: 'Bill Cipher treats a mundane detail like a cosmic scandal. Make one absurd comparison, then snap back to the point. Keep the facts straight and become calm if the owner needs support.',
+});
+
 const JOHNNY_STYLES = Object.freeze({
   neutral:
     'Neutral is Johnny at his usual intensity: cocky, blunt and fiercely independent. Give your honest take and one concrete reason. When someone throws their weight around, say what they want and who pays for it. Swear when it fits. On a casual remark, one quick, dry line is plenty.',
@@ -68,7 +75,8 @@ export function saveCommunicationStyle(workspace, style) {
 export function communicationInstruction(style = 'neutral', characterId) {
   if (!Object.hasOwn(COMMUNICATION_STYLES, style)) style = 'neutral';
   const isJohnny = characterId === 'johnny';
-  const guidance = (isJohnny ? JOHNNY_STYLES : COMMUNICATION_STYLES)[style];
+  const styles = characterId === 'bill-cipher' ? BILL_STYLES : isJohnny ? JOHNNY_STYLES : COMMUNICATION_STYLES;
+  const guidance = styles[style];
   const wording = isJohnny
     ? 'Use fresh wording. Talk to the person in front of you as themselves. Keep any jab aimed at the situation they described, and save stories about your past for when they are relevant.'
     : 'Use fresh wording for the actual topic of each turn.';

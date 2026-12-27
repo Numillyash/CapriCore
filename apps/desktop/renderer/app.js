@@ -628,6 +628,14 @@ function characterLabel(label) {
     : ui.text(label, { character: characterName });
 }
 function applyCharacterLabels() {
+  const greeting = elements.welcome.querySelector('p');
+  if (greeting) {
+    greeting.textContent = languagePanel.characterId === 'bill-cipher'
+      ? languagePanel.value.conversation === 'ru'
+        ? 'Ага! Так вот кто двигает моё окно.'
+        : 'Aha! So you’re the one moving my window.'
+      : ui.text("Hey. I'm here.");
+  }
   const label = characterLabel('Message {character}');
   document.querySelector('label[for="message"]').textContent = label;
   elements.message.placeholder = characterLabel('Talk to {character}…');
