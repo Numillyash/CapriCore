@@ -51,7 +51,7 @@ async function checkPlayback(view, index, name) {
     const button = dialog.querySelectorAll('button')[index];
     button.click();
     let changed = 0, previous = base, frames = 0;
-    for (let n = 0; n < 35; n++) {
+    for (let n = 0; n < 65; n++) {
       const current = snapshot();
       let pixels = 0;
       for (let i = 0; i < base.length; i += 4) {
@@ -205,14 +205,16 @@ try {
   await preview.waitFor({ timeout: 5000 });
   await preparePreview(preview);
   const buttons = preview.locator('button');
-  assert.equal(await buttons.count(), 8);
-  for (const [i, duration] of [420, 240, 360, 320, 1800, 2500].entries()) {
+  assert.equal(await buttons.count(), 12);
+  for (const [i, duration] of [420, 240, 360, 320, 1800, 2500, 700, 2100, 2400, 7700].entries()) {
     await checkPlayback(preview, i, 'Main preview ' + (i + 1));
-    if (i !== 5) await preview.locator('canvas[data-effect="idle"]').waitFor({ timeout: 8000 });
+    if (i === 5 || i === 9) {
+      await page.waitForTimeout(1000);
+      await preview.screenshot({ path: path.join(folder, i === 5 ? 'bill-arms.png' : 'bill-cascade.png') });
+    }
+    await preview.locator('canvas[data-effect="idle"]').waitFor({ timeout: 18000 });
     assert.ok((await preview.textContent()).includes(String(duration)));
   }
-  await page.waitForTimeout(1000);
-  await preview.screenshot({ path: path.join(folder, 'bill-arms.png') });
   await page.keyboard.press('Escape');
   await preview.waitFor({ state: 'detached' });
   console.log('PASS Bill glitch preview. Screenshot:', path.join(folder, 'bill-arms.png'));

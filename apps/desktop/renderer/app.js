@@ -3263,7 +3263,7 @@ function onEvent(event) {
           !presence.sleeping && event.settings.glitchEnabled &&
           billVisuals.billMotionAllowed(matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         activeBillBurst = billVisuals.billPreviewBurst(event.billVariant, performance.now(),
-          event.settings.glitchStrength / 100, renderedFrame?.id ?? 'neutral');
+          event.settings.glitchStrength / 100, renderedFrame?.id ?? 'neutral', event.billOrder);
         signalFx.invalidate();
       }
     } else signalFx.preview(event.settings);

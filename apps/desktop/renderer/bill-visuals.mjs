@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import config from '../bill-cipher.visuals.json' with { type: 'json' };
 import { billEye } from '../bill-layout.mjs';
+import { drawTransformation } from './bill-transformations.mjs';
 import { signalRandom } from './presence-model.mjs';
 
 const g = config.glitch;
@@ -17,15 +18,48 @@ export function billGlitchSequence(random = Math.random) {
   };
 }
 
-export function billBurst(variant, start, strength, pose) {
+// One permutation rank per playback, shared by preview and live renderer.
+const cascade = g.variants.cascade;
+const orderCount = cascade.forms.reduce((count, _, i) => count * (i + 1), 1);
+let previousOrder;
+function cascadeOrder(order) {
+  if (!Number.isInteger(order) || order < 0 || order >= orderCount) {
+    order = Math.floor(Math.random() * (orderCount - Number(previousOrder !== undefined)));
+    if (order >= previousOrder) order++;
+  }
+  previousOrder = order;
+  return order;
+}
+
+function cascadeTimeline(rank) {
+  const pool = [...cascade.forms];
+  const ticks = [[0, 'base', 0]];
+  let start = cascade.introFrames;
+  while (pool.length) {
+    const size = pool.length;
+    const [form] = pool.splice(rank % size, 1);
+    rank = Math.floor(rank / size);
+    ticks.push([start, form.id, form.transition]);
+    start += form.frames;
+  }
+  ticks.push([start, 'base', 5]);
+  return ticks;
+}
+
+export function billBurst(variant, start, strength, pose, order) {
   const spec = g.variants[variant];
   if (!g.enabled || !spec?.durationMs || !(strength > 0) || !Number.isFinite(start) ||
       (spec.poses && !spec.poses.includes(pose))) return null;
-  return { variant, start, strength: Math.min(1, strength), pose, duration: spec.durationMs };
+  const burst = { variant, start, strength: Math.min(1, strength), pose, duration: spec.durationMs };
+  if (variant === 'cascade') {
+    burst.order = cascadeOrder(order);
+    burst.ticks = cascadeTimeline(burst.order);
+  }
+  return burst;
 }
 
-export function billPreviewBurst(variant, start, strength, pose) {
-  const burst = billBurst(variant, start, strength, pose);
+export function billPreviewBurst(variant, start, strength, pose, order) {
+  const burst = billBurst(variant, start, strength, pose, order);
   return burst && { ...burst, manual: true };
 }
 
@@ -37,8 +71,9 @@ export function billFrame(burst, now, pose, reduced = false) {
   const long = g.variants[burst.variant].group === 'long';
   return {
     variant: burst.variant, pose, progress,
+    ...(burst.ticks && { ticks: burst.ticks, tick: Math.floor(age / cascade.frameMs) }),
     seed: Math.floor(burst.start / billStep) + Math.floor(age / billStep),
-    strength: burst.strength * (long ? 1 : 1 - progress),
+    strength: burst.strength * (long || burst.variant === 'scan' ? 1 : 1 - progress),
   };
 }
 
@@ -332,12 +367,20 @@ export function billFeatures(id, eye, mood) {
 }
 
 // Draw in normalized sprite space. The existing screen schedule owns timing and intensity.
-export function billFracture(ctx, image, { strength, seed, progress = 0, variant = 'fracture', pose = 'neutral' }, reduced = false) {
+export function billFracture(ctx, image, frame, reduced = false) {
+  const { strength, seed, progress = 0, variant = 'fracture', pose = 'neutral' } = frame;
   const g = config.glitch;
   if (!g.enabled || reduced || !(strength > 0.04)) return;
   const random = signalRandom(seed);
   const power = Math.min(1, strength);
   ctx.save();
+  if (['scan', 'cosmos', 'eyes', 'cascade'].includes(variant)) {
+    try {
+      return drawTransformation(ctx, image, frame, g.variants.arms.extraArms[pose]);
+    } finally {
+      ctx.restore();
+    }
+  }
   if (variant !== 'fracture') {
     distort(ctx, image, variant, power, random, g, progress, pose);
     ctx.restore();
@@ -501,8 +544,10 @@ export function openBillPreview(image, language, { strength = 1, autoplay, onLay
       billMood('neutral', null, 'idle', false), frame ?? { strength: 0 }, false);
   }
   const names = ru
-    ? ['01 Разлом', '02 Помехи', '03 Двойники', '04 Пиксели', '06 Спектр', '07В Шесть рук']
-    : ['01 Fracture', '02 Static', '03 Echo', '04 Pixels', '06 Spectrum', '07B Six arms'];
+    ? ['01 Разлом', '02 Помехи', '03 Двойники', '04 Пиксели', '06 Спектр', '07В Шесть рук',
+       '12 Контур', '15 Изнанка', '16 Многоглазие', '17C Нестабильность']
+    : ['01 Fracture', '02 Static', '03 Echo', '04 Pixels', '06 Spectrum', '07B Six arms',
+       '12 Outline', '15 Inside out', '16 Many eyes', '17C Instability'];
   billEffects.forEach(([variant, spec], i) => add(names[i], () => {
     clearTimeout(timer);
     grid.dataset.effect = String(i);
@@ -510,7 +555,7 @@ export function openBillPreview(image, language, { strength = 1, autoplay, onLay
     const factor = slow ? 4 : 1;
     const burst = billBurst(variant, start, strength, 'neutral');
     label.textContent = names[i] + ' · ' + spec.durationMs + (ru ? ' мс' : ' ms');
-    if (burst && billMotionAllowed(motion.matches)) onPlay?.(variant);
+    if (burst && billMotionAllowed(motion.matches)) onPlay?.(variant, burst.order);
     // Keep short previews legible even when a remote desktop stalls between paints.
     let elapsed = 0, last = start;
     const tick = () => {

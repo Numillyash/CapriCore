@@ -297,7 +297,7 @@ companion = new CompanionPanel({
     if (language.characterId !== 'bill-cipher' || document.querySelector('dialog[open]')) return;
     visuals.openBillPreview(image, ui.language, {
       autoplay: 'spectrum',
-      onPlay: billVariant => api.glitchPreview({ ...settings, billVariant }).catch(error => console.warn('Live preview failed', error)),
+      onPlay: (billVariant, billOrder) => api.glitchPreview({ ...settings, billVariant, billOrder }).catch(error => console.warn('Live preview failed', error)),
       strength: settings.glitchEnabled ? settings.glitchStrength / 100 : 0,
     });
   },

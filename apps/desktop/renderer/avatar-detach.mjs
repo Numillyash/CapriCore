@@ -754,21 +754,25 @@ let billCursor, fractureLayer, fractureTimer, lidMood, lidPose, activeVariant;
 function clearFracture() {
   clearTimeout(fractureTimer);
   billArmMask(parkedImage, false);
-  if (fractureLayer) fractureLayer.hidden = true;
+  if (fractureLayer) {
+    fractureLayer.hidden = true;
+    portrait.style.visibility = '';
+  }
   if (activeVariant) {
     activeVariant = null;
     alignBill(parkedImage.src);
   }
 }
 
-function billGlitch({ timestamp, strength, billVariant }) {
+function billGlitch({ timestamp, strength, billVariant, billOrder }) {
+  if (!billVariant && activeVariant) return;
   clearFracture();
   const url = parkedImage.src;
   if (!billArt(url) || !Number.isFinite(timestamp) || !(strength > 0)) return;
   if (sleeping || !billMotionAllowed(motionPreference.matches) || parked.hidden || frameIdFor(url) === 'pose-sleep') return;
   const pose = frameIdFor(url);
   const burst = billVariant
-    ? billPreviewBurst(billVariant, Date.now(), strength, pose)
+    ? billPreviewBurst(billVariant, Date.now(), strength, pose, billOrder)
     : billBurst(nextBillGlitch(pose), timestamp, strength, pose);
   if (!burst) return;
   const { variant } = burst;
@@ -794,7 +798,10 @@ function billGlitch({ timestamp, strength, billVariant }) {
     const ctx = fractureLayer.getContext('2d');
     ctx.setTransform(512, 0, 0, 512, 0, 0);
     ctx.clearRect(0, 0, 1, 1);
-    billFracture(ctx, parkedImage, frame);
+    // A transformed silhouette replaces the whole portrait, including the gaze layers.
+    const replace = billFracture(ctx, parkedImage, frame);
+    portrait.style.visibility = replace ? 'hidden' : '';
+    fractureLayer.style.visibility = replace ? 'visible' : '';
     fractureLayer.hidden = false;
     fractureTimer = setTimeout(tick, billStep);
   };

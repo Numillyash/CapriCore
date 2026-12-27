@@ -9727,9 +9727,12 @@ async function initializeDesktop() {
       return previewCursorPrank(settingsHost?.window);
     });
     handle('capri:glitch-preview', (request = {}) => {
-      const { billVariant, ...value } = request;
+      const { billVariant, billOrder, ...value } = request;
+      if (billOrder !== undefined && (billVariant !== 'cascade' ||
+          !Number.isInteger(billOrder) || billOrder < 0 || billOrder >= 720))
+        throw new Error('Invalid character glitch order');
       if (billVariant !== undefined && (profile.characterId !== 'bill-cipher' ||
-          !['fracture', 'static', 'echo', 'pixels', 'spectrum', 'arms'].includes(billVariant)))
+          !['fracture', 'static', 'echo', 'pixels', 'spectrum', 'arms', 'scan', 'cosmos', 'eyes', 'cascade'].includes(billVariant)))
         throw new Error('Invalid character glitch');
       if (
         Object.keys(value).some(
@@ -9741,10 +9744,10 @@ async function initializeDesktop() {
       )
         throw new Error('Invalid glitch preview');
       const settings = validateCompanionSettings({ ...companionPreferences.snapshot(), ...value });
-      emit({ type: 'glitch.preview', settings, billVariant });
+      emit({ type: 'glitch.preview', settings, billVariant, billOrder });
       if (billVariant && avatarDetach?.available && settings.glitchEnabled && settings.glitchStrength)
         avatarDetach.playReaction('billGlitch', {
-          timestamp: Date.now(), strength: settings.glitchStrength / 100, billVariant,
+          timestamp: Date.now(), strength: settings.glitchStrength / 100, billVariant, billOrder,
         });
       return true;
     });

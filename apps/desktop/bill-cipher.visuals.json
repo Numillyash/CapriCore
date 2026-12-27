@@ -44,7 +44,21 @@
           "pose-dock-left": { "body": [172,87,90,176,191,197], "pivot": [150,145], "hands": [[70,91],[105,187],[63,101],[93,194]] },
           "pose-dock-right": { "body": [112,83,66,191,179,182], "pivot": [120,145], "hands": [[94,151],[91,196],[70,91],[103,186]] }
         },
-        "openMs": 300, "igniteMs": 400, "closeMs": 400 }
+        "openMs": 300, "igniteMs": 400, "closeMs": 400 },
+      "scan": { "group": "short", "durationMs": 700 },
+      "cosmos": { "group": "long", "durationMs": 2100 },
+      "eyes": { "group": "long", "durationMs": 2400 },
+      "cascade": {
+        "group": "long", "durationMs": 7700, "frameMs": 50, "introFrames": 15,
+        "forms": [
+          { "id": "red", "frames": 26, "transition": 6 },
+          { "id": "frost", "frames": 19, "transition": 5 },
+          { "id": "many", "frames": 27, "transition": 5 },
+          { "id": "blue", "frames": 10, "transition": 4 },
+          { "id": "ochre", "frames": 8, "transition": 3 },
+          { "id": "void", "frames": 30, "transition": 6 }
+        ]
+      }
     },
     "pixelGrid": 38, "echoShift": 0.13,
     "enabled": true, "stepMs": 40, "slices": 5, "shift": 0.105, "triangles": 6,

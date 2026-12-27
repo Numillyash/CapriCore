@@ -56,6 +56,8 @@ test('Bill installs offline, persists with his own persona, and renders eight po
   assert.deepEqual(await visuals.json(), visualConfig);
   const painter = await resourceResponse({ url: 'capri://desktop/bill-visuals.mjs', method: 'GET' }, resources);
   assert.equal(painter.status, 200);
+  const transforms = await resourceResponse({ url: 'capri://desktop/bill-transformations.mjs', method: 'GET' }, resources);
+  assert.equal(transforms.status, 200);
   const urls = [entry.previewUrl, 'capri://desktop/mannequin-wave.webp',
     ...avatar.catalog.frames.map(frame => frame.url)];
   for (const url of urls) {
@@ -376,17 +378,17 @@ test('Bill keeps the approved eye styles and reserves the cyan variation for fra
   }
 });
 
-test('Bill selects the four short and two long effects with an 80/20 split', () => {
+test('Bill selects the five short and five long effects with an 80/20 split', () => {
   const variants = Object.keys(visualConfig.glitch.variants);
-  assert.deepEqual(variants, ['fracture', 'static', 'echo', 'pixels', 'spectrum', 'arms']);
+  assert.deepEqual(variants, ['fracture', 'static', 'echo', 'pixels', 'spectrum', 'arms', 'scan', 'cosmos', 'eyes', 'cascade']);
   const pick = (a, b, pose) => {
     const values = [a, b];
     return billGlitchSequence(() => values.shift())(pose);
   };
-  assert.deepEqual([0, .25, .5, .75].map(x => pick(.2, x)), variants.slice(0, 4));
-  assert.equal(pick(.1999, .499), 'spectrum');
-  assert.equal(pick(.1999, .5), 'arms');
-  assert.equal(pick(.1, .9, 'pose-sit-floor'), 'arms');
+  const draws = [0, .2, .4, .6, .8];
+  assert.deepEqual(draws.map(x => pick(.2, x)), ['fracture', 'static', 'echo', 'pixels', 'scan']);
+  assert.deepEqual(draws.map(x => pick(.1999, x, 'pose-sit-floor')),
+    ['spectrum', 'arms', 'cosmos', 'eyes', 'cascade']);
   for (const variant of variants) {
     billFracture(null, null, { variant, seed: 1, strength: 1 }, true);
     billFracture(null, null, { variant, seed: 1, strength: 0 });
@@ -522,7 +524,39 @@ test('Bill respects reduced motion unless explicitly opted in and handles blocke
   }
 });
 
-test('All six manual and automatic effects work on every awake Bill pose', () => {
+test('17C keeps the six forms and their timings in all 720 orders, including live replay', () => {
+  const { forms, durationMs, frameMs } = visualConfig.glitch.variants.cascade;
+  const seen = new Set();
+  for (let rank = 0; rank < 720; rank++) {
+    const burst = billBurst('cascade', 0, 1, 'neutral', rank);
+    const live = billPreviewBurst('cascade', 900, .65, 'pose-sit-floor', burst.order);
+    assert.deepEqual(live.ticks, burst.ticks);
+    const sequence = burst.ticks.slice(1, -1).map(([, id]) => id);
+    assert.deepEqual([...sequence].sort(), forms.map(f => f.id).sort());
+    seen.add(sequence.join(','));
+    for (const [i, id] of sequence.entries()) {
+      const form = forms.find(f => f.id === id);
+      assert.equal(burst.ticks[i+2][0] - burst.ticks[i+1][0], form.frames);
+      assert.equal(burst.ticks[i+1][2], form.transition);
+    }
+    assert.equal(billFrame(burst, 900, 'neutral').ticks, burst.ticks);
+    assert.equal(billFrame(burst, 900, 'neutral').tick, 900 / frameMs);
+    assert.equal(billFrame(burst, durationMs, 'neutral'), null);
+  }
+  assert.equal(seen.size, 720);
+});
+
+test('17C excludes the last order even with a constant random source', t => {
+  t.mock.method(Math, 'random', () => 0);
+  let prev = billBurst('cascade', 0, 1, 'neutral', 0);
+  for (let i = 0; i < 10; i++) {
+    const next = billBurst('cascade', 0, 1, 'neutral');
+    assert.notDeepEqual(next.ticks, prev.ticks);
+    prev = next;
+  }
+});
+
+test('All ten manual and automatic effects work on every awake Bill pose', () => {
   const poses = ['neutral', 'pose-ceiling', 'pose-ceiling-upside-down', 'pose-sit-edge',
     'pose-sit-floor', 'pose-crouch', 'pose-dock-left', 'pose-dock-right'];
   for (const pose of poses) {

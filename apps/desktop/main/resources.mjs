@@ -103,6 +103,7 @@ const rendererFiles = [
   'thinking-mode.css',
   'signal-fx.mjs',
   'bill-visuals.mjs',
+  'bill-transformations.mjs',
   'glitch-settings.mjs',
   'interface-theme.mjs',
   'panel-frames.mjs',
