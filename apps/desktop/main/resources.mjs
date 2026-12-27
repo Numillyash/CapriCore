@@ -105,6 +105,7 @@ const rendererFiles = [
   'bill-visuals.mjs',
   'bill-transformations.mjs',
   'bill-idle.mjs',
+  'bill-idle-scenes.mjs',
   'glitch-settings.mjs',
   'interface-theme.mjs',
   'panel-frames.mjs',

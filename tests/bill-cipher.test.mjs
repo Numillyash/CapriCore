@@ -60,6 +60,8 @@ test('Bill installs offline, persists with his own persona, and renders eight po
   assert.equal(transforms.status, 200);
   const dance = await resourceResponse({ url: 'capri://desktop/bill-idle.mjs', method: 'GET' }, resources);
   assert.equal(dance.status, 200);
+  const scenes = await resourceResponse({ url: 'capri://desktop/bill-idle-scenes.mjs', method: 'GET' }, resources);
+  assert.equal(scenes.status, 200);
   const urls = [entry.previewUrl, 'capri://desktop/mannequin-wave.webp',
     ...avatar.catalog.frames.map(frame => frame.url)];
   for (const url of urls) {
@@ -665,35 +667,42 @@ test('Bill dance runs without glitches and resets on interaction, sleep or docki
   for (const [pose, available] of [['neutral', false], ['pose-sleep', true], ['pose-sit-floor', true]]) {
     const idle = createBillIdle(() => .5);
     assert.equal(idle.sample(0, 'neutral', true), null);
-    assert.deepEqual(idle.sample(45000, 'neutral', true), { clip: 'caneHover', time: 0 });
+    const first = idle.sample(45000, 'neutral', true);
+    assert.equal(first.time, 0);
     assert.equal(idle.sample(45500, pose, available), null);
     assert.equal(idle.playing, false);
     assert.equal(idle.sample(46000, 'neutral', true), null);
-    assert.equal(idle.sample(91000, 'neutral', true).clip, 'allSeeingEye');
+    assert.notEqual(idle.sample(91000, 'neutral', true).clip, first.clip);
   }
 });
 
-test('Bill plays all three idles once per cycle without consecutive repeats', () => {
+const regularClips = {
+  caneDance: 6500, caneHover: 7000, allSeeingEye: 5000, tipHat: 5000, juggle: 8000,
+  laugh: 6400, ponder: 6400, knock: 6400, recline: 6400,
+};
+
+test('Bill plays all nine ordinary idles once per cycle without consecutive repeats', () => {
   const idle = createBillIdle(() => .5);
   const at = now => idle.sample(now, 'neutral', true, false);
   assert.equal(at(0), null);
   let now = 45000, last;
   for (let cycle = 0; cycle < 10; cycle++) {
     const seen = new Set();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < Object.keys(regularClips).length; i++) {
       const { clip, time } = at(now);
-      if (!cycle && !i) assert.equal(clip, 'caneHover');
+      assert.ok(Object.hasOwn(regularClips, clip));
       assert.notEqual(clip, last);
       assert.equal(time, 0);
       seen.add(clip);
       last = clip;
-      const duration = { caneHover: 7000, caneDance: 6500, allSeeingEye: 5000 }[clip];
+      const duration = regularClips[clip];
+      assert.equal(idleDuration(clip), duration);
       if (clip === 'allSeeingEye') assert.ok(Number.isInteger(at(now + 1500).picture));
       assert.equal(at(now + duration - 1).clip, clip);
       assert.equal(at(now + duration), null);
       now += duration + 45000;
     }
-    assert.equal(seen.size, 3);
+    assert.deepEqual(seen, new Set(Object.keys(regularClips)));
   }
 });
 
@@ -757,4 +766,44 @@ test('Bill brick contrast affects only yellow seams and reuses the rendered PNG'
   assert.deepEqual([...out.subarray(64)], [255, 255, 255, 255]);
   assert.equal(billSprite(null, bytes, path), out);
   assert.equal(billSprite(null, bytes, '/other.png'), bytes);
+});
+
+test('Bill gallery exposes ten localized loops, including manual Ascension without granting access', async () => {
+  const { AvatarGallery, galleryEntries } = await import('../apps/desktop/renderer/avatar-gallery.mjs');
+  const billEntries = character => galleryEntries({
+    frames: [{ id: 'neutral', label: 'Standing', url: `capri://desktop/characters/${character}/0.1.1/sprite-neutral.png` }],
+  }).animations.filter(entry => entry.kind === 'bill-idle');
+  const entries = billEntries('bill-cipher');
+  assert.equal(billEntries('capri').length, 0);
+  assert.equal(new Set(entries.map(entry => entry.id)).size, 10);
+  assert.deepEqual(entries.map(entry => entry.clip), [
+    'caneDance', 'caneHover', 'allSeeingEye', 'tipHat', 'power',
+    'juggle', 'laugh', 'ponder', 'knock', 'recline',
+  ]);
+  const gallery = Object.create(AvatarGallery.prototype);
+  for (const entry of entries) {
+    const { clip, title } = entry;
+    assert.equal(gallery.title.call({ ui: { language: 'en' } }, title), title);
+    assert.match(gallery.title.call({ ui: { language: 'ru' } }, title), /[а-яё]/i);
+    const timeline = await gallery.timeline(entry, null);
+    assert.equal(timeline.duration, clip === 'power' ? 8000 : regularClips[clip]);
+    const sample = idlePlayback(clip);
+    assert.deepEqual(sample(timeline.duration), sample(0));
+  }
+});
+
+test('All regular Bill clips release the surface when interrupted and wait before restarting', () => {
+  const clips = Object.keys(regularClips);
+  for (const [i, expected] of clips.entries()) {
+    for (const change of [['pose-sit-floor', true, false], ['neutral', false, false], ['neutral', true, true]]) {
+      const rate = (i + 0.5) / clips.length;
+      const idle = createBillIdle(() => rate);
+      const start = Math.ceil(30000 + 30000 * rate);
+      assert.equal(idle.sample(0, 'neutral', true), null);
+      assert.equal(idle.sample(start, 'neutral', true).clip, expected);
+      assert.equal(idle.sample(start + 1500, ...change), null);
+      assert.equal(idle.playing, false);
+      assert.equal(idle.sample(start + 1600, 'neutral', true), null);
+    }
+  }
 });

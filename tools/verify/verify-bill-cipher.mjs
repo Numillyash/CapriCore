@@ -140,7 +140,18 @@ try {
   assert.equal(await poster.evaluate(img => img.style.filter), '');
   console.log('PASS Settings guide, gallery thumbnail and full pose');
   await gallery.locator('[data-gallery-category="animations"]').click();
-  for (const id of ['bill-cane-dance', 'bill-cane-hover', 'bill-all-seeing-eye', 'bill-power']) {
+  for (const id of [
+    'bill-cane-dance',
+    'bill-cane-hover',
+    'bill-all-seeing-eye',
+    'bill-tip-hat',
+    'bill-power',
+    'bill-juggle',
+    'bill-laugh',
+    'bill-ponder',
+    'bill-knock',
+    'bill-recline',
+  ]) {
     await gallery.locator('[data-gallery-item="' + id + '"]').click();
     if (await settings.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       console.log('SKIP', id, '(system reduced motion)');
@@ -149,7 +160,7 @@ try {
     const canvas = gallery.locator('.avatar-gallery-canvas');
     await canvas.waitFor({ state: 'visible', timeout: 5000 });
     const first = await canvas.evaluate(el => el.toDataURL());
-    await settings.waitForTimeout(id === 'bill-power' ? 3100 : id === 'bill-all-seeing-eye' ? 1800 : 700);
+    await settings.waitForTimeout(id === 'bill-power' ? 3100 : id === 'bill-knock' ? 3500 : 1800);
     assert.ok(await canvas.evaluate(el => el.toDataURL()) !== first, id + ' stalled');
     await gallery.locator('#avatar-gallery-play').click();
     console.log('PASS Bill gallery', id);

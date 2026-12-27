@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import config from '../bill-cipher.visuals.json' with { type: 'json' };
+import { drawScene, toolsFor } from './bill-idle-scenes.mjs';
 
 const idle = config.idle;
 const brickColor = '#eac033';
-const clips = ['caneDance', 'caneHover', 'allSeeingEye'];
+const clips = Object.keys(idle).filter(id => id !== 'power' && idle[id]?.poses);
 export const idleDuration = clip => idle[clip].durationMs;
 
 // The gallery may repeat a clip. Shuffle once per cycle, never per paint.
@@ -90,14 +91,16 @@ export function createBillIdle(random = Math.random) {
 }
 
 export function paintBillIdle(ctx, image, { clip, time, picture }, size) {
-  const phase = Math.max(0, Math.min(1, time / idleDuration(clip)));
+  const duration = idleDuration(clip);
+  const seconds = Math.max(0, Math.min(duration, time)) / 1000;
   ctx.save();
   try {
     ctx.scale(size / 600, size / 600);
-    if (clip === 'power') drawPower(ctx, image, phase * 8);
-    else if (clip === 'caneHover') drawHover(ctx, image, phase * 7);
-    else if (clip === 'allSeeingEye') drawEye(ctx, image, phase * 5, picture);
-    else drawDance(ctx, image, phase * 6.5);
+    if (clip === 'power') drawPower(ctx, image, seconds);
+    else if (clip === 'caneHover') drawHover(ctx, image, seconds);
+    else if (clip === 'allSeeingEye') drawEye(ctx, image, seconds, picture);
+    else if (clip === 'caneDance') drawDance(ctx, image, seconds);
+    else drawScene(ctx, image, clip, seconds, duration / 1000);
   } finally {
     ctx.restore();
   }
@@ -115,42 +118,6 @@ const mix = (a, b, t) => a + (b - a) * t,
   S = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t)),
   r = (x, a, b) => S((x - a) / (b - a)),
   win = (x, a, b, d, e) => r(x, a, b) - r(x, d, e);
-
-function toolsFor(c) {
-  const dot = (x, y, w, h, col) => {
-    c.fillStyle = col;
-    c.beginPath();
-    c.ellipse(x, y, w, h, 0, 0, T);
-    c.fill();
-  };
-  function stroke(fn, w = 11, col = '#100e0b', glow = true) {
-    c.beginPath();
-    fn();
-    c.lineWidth = w;
-    c.lineCap = c.lineJoin = 'round';
-    if (glow) {
-      c.strokeStyle = '#ffec9770';
-      c.shadowColor = '#ffe892';
-      c.shadowBlur = 6;
-      c.lineWidth = w + 2;
-      c.stroke();
-      c.shadowBlur = 0;
-    }
-    c.strokeStyle = col;
-    c.lineWidth = w;
-    c.stroke();
-  }
-  const line = (x, y, X, Y, w, col, glow) => stroke(() => {
-    c.moveTo(x, y);
-    c.lineTo(X, Y);
-  }, w, col, glow);
-  function path(p, w = 11, col = '#0c090b', glow = true) {
-    stroke(() => {
-      for (let a of p) c.lineTo(...a);
-    }, w, col, glow);
-  }
-  return { dot, stroke, line, path };
-}
 
 function drawOpenHand(c, shoulder, elbow, wrist, palmAngle, co) {
   function outlineArm(glow) {
@@ -1003,7 +970,7 @@ function drawPower(c, img, t) {
   c.save();
   c.translate(0, top - 3);
   c.scale(1 - .55 * q, 1 - .55 * q);
-  let z = img.width / 540;
+  const z = (img.naturalWidth || img.width) / 540;
   c.drawImage(img, 227 * z, 56 * z, 93 * z, 123 * z, -47, -123, 93, 123);
   c.restore();
   let ink = win(t, .92, 1.96, 6.04, 7.08);
