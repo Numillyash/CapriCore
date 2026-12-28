@@ -1,10 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import { openCharacterStore } from './store.mjs';
 import catalog from '../../../config/tts-catalog.json' with { type: 'json' };
 
 const multilingual = catalog.models.find(({ id }) => id === 'chatterbox-multilingual-v3');
+export const billProfileDir = 'data/voices/bill-cipher/ru';
+export const billModel = { ...multilingual, voiceIdentity: 'bill-reference', languages: ['ru'] };
+
+export function billProfile(root) {
+  const folder = path.resolve(root, billProfileDir);
+  const read = (file, max) => {
+    const location = path.join(folder, file);
+    const stat = lstatSync(location);
+    if (!stat.isFile() || stat.nlink !== 1 || !stat.size || stat.size > max ||
+        realpathSync(location) !== path.join(realpathSync(root), billProfileDir, file))
+      throw Error('Invalid local Bill voice file.');
+    return readFileSync(location);
+  };
+  const profile = JSON.parse(read('voice-profile.json', 4096));
+  const ref = profile.references?.neutral;
+  if (profile.id !== 'bill-cipher-ru' || profile.language !== 'ru' || profile.engine !== billModel.id ||
+      ref?.file !== 'reference.wav' || createHash('sha256').update(read('reference.wav', 1440044))
+        .digest('hex') !== ref.sha256) throw Error('Invalid local Bill voice reference.');
+  return profile;
+}
+
 export const JOHNNY_STOCK_VOICE = {
   ...multilingual,
   name: 'Chatterbox Multilingual v3 · Standard',
@@ -41,6 +63,16 @@ export function characterVoiceBinding(
 ) {
   const store = openCharacterStore(root);
   const active = store.snapshot().active;
+  if (active?.characterId === 'bill-cipher') {
+    if (language !== 'ru' || modelId !== billModel.id) throw Error('Bill requires Russian Chatterbox.');
+    const ref = billProfile(root).references.neutral.sha256;
+    const key = createHash('sha256').update(JSON.stringify([
+      'bill-cipher', active.revision, language, billModel.id, device, ref,
+    ])).digest('hex');
+    return { model: billModel, key, profileDir: billProfileDir, environment: {
+      CAPRI_TTS_CHARACTER: 'bill-cipher', CAPRI_CHARACTER_VOICE_BINDING: key, CAPRI_BILL_REFERENCE: ref,
+    } };
+  }
   if (active?.characterId === 'johnny') {
     const model = johnnyVoiceModel(language, modelId);
     if (!model) throw new Error('This character has no installed voice for this language.');

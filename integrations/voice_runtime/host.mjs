@@ -26,7 +26,7 @@ import { voiceDeviceLaunch } from '../../packages/runtime/src/hardware/model-dev
 import { readModelDevices } from '../../packages/runtime/src/model-device-settings.mjs';
 import { settings } from '../../packages/runtime/src/config/settings.mjs';
 import { voiceWorkerEnvironment } from './environment.mjs';
-import { characterVoiceBinding } from '../../packages/characters/src/voice-binding.mjs';
+import { billModel, characterVoiceBinding } from '../../packages/characters/src/voice-binding.mjs';
 import { openCharacterStore } from '../../packages/characters/src/store.mjs';
 
 export function companionVoiceSettings() {
@@ -63,6 +63,7 @@ export async function startCompanionVoice({ language = 'en', signal, modelId } =
   const activeCharacter = openCharacterStore(root).snapshot().active?.characterId;
   const preferred = modelId
     ? { id: modelId, backend: 'chatterbox-turbo' }
+    : activeCharacter === 'bill-cipher' ? billModel
     : activeCharacter === 'johnny'
       ? selectedJohnnyVoiceModel(root, language)
       : selectedVoiceModel(root, language);

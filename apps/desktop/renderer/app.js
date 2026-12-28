@@ -4756,8 +4756,8 @@ function setCharacterIdentity(snapshot) {
   languagePanel.characterId = snapshot.characters?.active?.characterId ?? 'capri';
   showClipping(snapshot.clipping);
   languagePanel.localVoiceLabel = (id) =>
-    bill && snapshot.speechPlatform === 'win32' && ['ru', 'en'].includes(id) &&
-    snapshot.speechAvailability?.[id] ? 'Bill Cipher · Windows SAPI' : '';
+    bill && snapshot.speechPlatform === 'win32' && id === 'ru' &&
+    snapshot.speechAvailability?.[id] ? 'Bill Cipher · Chatterbox Multilingual v3' : '';
   languagePanel.characterVoice = (id) =>
     snapshot.characters?.entries?.find((entry) => entry.id === languagePanel.characterId)
       ?.voices.find(({ language }) => language === id);

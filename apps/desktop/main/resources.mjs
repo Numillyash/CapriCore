@@ -4,6 +4,7 @@ import localeIndex from '../../shared/interface-locales.json' with { type: 'json
 import { loadStartupIntro } from '../startup-intro-assets.mjs';
 import { hangingCelAssetNames } from '../renderer/hanging-cels.mjs';
 import { gripArt } from '../renderer/music-grip-art.mjs';
+import { billEffects, localBillEffect } from '../bill-voice.mjs';
 import { interfaceSounds } from '../renderer/interface-sounds.mjs';
 import { characterCatalog } from '../../../packages/characters/src/catalog.mjs';
 const rendererFiles = [
@@ -273,6 +274,7 @@ export function createDesktopResources({
   catalog,
   spriteFile,
   avatarRoot = root,
+  characterId, billAudioRoot = root,
   characterRig = 'capri',
   startupIntro = loadStartupIntro(root),
 }) {
@@ -288,6 +290,12 @@ export function createDesktopResources({
       type: 'image/webp',
       asyncRead: true,
     });
+  }
+  if (characterId === 'bill-cipher') {
+    for (const name of billEffects) {
+      const file = localBillEffect(billAudioRoot, name);
+      if (file) resources.set('/ui-sounds/bill-' + name + '.wav', { file, type: 'audio/wav', asyncRead: true });
+    }
   }
   for (const name of interfaceSounds)
     resources.set('/ui-sounds/' + name + '.wav', {

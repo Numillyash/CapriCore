@@ -13,6 +13,10 @@ def selected_voice(language, root=ROOT, *, character_id='capri', validate_turbo=
         if language != 'en':
             raise ValueError('Turbo validation requires English')
         selected = 'chatterbox-turbo'
+    elif character_id == 'bill-cipher':
+        if language != 'ru' or stock_voice:
+            raise ValueError('Bill requires a Russian reference')
+        selected = 'chatterbox-multilingual-v3'
     elif character_id == 'johnny':
         # A character's bound voice has its own backend. The shared Capri
         # preference must never change Johnny's model or device preflight.

@@ -328,7 +328,7 @@ export class VoiceService {
         this.emit({
           type: 'voice.error',
           message:
-            this.external?.config.enabled || ['espeak-ng', 'bill-sapi'].includes(adapter?.backend)
+            this.external?.config.enabled || adapter?.backend === 'espeak-ng'
               ? error.message
               : error.message.includes('Multilingual voice')
                 ? error.message

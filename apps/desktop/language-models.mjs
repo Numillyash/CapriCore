@@ -10,6 +10,7 @@ import candidates from '../../config/multilingual-candidates.json' with { type: 
 import multilingual from '../../config/multilingual-runtime.json' with { type: 'json' };
 import { LANGUAGE_PACKS } from './renderer/language-settings.mjs';
 import {
+  billModel, billProfile, billProfileDir,
   characterVoiceRemoved,
   installedCharacterVoice,
   johnnyVoiceModel,
@@ -40,8 +41,11 @@ export function speechModelsInstalled(
     return false;
   try {
     const johnny = characterId === 'johnny';
-    if (!johnny && characterId !== 'capri') return false;
-    const model = johnny
+    const bill = characterId === 'bill-cipher';
+    if (!johnny && !bill && characterId !== 'capri') return false;
+    if (bill && (language !== 'ru' || (modelId && modelId !== billModel.id))) return false;
+    if (bill) billProfile(root);
+    const model = bill ? billModel : johnny
       ? modelId === undefined
         ? selectedJohnnyVoiceModel(root, language)
         : johnnyVoiceModel(language, modelId)
@@ -59,12 +63,12 @@ export function speechModelsInstalled(
             return info.isFile() && info.size === bytes;
           }),
         );
-    const folder = johnny
+    const folder = bill ? path.resolve(root, billProfileDir) : johnny
       ? installedCharacterVoice(root, `johnny-${language}-v1`, { verifyBytes: false })?.root
       : companionProfileDirectory(root);
     if (!folder) return false;
     if (
-      !johnny &&
+      !johnny && !bill &&
       characterVoiceRemoved(root, model.id) &&
       (model.id !== 'chatterbox-turbo' || !path.basename(folder).startsWith('capri-trained-'))
     )

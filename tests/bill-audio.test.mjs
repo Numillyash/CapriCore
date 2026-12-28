@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BillVoice, billSpeechPcm, billSystemVoice } from '../apps/desktop/bill-voice.mjs';
-import { VoiceService } from '../apps/desktop/voice-service.mjs';
 import { billCueSamples, playCharacterTeleport } from '../apps/desktop/renderer/avatar-teleport-sound.mjs';
 import config from '../apps/desktop/bill-cipher.visuals.json' with { type: 'json' };
 
@@ -36,59 +34,75 @@ test('Bill respects muted teleport and schedules a single Spark with cleanup', (
   assert.deepEqual(events, [23040, 3.507, 'disconnect', 'done']);
 });
 
-test('System voice stays scoped to Bill and supports cancellation', async () => {
-  assert.equal(billSystemVoice('capri', 'ru'), false);
-  assert.equal(billSystemVoice('bill-cipher', 'off'), false);
-  const voice = new BillVoice((language, text, signal) =>
-    new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
-  assert.equal(voice.forLanguage('de'), null);
-  const pending = assert.rejects(voice.forLanguage('ru').synthesize({ text: 'Привет!' }), { name: 'AbortError' });
-  await voice.cancel();
-  await pending;
-  assert.equal(voice.pending.size, 0);
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { billProfileDir, characterVoiceBinding } from '../packages/characters/src/voice-binding.mjs';
+import { openCharacterStore } from '../packages/characters/src/store.mjs';
+import { hasCharacterArtSource } from '../packages/characters/src/sources.mjs';
+import { CharacterManager } from '../apps/desktop/main/character-manager.mjs';
+import { localBillEffect } from '../apps/desktop/bill-voice.mjs';
+
+test('Bill requires an isolated, verified reference and never selects a Capri adapter', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'bill-voice-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const sourceRoot = path.resolve(import.meta.dirname, '..');
+  const manager = new CharacterManager({ store: openCharacterStore(root), sourceRoot,
+    hasLocalSource: target => hasCharacterArtSource(sourceRoot, target.characterId) });
+  await manager.request({ characterId: 'bill-cipher', revision: '0.1.1', action: 'install',
+    confirmed: true, activate: true });
+  const dir = path.join(root, billProfileDir);
+  mkdirSync(dir, { recursive: true });
+  const args = { language: 'ru', modelId: 'chatterbox-multilingual-v3', device: 'cpu' };
+  const bind = () => characterVoiceBinding(root, args);
+  assert.throws(bind);
+  const clip = Buffer.alloc(24000 * 2 * 4 + 44);
+  clip.write('RIFF');
+  clip.write('WAVEfmt ', 8);
+  clip.writeUInt16LE(1, 20);
+  clip.writeUInt16LE(1, 22);
+  clip.writeUInt32LE(24000, 24);
+  clip.writeUInt16LE(16, 34);
+  const write = () => {
+    const sha256 = createHash('sha256').update(clip).digest('hex');
+    writeFileSync(path.join(dir, 'reference.wav'), clip);
+    writeFileSync(path.join(dir, 'voice-profile.json'), JSON.stringify({
+      id: 'bill-cipher-ru', language: 'ru', engine: args.modelId,
+      references: { neutral: { file: 'reference.wav', sha256 } },
+    }));
+  };
+  write();
+  const first = bind();
+  assert.equal(first.environment.CAPRI_TTS_CHARACTER, 'bill-cipher');
+  assert.equal(first.profileDir, billProfileDir);
+  assert.equal(first.model.backend, 'chatterbox-multilingual-v3');
+  assert.throws(() => characterVoiceBinding(root, { ...args, language: 'en' }));
+  assert.throws(() => characterVoiceBinding(root, { ...args, modelId: 'chatterbox-turbo' }));
+  appendFileSync(path.join(dir, 'reference.wav'), 'tampered');
+  assert.throws(bind);
+  clip[500] = 50;
+  write();
+  assert.notEqual(first.key, bind().key);
+  const effects = path.resolve(dir, '../effects');
+  mkdirSync(effects);
+  writeFileSync(path.join(effects, 'rift.wav'), clip);
+  assert.equal(localBillEffect(root, 'rift'), path.join(effects, 'rift.wav'));
+  assert.equal(localBillEffect(root, '../ru/reference'), null);
+  assert.equal(localBillEffect(root, 'wake'), null);
 });
 
-test('Bill speech adds a delayed double, keeps silence and rejects malformed PCM', () => {
-  const bytes = Buffer.alloc(4800);
-  assert.equal(billSpeechPcm(bytes).some(Boolean), false);
-  bytes.writeInt16LE(32000);
-  const pcm = billSpeechPcm(bytes);
-  assert.ok(pcm.readFloatLE() > .5);
-  assert.ok(pcm.subarray(400 * 4, 800 * 4).some(Boolean));
-  assert.throws(() => billSpeechPcm(Buffer.alloc(3)));
-});
-
-for (const [language, text] of [['ru', 'Привет, смертный!'], ['en', 'Greetings, human!']]) {
-  test('Bill voice preview reaches the desktop PCM player in ' + language, async () => {
-    const voice = new BillVoice(async (id, sentence) => {
-      assert.equal(id, language);
-      return sentence ? Buffer.alloc(24000, 45) : Buffer.alloc(0);
-    });
-    const events = [];
-    const service = new VoiceService({
-      url: 'http://127.0.0.1', language, native: id => voice.forLanguage(id),
-      emit: event => events.push(event),
-    });
-    await service.prepareLanguage();
-    assert.equal(service.ready, true);
-    service.preview('test', text);
-    await new Promise(resolve => setImmediate(resolve));
-    const packet = events.find(e => e.type === 'voice.audio');
-    assert.equal(packet?.sampleRate, 24000);
-    assert.equal(packet.pcm.byteLength, 48000);
-    service.close();
+test('Local rift takes priority over synthetic audio', async t => {
+  const urls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    urls.push(url);
+    return new Response(new Uint8Array([1]));
   });
-}
-
-test('Missing Russian SAPI voice reports a useful error without claiming readiness', async () => {
-  const voice = new BillVoice(async () => { throw Object.assign(Error(), { code: 23 }); });
-  const errors = [];
-  const service = new VoiceService({
-    url: 'http://127.0.0.1', language: 'ru', native: id => voice.forLanguage(id),
-    emit: event => { if (event.type === 'voice.error') errors.push(event.message); },
-  });
-  await service.prepareLanguage();
-  assert.equal(service.ready, false);
-  assert.match(errors[0], /Windows SAPI/);
-  service.close();
+  const decoded = {};
+  const node = { connect: x => x, start() {} };
+  const ctx = { currentTime: 0, decodeAudioData: async () => decoded,
+    createBufferSource: () => node, createGain: () => ({ connect() {}, gain: {} }) };
+  await playCharacterTeleport(ctx, 'bill-cipher', 'spark');
+  assert.deepEqual(urls, ['/ui-sounds/bill-rift.wav']);
+  assert.equal(node.buffer, decoded);
 });

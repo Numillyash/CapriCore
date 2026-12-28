@@ -127,7 +127,36 @@ export function billCueSamples(name, rate, strength = 1) {
   return out;
 }
 
+const localCues = new WeakMap();
+function localCue(context, name) {
+  let cache = localCues.get(context);
+  if (!cache) { cache = new Map(); localCues.set(context, cache); }
+  if (!cache.has(name)) cache.set(name, fetch('/ui-sounds/bill-' + name + '.wav')
+    .then(response => response.ok ? response.arrayBuffer() : null)
+    .then(bytes => bytes ? context.decodeAudioData(bytes) : null)
+    .catch(() => null));
+  return cache.get(name);
+}
+
 export function playBillCue(context, name, strength = 1, delay = 0, onEnd) {
+  if (!context || context.state === 'closed' || !billCues.has(name) || !(strength > 0)) return;
+  if (!context.decodeAudioData) return syntheticCue(context, name, strength, delay, onEnd);
+  if (context.state === 'suspended') void context.resume().catch(() => {});
+  const at = context.currentTime + delay;
+  return localCue(context, name).then(buffer => {
+    if (context.state === 'closed') return;
+    if (!buffer) return syntheticCue(context, name, strength, Math.max(0, at - context.currentTime), onEnd);
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = Math.min(1, strength) * (name === 'rift' ? .48 : .22);
+    source.buffer = buffer;
+    source.connect(gain).connect(context.destination);
+    source.onended = () => { source.disconnect(); gain.disconnect(); onEnd?.(); };
+    source.start(Math.max(context.currentTime, at));
+  });
+}
+
+function syntheticCue(context, name, strength, delay, onEnd) {
   if (!context || context.state === 'closed') return;
   const samples = billCueSamples(name, context.sampleRate, strength);
   if (!samples) return;

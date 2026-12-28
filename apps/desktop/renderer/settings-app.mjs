@@ -659,8 +659,8 @@ function preferredVoiceSource() {
 }
 language.localVoiceLabel = (id) => {
   if (language.characterId === 'bill-cipher' && language.platform === 'win32' &&
-      ['ru', 'en'].includes(id) && language.speechAvailability?.[id])
-    return ui.language?.startsWith('ru') ? 'Билл Шифр · Windows SAPI' : 'Bill Cipher · Windows SAPI';
+      id === 'ru' && language.speechAvailability?.[id])
+    return ui.language?.startsWith('ru') ? 'Билл Шифр · Chatterbox Multilingual v3' : 'Bill Cipher · Chatterbox Multilingual v3';
   const catalog = models.voices.value;
   if (!catalog || catalog.characterId !== language.characterId) return '';
   const choices = catalog.models.filter((m) => m.installed && m.languages.includes(id));

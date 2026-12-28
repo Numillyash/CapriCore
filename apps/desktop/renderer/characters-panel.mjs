@@ -427,7 +427,9 @@ export class CharactersPanel {
     children.push(voiceTitle);
     if (!voices.length) {
       const fallback = element('p', 'settings-help');
-      fallback.textContent = [this.ui.text('Local'), this.ui.text('Not installed')].join(' · ');
+      fallback.textContent = entry.id === 'bill-cipher'
+        ? 'Chatterbox Multilingual v3 · RU · ' + this.ui.text('Spoken replies')
+        : [this.ui.text('Local'), this.ui.text('Not installed')].join(' · ');
       children.push(fallback);
     } else {
       const list = element('ul', 'character-voices');

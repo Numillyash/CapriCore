@@ -256,7 +256,7 @@ import {
   voiceBackendChanged,
 } from './voice-catalog-service.mjs';
 import { BREEZE_LICENSE_URL, BreezeVoice } from './breeze-voice.mjs';
-import { BillVoice, billSystemVoice } from './bill-voice.mjs';
+import { billProfile } from '../../packages/characters/src/voice-binding.mjs';
 import { LinuxSystemVoice, linuxSystemVoiceExecutable } from './linux-system-voice.mjs';
 import { ModelDeviceService } from './model-device-service.mjs';
 import { VoiceTrainingService } from './voice-training-service.mjs';
@@ -1255,6 +1255,7 @@ async function initializeDesktop() {
   const makeDesktopResources = () =>
     createDesktopResources({
       root: resourceRoot,
+      billAudioRoot: characterRoot,
       avatarRoot: installedAvatar.artRoot,
       characterId: activeCharacter?.characterId,
       revision: activeCharacter?.revision,
@@ -2393,7 +2394,6 @@ async function initializeDesktop() {
   }
   let voiceAvailable, voiceAllowed;
   function systemVoiceSelected(language) {
-    if (billSystemVoice(profile.characterId, language)) return true;
     return (
       process.platform === 'linux' &&
       !!profile.characterId &&
@@ -2462,13 +2462,11 @@ async function initializeDesktop() {
     return speechModelsInstalled(voiceCatalog.root, language);
   }
   const breezeVoice = new BreezeVoice({ root });
-  const billVoice = new BillVoice();
   const linuxSystemVoice = new LinuxSystemVoice();
-  const stopNativeVoice = () => Promise.all([breezeVoice.cancel(), linuxSystemVoice.cancel(), billVoice.cancel()]);
+  const stopNativeVoice = () => Promise.all([breezeVoice.cancel(), linuxSystemVoice.cancel()]);
   const nativeVoice = (language) => {
     if (language === 'off') return null;
     try {
-      if (billSystemVoice(profile.characterId, language)) return billVoice.forLanguage(language);
       if (systemVoiceSelected(language)) return linuxSystemVoice.forLanguage(language);
       if (profile.characterId !== 'capri') return null;
       const { backend } = selectedVoiceModel(voiceCatalog.root, language, root);
@@ -2486,6 +2484,8 @@ async function initializeDesktop() {
         ? NON_WINDOWS_SPEECH_SETUP
         : johnnyVoiceSetup(language)
           ? 'Voice unavailable'
+          : profile.characterId === 'bill-cipher' && language === 'ru'
+            ? 'Для Билла установите Chatterbox Multilingual v3 и импортируйте русский образец речи.'
           : profile.characterId !== 'capri'
             ? 'Choose a Voice API or use text replies for this character.'
             : language === 'en'
@@ -3690,7 +3690,8 @@ async function initializeDesktop() {
             if (options.grants.includes('settings') && voiceAvailable && !externalTts.config.enabled &&
                 resolved.speech !== 'off' && !systemVoiceSelected(resolved.speech)) {
               try {
-                speechModel = selected.characterId === 'johnny'
+                speechModel = selected.characterId === 'bill-cipher' ? 'Bill Cipher · Chatterbox Multilingual v3'
+                  : selected.characterId === 'johnny'
                   ? selectedJohnnyVoiceModel(characterRoot, resolved.speech)?.name
                   : selectedVoiceModel(voiceCatalog.root, resolved.speech, root).name;
               } catch {
@@ -11518,6 +11519,10 @@ async function initializeDesktop() {
         if (externalTts.config.enabled) return JSON.stringify(externalTts.config);
         const adapter = nativeVoice(voice.language);
         if (adapter) return adapter.identity();
+        if (profile.characterId === 'bill-cipher') {
+          try { return 'bill-ru:' + billProfile(characterRoot).references.neutral.sha256; }
+          catch { return 'bill-ru:unavailable'; }
+        }
         const config = companionVoiceSettings();
         try {
           return (

@@ -39,18 +39,28 @@ def settings():
     configured_threads = value['cpuThreads']
     value["cpuThreads"] = max(1, min(configured_threads, os.cpu_count() or 1, int(os.environ.get("CAPRI_CPU_THREADS", "16"))))
     character = os.environ.get('CAPRI_TTS_CHARACTER', 'capri')
-    if character not in {'capri', 'johnny'}:
+    if character not in {'capri', 'johnny', 'bill-cipher'}:
         raise ValueError('Unknown voice character')
     value['characterId'] = character
     stock_voice = character == 'johnny' and os.environ.get('CAPRI_JOHNNY_MULTILINGUAL') == '1'
     if stock_voice:
         value['stockVoice'] = True
-    english = character_voice_directory(ROOT, f'{character}-en-v1', os.environ)
-    russian = character_voice_directory(ROOT, f'{character}-ru-v1', os.environ)
+    bill = character == 'bill-cipher'
+    english = None if bill else character_voice_directory(ROOT, f'{character}-en-v1', os.environ)
+    russian = None if bill else character_voice_directory(ROOT, f'{character}-ru-v1', os.environ)
     value['characterRussianVoice'] = russian
     if stock_voice:
         if english or russian:
             raise ValueError('The standard multilingual voice cannot load a character voice pack')
+    elif bill:
+        folder = inside(ROOT, 'data/voices/bill-cipher/ru')
+        profile = json.loads((folder / 'voice-profile.json').read_text(encoding='utf-8'))
+        ref = profile['references']['neutral']
+        if (profile['id'] != 'bill-cipher-ru' or ref['file'] != 'reference.wav'
+                or ref['sha256'] != os.environ.get('CAPRI_BILL_REFERENCE')
+                or digest(inside(folder, 'reference.wav')) != ref['sha256']):
+            raise ValueError('Bill voice reference changed during startup')
+        value['profilePath'] = folder
     elif character == 'johnny':
         if bool(english) == bool(russian):
             raise ValueError('A single installed Johnny voice is required')
