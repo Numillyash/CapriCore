@@ -140,30 +140,62 @@ try {
   assert.equal(await poster.evaluate(img => img.style.filter), '');
   console.log('PASS Settings guide, gallery thumbnail and full pose');
   await gallery.locator('[data-gallery-category="animations"]').click();
-  for (const id of [
-    'bill-cane-dance',
-    'bill-cane-hover',
-    'bill-all-seeing-eye',
-    'bill-tip-hat',
-    'bill-power',
-    'bill-juggle',
-    'bill-laugh',
-    'bill-ponder',
-    'bill-knock',
-    'bill-recline',
-  ]) {
-    await gallery.locator('[data-gallery-item="' + id + '"]').click();
-    if (await settings.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-      console.log('SKIP', id, '(system reduced motion)');
-      continue;
+  const idleKey = 'capri.bill.allowReducedIdle.v1';
+  const previous = await settings.evaluate(key => localStorage.getItem(key), idleKey);
+  const toggle = gallery.locator('#bill-reduced-idle');
+  const play = gallery.locator('#avatar-gallery-play');
+  try {
+    await settings.evaluate(key => localStorage.removeItem(key), idleKey);
+    await settings.emulateMedia({ reducedMotion: 'no-preference' });
+    await toggle.waitFor({ state: 'hidden' });
+    for (const id of [
+      'bill-cane-dance',
+      'bill-cane-hover',
+      'bill-all-seeing-eye',
+      'bill-tip-hat',
+      'bill-power',
+      'bill-juggle',
+      'bill-laugh',
+      'bill-ponder',
+      'bill-knock',
+      'bill-recline',
+    ]) {
+      await gallery.locator('[data-gallery-item="' + id + '"]').click();
+      const canvas = gallery.locator('.avatar-gallery-canvas');
+      await canvas.waitFor({ state: 'visible', timeout: 5000 });
+      const first = await canvas.evaluate(el => el.toDataURL());
+      await settings.waitForTimeout(id === 'bill-power' ? 3100 : id === 'bill-knock' ? 3500 : 1800);
+      assert.ok(await canvas.evaluate(el => el.toDataURL()) !== first, id + ' stalled');
+      await gallery.locator('#avatar-gallery-play').click();
+      console.log('PASS Bill gallery', id);
     }
+    await settings.emulateMedia({ reducedMotion: 'reduce' });
+    await toggle.waitFor({ state: 'visible', timeout: 5000 });
+    await gallery.locator('[data-gallery-item="bill-all-seeing-eye"]').click();
     const canvas = gallery.locator('.avatar-gallery-canvas');
+    assert.equal(await canvas.isVisible(), false);
+    assert.equal(await play.isEnabled(), true);
+    await play.click();
     await canvas.waitFor({ state: 'visible', timeout: 5000 });
     const first = await canvas.evaluate(el => el.toDataURL());
-    await settings.waitForTimeout(id === 'bill-power' ? 3100 : id === 'bill-knock' ? 3500 : 1800);
-    assert.ok(await canvas.evaluate(el => el.toDataURL()) !== first, id + ' stalled');
-    await gallery.locator('#avatar-gallery-play').click();
-    console.log('PASS Bill gallery', id);
+    await settings.waitForTimeout(1400);
+    assert.ok(await canvas.evaluate(el => el.toDataURL()) !== first, 'Reduced motion preview stalled');
+    await play.click();
+    assert.equal(await toggle.isChecked(), false);
+    await toggle.check();
+    await page.waitForFunction(key => localStorage.getItem(key) === '1', idleKey, { timeout: 5000 });
+    await gallery.locator('[data-gallery-item="bill-laugh"]').click();
+    await canvas.waitFor({ state: 'visible', timeout: 5000 });
+    await play.click();
+    await toggle.uncheck();
+    await page.waitForFunction(key => localStorage.getItem(key) === null, idleKey, { timeout: 5000 });
+    console.log('PASS Bill reduced motion manual playback and shared idle preference');
+  } finally {
+    await settings.evaluate(([key, value]) => {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }, [idleKey, previous]);
+    await settings.emulateMedia({ reducedMotion: null });
   }
   await settings.locator('[data-section="appearance"]').click();
   const manual = settings.locator('#bill-preview[open]');

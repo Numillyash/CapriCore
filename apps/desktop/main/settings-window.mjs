@@ -113,6 +113,7 @@ export class SettingsWindow {
     const view = this.window;
     return {
       exists: Boolean(view),
+      ...(this.lastFailure && { lastFailure: this.lastFailure }),
       requested: this.requested,
       ready: this.ready,
       painted: this.painted,
@@ -504,6 +505,7 @@ export class SettingsWindow {
     this.present();
   }
   rendererStopped(view, { reason, exitCode }) {
+    this.lastFailure = { atMs: Date.now(), processReason: reason, exitCode };
     const requested = this.requested;
     const section = this.contentReady ? null : this.section;
     const focus = this.contentReady ? null : this.focusTarget;

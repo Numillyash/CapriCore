@@ -41,7 +41,7 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { ReplyPages } from './reply-pages.mjs';
 import { createBillIdle, paintBillIdle } from './bill-idle.mjs';
 import { billPreviewBurst, billMotionAllowed, billArmMask, billRageArt, billMood, billGlitchMood, billGlitchSequence, drawBillLid, billFeatures, billFracture, billBurst, billFrame, billStep } from './bill-visuals.mjs';
-import { billArt, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
+import { billArt, billIdleAllowed, billBadgeY, billEye, billPoseFilter, billSeat, billSeatScale } from '../bill-layout.mjs';
 import { detachedReplyLayout } from './detached-reply-layout.mjs';
 import { replyBubbleOutline } from './reply-bubble-outline.mjs';
 import { AvatarMouthLayer, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
@@ -769,7 +769,7 @@ function scheduleBillIdle(url) {
   if (!billArt(url) || frameIdFor(url) !== 'neutral') return;
   const tick = () => {
     if (url !== parkedImage.src || !parkedImage.isConnected) return stopBillDance();
-    const available = !document.hidden && !parked.hidden && !motionPreference.matches &&
+    const available = !document.hidden && !parked.hidden && billIdleAllowed(motionPreference.matches) &&
       document.body.dataset.presentation !== 'dialogue' && !sleeping && !meshSpeaking &&
       meshMode === 'idle' && !flight && !prepared && !musicDragging && !musicAnimationReady(music) &&
       !surface.active && !wave.image && !pat.expression && !tapReaction.active &&

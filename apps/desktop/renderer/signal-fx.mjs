@@ -256,7 +256,7 @@ export class SignalFX {
     if (
       !changed &&
       !this.dirty &&
-      (reduced && !characterOnly
+      (reduced && !characterOnly && !this.allowCharacterIdle?.()
         ? snapshot.state !== 'speaking' || now - this.lastDraw < 1000 / 12
         : !moving && now - this.lastDraw < 1000 / (snapshot.expanded ? 30 : 24))
     )

@@ -807,3 +807,54 @@ test('All regular Bill clips release the surface when interrupted and wait befor
     }
   }
 });
+
+test('Bill manual idle playback stays available without background or glitch consent', async t => {
+  const { AvatarGallery } = await import('../apps/desktop/renderer/avatar-gallery.mjs');
+  const { billIdleAllowed, billIdleKey } = await import('../apps/desktop/bill-layout.mjs');
+  const gallery = Object.assign(Object.create(AvatarGallery.prototype), {
+    active: true, visible: true, entry: { kind: 'bill-idle' }, motion: { matches: true },
+  });
+  const doc = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => {
+    if (doc) Object.defineProperty(globalThis, 'document', doc);
+    else delete globalThis.document;
+    if (storage) Object.defineProperty(globalThis, 'localStorage', storage);
+    else delete globalThis.localStorage;
+  });
+  globalThis.document = { hidden: false };
+  const keys = new Set();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => keys.has(key) ? '1' : null,
+  } });
+  assert.equal(gallery.canPlay(), true);
+  assert.equal(billIdleAllowed(true), false);
+  keys.add('capri.bill.allowReducedGlitches.v1');
+  assert.equal(billIdleAllowed(true), false);
+  keys.clear();
+  keys.add(billIdleKey);
+  assert.equal(billIdleAllowed(true), true);
+  assert.equal(billMotionAllowed(true), false);
+  document.hidden = true;
+  assert.equal(gallery.canPlay(), false);
+  document.hidden = false;
+  gallery.entry.kind = 'wave';
+  assert.equal(gallery.canPlay(), false);
+  gallery.entry.kind = 'bill-idle';
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('blocked'); } });
+  assert.equal(billIdleAllowed(true), false);
+  assert.equal(billIdleAllowed(false), true);
+  assert.equal(gallery.canPlay(), true);
+});
+
+test('Settings retains the last renderer exit in diagnostics after the view is destroyed', async () => {
+  const { SettingsWindow } = await import('../apps/desktop/main/settings-window.mjs');
+  const host = Object.assign(Object.create(SettingsWindow.prototype), {
+    requested: false, onError() {}, rememberPlacement() {}, destroy() { this.view = null; },
+  });
+  host.rendererStopped({}, { reason: 'crashed', exitCode: 42 });
+  const { lastFailure } = host.snapshot();
+  assert.equal(lastFailure.processReason, 'crashed');
+  assert.equal(lastFailure.exitCode, 42);
+  assert.ok(Number.isFinite(lastFailure.atMs));
+});

@@ -88,7 +88,7 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
-import { billArt, billName, billLabel } from '../bill-layout.mjs';
+import { billArt, billIdleAllowed, billIdleKey, billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
 import { playTeleportSound } from './avatar-teleport-sound.mjs';
@@ -4566,6 +4566,13 @@ signalFx = new SignalFX({
   onFrame: animateCharacter,
   text: signalLabel,
 });
+signalFx.allowCharacterIdle = () => billArt(elements.sprite.src) && billIdleAllowed(true);
+window.addEventListener('storage', ({ key }) => {
+  if (key === billIdleKey || key === null) {
+    billIdle?.reset();
+    signalFx.invalidate();
+  }
+});
 signalFx.allowCharacterGlitch = () =>
   billArt(elements.sprite.src) && billVisuals?.billMotionAllowed(true);
 signalFx.prepareCharacter = (reduced, visible) => {
@@ -4589,7 +4596,7 @@ signalFx.prepareCharacter = (reduced, visible) => {
   if (!frame) activeBillBurst = null;
   composeBill ??= billVisuals.billPortraitTexture();
   const idleTime = billIdle.sample(performance.now(), id,
-    !reduced && !document.hidden && meshDialogueMode() === 'idle' && !presence.interacting &&
+    billIdleAllowed(reduced) && !document.hidden && meshDialogueMode() === 'idle' && !presence.interacting &&
     !reaction && !headpat.expression && !billTouchReaction && !musicAnimationReady(musicState),
     Boolean(frame), billPowerAllowed);
   setBillTexture(composeBill(sprite, id, mood, frame, idleTime));

@@ -84,3 +84,11 @@ export function billBadgeY(top, scale, height, viewport) {
   const above = top + scale * 0.09 - height - 10;
   return above >= 8 ? above : Math.min(viewport - height - 8, top + scale * 0.91 + 10);
 }
+
+// A separate opt-in for automatic idle playback. Never inherit permission for flashes.
+export const billIdleKey = 'capri.bill.allowReducedIdle.v1';
+export function billIdleAllowed(reduced) {
+  if (!reduced) return true;
+  try { return localStorage.getItem(billIdleKey) === '1'; }
+  catch { return false; }
+}

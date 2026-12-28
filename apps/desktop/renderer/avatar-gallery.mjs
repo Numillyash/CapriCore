@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { drawSantaHat, santaPoster, SantaTexture, watchSantaHat } from './new-year/santa.mjs';
-import { billArt, billPoseFilter } from '../bill-layout.mjs';
+import { billArt, billIdleAllowed, billIdleKey, billPoseFilter } from '../bill-layout.mjs';
 import { avatarPoseSegments } from '../avatar-pose-motion.mjs';
 import { drawAvatarSway } from './avatar-sway-paint.mjs';
 import {
@@ -238,6 +238,18 @@ export class AvatarGallery {
     this.selection = new Map();
     this.libraryPreferences = new Map();
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
+    this.idleToggle = panel.querySelector('#bill-reduced-idle');
+    this.idleToggle.onchange = () => {
+      const enabled = this.idleToggle.checked;
+      try {
+        if (enabled) localStorage.setItem(billIdleKey, '1');
+        else localStorage.removeItem(billIdleKey);
+      } catch {
+        this.unavailable(this.ui.language?.startsWith('ru')
+          ? 'Не удалось сохранить настройку анимаций.' : 'Could not save animation preference.');
+      }
+      this.refreshControls();
+    };
     for (const button of this.categories)
       button.onclick = () => this.browse(button.dataset.galleryCategory);
     this.playButton.onclick = () => (this.run ? this.stop() : void this.play());
@@ -556,7 +568,8 @@ export class AvatarGallery {
       card.button.setAttribute('aria-pressed', String(card.entry === entry));
     this.translate();
     this.mesh?.drawNow();
-    if (play && entry?.kind) void this.play();
+    if (play && entry?.kind && (entry.kind !== 'bill-idle' || billIdleAllowed(this.motion.matches)))
+      void this.play();
   }
 
   title(value) {
@@ -579,6 +592,14 @@ export class AvatarGallery {
   }
 
   refreshControls() {
+    const showIdle = this.entry?.kind === 'bill-idle' && this.motion.matches;
+    this.idleToggle.parentElement.hidden = !showIdle;
+    if (showIdle) {
+      this.idleToggle.checked = billIdleAllowed(true);
+      this.idleToggle.nextElementSibling.textContent = this.ui.language?.startsWith('ru')
+        ? 'Разрешить фоновые IDLE Билла при уменьшении движения'
+        : 'Allow automatic Bill idles with reduced motion';
+    }
     this.playButton.hidden = !this.entry?.kind;
     this.loopButton.hidden = this.playButton.hidden;
     this.playButton.disabled = this.loopButton.disabled =
@@ -596,7 +617,9 @@ export class AvatarGallery {
   }
 
   canPlay() {
-    return this.active && this.visible && !document.hidden && !this.motion.matches;
+    // Explicit Play and Loop are independent of automatic idle permission.
+    return this.active && this.visible && !document.hidden &&
+      (!this.motion.matches || this.entry?.kind === 'bill-idle');
   }
 
   stop() {
