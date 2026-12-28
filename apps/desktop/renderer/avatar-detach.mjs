@@ -812,6 +812,9 @@ function clearFracture() {
   }
 }
 
+const billCues = typeof BroadcastChannel === 'undefined' ? null :
+  new BroadcastChannel('capri.bill.detachedCue.v1');
+window.addEventListener('pagehide', () => billCues?.close(), { once: true });
 function billGlitch({ timestamp, strength, billVariant, billOrder }) {
   if (!billVariant && (activeVariant || billIdle.playing)) return;
   if (billIdle.playing) stopBillDance();
@@ -833,6 +836,7 @@ function billGlitch({ timestamp, strength, billVariant, billOrder }) {
       return clearFracture();
     if (!activeVariant) {
       activeVariant = variant;
+      billCues?.postMessage({ variant, strength });
       billArmMask(parkedImage, variant === 'arms' && strength > .04, pose);
       alignBill(url);
     }

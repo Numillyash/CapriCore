@@ -92,3 +92,9 @@ export function billIdleAllowed(reduced) {
   try { return localStorage.getItem(billIdleKey) === '1'; }
   catch { return false; }
 }
+
+export const billSoundsKey = 'capri.bill.ambientSounds.v1';
+export function billSoundsEnabled() {
+  try { return localStorage.getItem(billSoundsKey) === '1'; }
+  catch { return false; }
+}

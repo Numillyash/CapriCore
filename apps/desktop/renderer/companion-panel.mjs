@@ -56,7 +56,8 @@ import {
   johnnyTeleportStage,
   prepareJohnnyTeleport,
 } from './johnny-teleport-motion.mjs';
-import { playTeleportSound } from './avatar-teleport-sound.mjs';
+import { billSoundsEnabled, billSoundsKey } from '../bill-layout.mjs';
+import { playCharacterTeleport } from './avatar-teleport-sound.mjs';
 import { playWakeChime, playWakeSample } from './wake-feedback.mjs';
 import { HOLIDAY_LIGHT_EFFECT_DEFAULTS } from './holiday-decor.mjs';
 
@@ -491,6 +492,7 @@ export class CompanionPanel {
           <label><input type="checkbox" id="companion-glitch-events">Glitch on speech and pose changes</label>
           <p class="settings-help">Visual glitches briefly split the colours of Capri and her interface borders together. Ambient bursts happen while she is visible; speech and pose changes can trigger stronger bursts. Events are spaced at least six seconds apart. Ordinary clicks do not trigger them. Zero intensity is visually off.</p>
           <p class="settings-help" id="glitch-motion-help">Reduced motion disables moving glitches.</p>
+          <label hidden data-untranslated><input type="checkbox" id="bill-ambient-sounds"><span></span></label>
           <div class="settings-actions"><button type="button" id="glitch-preview">Preview glitch</button></div>
           </section>
           <section class="settings-card" data-companion-group="Desktop roaming">
@@ -973,6 +975,12 @@ export class CompanionPanel {
       'companion-float-period',
     ])
       this.get(id).addEventListener('input', this.motionControls);
+    const ambient = this.get('bill-ambient-sounds');
+    ambient.onchange = () => {
+      try { localStorage.setItem(billSoundsKey, ambient.checked ? '1' : '0'); }
+      catch { ambient.checked = billSoundsEnabled(); onError(ui.language?.startsWith('ru')
+        ? 'Не удалось сохранить настройку звука.' : 'Could not save sound preference.'); }
+    };
     this.get('glitch-preview').onclick = () =>
       previewGlitch({
         glitchEnabled: this.get('companion-glitch-enabled').checked,
@@ -982,6 +990,10 @@ export class CompanionPanel {
       })
         .catch((error) => onError(error.message));
     const glitchControls = () => {
+      ambient.parentElement.hidden = this.characterId !== 'bill-cipher';
+      ambient.checked = billSoundsEnabled();
+      ambient.nextElementSibling.textContent = ui.language?.startsWith('ru')
+        ? 'Звуки глитчей и пробуждения Билла' : 'Bill glitch and wake sounds';
       const enabled = this.get('companion-glitch-enabled').checked;
       for (const id of [
         'companion-glitch-strength',
@@ -1609,7 +1621,7 @@ export class CompanionPanel {
       const delay = style === 'digital' && !reducedMotion
         ? teleportTravelMs * johnnyAssemblyStart / 1000
         : 0;
-      playTeleportSound(context, preset, delay, () => {
+      playCharacterTeleport(context, this.characterId, preset, delay, () => {
         if (this.teleportPreviewAudioContext === context) this.stopTeleportPreviewSound();
       });
     } catch (error) {
@@ -1976,6 +1988,7 @@ export class CompanionPanel {
   setCharacter(characterId) {
     if (this.characterId === characterId) return;
     this.characterId = characterId;
+    this.glitchControls();
     const johnny = characterId === 'johnny';
     this.get('johnny-desktop-size-control').hidden = !johnny;
     this.get('avatar-size-help').hidden = johnny;

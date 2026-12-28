@@ -92,3 +92,57 @@ export function playTeleportSound(context, preset, delay = 0, onEnd) {
   sweep.start(start);
   sweep.stop(start + duration);
 }
+
+// Bill's Spark uses the same output device and timing as the other travel presets.
+const billCues = new Map([
+  ['rift', [0.48, 180, 2360, 0.19]], ['wake', [0.62, 275, 840, 0.09]],
+  ['fracture', [0.14, 1710, 205, 0.08]], ['static', [0.12, 620, 95, 0.075]],
+  ['echo', [0.29, 450, 225, 0.07]], ['pixels', [0.16, 1200, 310, 0.065]],
+  ['spectrum', [0.35, 310, 980, 0.052]], ['arms', [0.34, 96, 330, 0.085]],
+  ['scan', [0.22, 1850, 410, 0.05]], ['cosmos', [0.46, 376, 91, 0.085]],
+  ['eyes', [0.25, 490, 920, 0.058]], ['cascade', [0.52, 1210, 100, 0.09]],
+]);
+
+export function billCueSamples(name, rate, strength = 1) {
+  const spec = billCues.get(name);
+  if (!spec || !(strength > 0) || !Number.isFinite(rate) || rate < 8000 || rate > 384000) return;
+  const [seconds, from, to, gain] = spec;
+  const out = new Float32Array(Math.ceil(seconds * rate));
+  let phase = 0, noise = 0, held = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / out.length;
+    const sweep = name === 'rift' ? (t < .61 ? t / .61 : (1 - t) / .39) :
+      name === 'pixels' ? Math.floor(t * 7) / 7 : t;
+    phase += 2 * Math.PI * from * (to / from) ** sweep / rate;
+    const white = Math.random() * 2 - 1;
+    noise += (white - noise) * Math.min(1, 12000 / rate);
+    if (!(i % Math.max(1, Math.round(rate / 5400)))) held = white;
+    const gate = name === 'wake' ? 1 : .65 + .35 * Math.cos(2 * Math.PI * t *
+      (name === 'cascade' ? 7 + 11 * t : name === 'echo' ? 3 : 2));
+    const env = Math.sin(Math.PI * t) ** 2 * gate;
+    const tone = .54 * Math.sin(phase + .63 * Math.sin(phase * 1.51)) + .25 * Math.sin(phase * .497);
+    const sample = name === 'static' ? held : tone + noise * (name === 'wake' ? .06 : .46);
+    out[i] = gain * Math.min(1, strength) * env * sample;
+  }
+  return out;
+}
+
+export function playBillCue(context, name, strength = 1, delay = 0, onEnd) {
+  if (!context || context.state === 'closed') return;
+  const samples = billCueSamples(name, context.sampleRate, strength);
+  if (!samples) return;
+  if (context.state === 'suspended') void context.resume().catch(() => {});
+  const source = context.createBufferSource();
+  source.buffer = context.createBuffer(1, samples.length, context.sampleRate);
+  source.buffer.copyToChannel(samples, 0);
+  source.connect(context.destination);
+  source.onended = () => { source.disconnect(); onEnd?.(); };
+  source.start(context.currentTime + .007 + delay);
+  return source;
+}
+
+export function playCharacterTeleport(context, character, preset, delay = 0, onEnd) {
+  return character === 'bill-cipher' && preset === 'spark'
+    ? playBillCue(context, 'rift', 1, delay, onEnd)
+    : playTeleportSound(context, preset, delay, onEnd);
+}

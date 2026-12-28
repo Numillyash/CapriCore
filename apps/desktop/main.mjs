@@ -256,6 +256,7 @@ import {
   voiceBackendChanged,
 } from './voice-catalog-service.mjs';
 import { BREEZE_LICENSE_URL, BreezeVoice } from './breeze-voice.mjs';
+import { BillVoice, billSystemVoice } from './bill-voice.mjs';
 import { LinuxSystemVoice, linuxSystemVoiceExecutable } from './linux-system-voice.mjs';
 import { ModelDeviceService } from './model-device-service.mjs';
 import { VoiceTrainingService } from './voice-training-service.mjs';
@@ -2392,6 +2393,7 @@ async function initializeDesktop() {
   }
   let voiceAvailable, voiceAllowed;
   function systemVoiceSelected(language) {
+    if (billSystemVoice(profile.characterId, language)) return true;
     return (
       process.platform === 'linux' &&
       !!profile.characterId &&
@@ -2460,11 +2462,13 @@ async function initializeDesktop() {
     return speechModelsInstalled(voiceCatalog.root, language);
   }
   const breezeVoice = new BreezeVoice({ root });
+  const billVoice = new BillVoice();
   const linuxSystemVoice = new LinuxSystemVoice();
-  const stopNativeVoice = () => Promise.all([breezeVoice.cancel(), linuxSystemVoice.cancel()]);
+  const stopNativeVoice = () => Promise.all([breezeVoice.cancel(), linuxSystemVoice.cancel(), billVoice.cancel()]);
   const nativeVoice = (language) => {
     if (language === 'off') return null;
     try {
+      if (billSystemVoice(profile.characterId, language)) return billVoice.forLanguage(language);
       if (systemVoiceSelected(language)) return linuxSystemVoice.forLanguage(language);
       if (profile.characterId !== 'capri') return null;
       const { backend } = selectedVoiceModel(voiceCatalog.root, language, root);

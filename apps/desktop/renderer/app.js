@@ -88,10 +88,10 @@ import { showAvatarTapEffect } from './avatar-tap-effect.mjs';
 import { AvatarMouthLayer, AvatarVisemes, avatarPoseLandmarks, meshMouthAperture } from './avatar-mouth.mjs';
 import { CharacterMesh } from './character-mesh.mjs';
 import { clearAvatarFaceRigs } from './avatar-face-rig.mjs';
-import { billArt, billIdleAllowed, billIdleKey, billName, billLabel } from '../bill-layout.mjs';
+import { billArt, billIdleAllowed, billIdleKey, billSoundsEnabled, billName, billLabel } from '../bill-layout.mjs';
 import { useMannequinGeometry } from '../avatar-mannequin-geometry.mjs';
 import { cameraBreathScale, CameraFramePublisher } from './call-camera-frame.mjs';
-import { playTeleportSound } from './avatar-teleport-sound.mjs';
+import { playCharacterTeleport, playBillCue } from './avatar-teleport-sound.mjs';
 import { johnnyAssemblyStart } from './johnny-teleport-motion.mjs';
 import { teleportTravelTime } from './teleport-effects.mjs';
 import { CRT_CURVATURE, screenSample } from './screen-geometry.mjs';
@@ -572,6 +572,7 @@ function syncSleepingVisual() {
   if (avatarTapsSleeping(power.phase, backend.phase)) headpat.clear();
   document.getElementById('sleep-indicator').hidden = !presence.sleeping;
   if (wasSleeping && !presence.sleeping) {
+    billSound({ variant: 'wake', strength: 1 });
     presence.wakeUp({ reveal: presence.expandOnReply });
     director?.attend(performance.now(), true);
   }
@@ -946,6 +947,25 @@ async function cueAudioContext() {
   const context = screenshotAudioContext;
   await bindAudioOutput(context, deviceId);
   return audioPlaybackDevice === deviceId && context.state !== 'closed' ? context : null;
+}
+let lastBillCue = -Infinity;
+function billSound({ variant, strength } = {}) {
+  const now = performance.now();
+  if (!variant || !billSoundsEnabled() || !billArt(elements.sprite.src) ||
+      presence.sleeping || now - lastBillCue < 140) return;
+  lastBillCue = now;
+  void cueAudioContext().then(context => {
+    if (now === lastBillCue && billArt(elements.sprite.src) && !presence.sleeping)
+      playBillCue(context, variant, strength * (presence.speaking ? .35 : 1));
+  }).catch(() => {});
+}
+if (typeof BroadcastChannel !== 'undefined') {
+  const cues = new BroadcastChannel('capri.bill.detachedCue.v1');
+  cues.onmessage = ({ data }) => {
+    if (avatarDetachPhase === 'detached' && data?.variant && Number.isFinite(data.strength))
+      billSound(data);
+  };
+  window.addEventListener('pagehide', () => cues.close(), { once: true });
 }
 async function screenshotSound() {
   try {
@@ -3210,8 +3230,8 @@ function onEvent(event) {
             const buildDelay = matchMedia('(prefers-reduced-motion: reduce)').matches
               ? 0 : teleportTravelTime(companionSettings) * johnnyAssemblyStart;
             const delay = startAt + buildDelay - Date.now();
-            playTeleportSound(context, preset, Math.max(0, delay) / 1000);
-          } else playTeleportSound(context, preset);
+            playCharacterTeleport(context, languagePanel.characterId, preset, Math.max(0, delay) / 1000);
+          } else playCharacterTeleport(context, languagePanel.characterId, preset);
         })
         .catch(() => {});
     }
@@ -4594,6 +4614,10 @@ signalFx.prepareCharacter = (reduced, visible) => {
   const frame = billFrame(activeBillBurst, performance.now(), id,
     blocked || (!activeBillBurst?.manual && (!settings.glitchEnabled || !settings.glitchStrength)));
   if (!frame) activeBillBurst = null;
+  else if (!activeBillBurst.sounded) {
+    activeBillBurst.sounded = true;
+    billSound(activeBillBurst);
+  }
   composeBill ??= billVisuals.billPortraitTexture();
   const idleTime = billIdle.sample(performance.now(), id,
     billIdleAllowed(reduced) && !document.hidden && meshDialogueMode() === 'idle' && !presence.interacting &&
@@ -4606,8 +4630,9 @@ signalFx.onGlitch = (value) => {
   const pose = renderedFrame?.id ?? 'neutral';
   if (billVisuals && billArt(elements.sprite.src) && !presence.sleeping && avatarDetachPhase === 'attached') {
     const { billFrame, billBurst } = billVisuals;
-    if (!billIdle.playing && !billFrame(activeBillBurst, value.start, pose))
+    if (!billIdle.playing && !billFrame(activeBillBurst, value.start, pose)) {
       activeBillBurst = billBurst(nextBillGlitch(pose), value.start, value.settings.glitchStrength / 100, pose);
+    }
   } else {
     activeBillBurst = null;
   }
@@ -4730,6 +4755,9 @@ function setCharacterIdentity(snapshot) {
   guideImage.toggleAttribute('data-headshot', johnny || bill);
   languagePanel.characterId = snapshot.characters?.active?.characterId ?? 'capri';
   showClipping(snapshot.clipping);
+  languagePanel.localVoiceLabel = (id) =>
+    bill && snapshot.speechPlatform === 'win32' && ['ru', 'en'].includes(id) &&
+    snapshot.speechAvailability?.[id] ? 'Bill Cipher · Windows SAPI' : '';
   languagePanel.characterVoice = (id) =>
     snapshot.characters?.entries?.find((entry) => entry.id === languagePanel.characterId)
       ?.voices.find(({ language }) => language === id);
