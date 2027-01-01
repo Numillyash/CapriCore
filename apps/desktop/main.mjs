@@ -256,7 +256,7 @@ import {
   voiceBackendChanged,
 } from './voice-catalog-service.mjs';
 import { BREEZE_LICENSE_URL, BreezeVoice } from './breeze-voice.mjs';
-import { billProfile } from '../../packages/characters/src/voice-binding.mjs';
+import { billProfile, selectedBillModel } from '../../packages/characters/src/voice-binding.mjs';
 import { LinuxSystemVoice, linuxSystemVoiceExecutable } from './linux-system-voice.mjs';
 import { ModelDeviceService } from './model-device-service.mjs';
 import { VoiceTrainingService } from './voice-training-service.mjs';
@@ -2485,7 +2485,7 @@ async function initializeDesktop() {
         : johnnyVoiceSetup(language)
           ? 'Voice unavailable'
           : profile.characterId === 'bill-cipher' && language === 'ru'
-            ? 'Для Билла установите Chatterbox Multilingual v3 и импортируйте русский образец речи.'
+            ? 'Для Билла запустите tools/setup/install-bill-voice.py в папке CapriCore и перезапустите приложение.'
           : profile.characterId !== 'capri'
             ? 'Choose a Voice API or use text replies for this character.'
             : language === 'en'
@@ -3690,7 +3690,7 @@ async function initializeDesktop() {
             if (options.grants.includes('settings') && voiceAvailable && !externalTts.config.enabled &&
                 resolved.speech !== 'off' && !systemVoiceSelected(resolved.speech)) {
               try {
-                speechModel = selected.characterId === 'bill-cipher' ? 'Bill Cipher · Chatterbox Multilingual v3'
+                speechModel = selected.characterId === 'bill-cipher' ? selectedBillModel(characterRoot).name
                   : selected.characterId === 'johnny'
                   ? selectedJohnnyVoiceModel(characterRoot, resolved.speech)?.name
                   : selectedVoiceModel(voiceCatalog.root, resolved.speech, root).name;
@@ -11520,7 +11520,10 @@ async function initializeDesktop() {
         const adapter = nativeVoice(voice.language);
         if (adapter) return adapter.identity();
         if (profile.characterId === 'bill-cipher') {
-          try { return 'bill-ru:' + billProfile(characterRoot).references.neutral.sha256; }
+          try {
+            const local = billProfile(characterRoot);
+            return [local.id, local.adapterSha256, local.references.neutral.sha256].join(':');
+          }
           catch { return 'bill-ru:unavailable'; }
         }
         const config = companionVoiceSettings();
@@ -11842,6 +11845,8 @@ async function initializeDesktop() {
         languages: languages.snapshot(),
         languagePacks: LANGUAGE_PACKS,
         speechPlatform: process.platform,
+        billVoiceName: profile.characterId === 'bill-cipher' && !externalTts.config.enabled && speechInstalled('ru')
+          ? selectedBillModel(characterRoot).name : undefined,
         recognitionAvailability: recognitionAvailability(),
         speechAvailability: Object.fromEntries(
           LANGUAGE_PACKS.map((p) => [p.id, speechInstalled(p.id)]),

@@ -10,7 +10,7 @@ import candidates from '../../config/multilingual-candidates.json' with { type: 
 import multilingual from '../../config/multilingual-runtime.json' with { type: 'json' };
 import { LANGUAGE_PACKS } from './renderer/language-settings.mjs';
 import {
-  billModel, billProfile, billProfileDir,
+  billProfile, billProfileDir, billQwenDir, billQwenModel, selectedBillModel,
   characterVoiceRemoved,
   installedCharacterVoice,
   johnnyVoiceModel,
@@ -43,8 +43,10 @@ export function speechModelsInstalled(
     const johnny = characterId === 'johnny';
     const bill = characterId === 'bill-cipher';
     if (!johnny && !bill && characterId !== 'capri') return false;
-    if (bill && (language !== 'ru' || (modelId && modelId !== billModel.id))) return false;
-    if (bill) billProfile(root);
+    if (bill && language !== 'ru') return false;
+    const billModel = bill && selectedBillModel(root);
+    if (bill && modelId && modelId !== billModel.id) return false;
+    if (bill) billProfile(root, billModel);
     const model = bill ? billModel : johnny
       ? modelId === undefined
         ? selectedJohnnyVoiceModel(root, language)
@@ -63,7 +65,7 @@ export function speechModelsInstalled(
             return info.isFile() && info.size === bytes;
           }),
         );
-    const folder = bill ? path.resolve(root, billProfileDir) : johnny
+    const folder = bill ? path.resolve(root, model === billQwenModel ? billQwenDir : billProfileDir) : johnny
       ? installedCharacterVoice(root, `johnny-${language}-v1`, { verifyBytes: false })?.root
       : companionProfileDirectory(root);
     if (!folder) return false;

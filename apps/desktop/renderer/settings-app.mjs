@@ -660,7 +660,7 @@ function preferredVoiceSource() {
 language.localVoiceLabel = (id) => {
   if (language.characterId === 'bill-cipher' && language.platform === 'win32' &&
       id === 'ru' && language.speechAvailability?.[id])
-    return ui.language?.startsWith('ru') ? 'Билл Шифр · Chatterbox Multilingual v3' : 'Bill Cipher · Chatterbox Multilingual v3';
+    return language.billVoiceName ?? '';
   const catalog = models.voices.value;
   if (!catalog || catalog.characterId !== language.characterId) return '';
   const choices = catalog.models.filter((m) => m.installed && m.languages.includes(id));
@@ -2698,6 +2698,7 @@ function show(snapshot) {
   guideImage.toggleAttribute('data-headshot', johnny || bill);
   if (!bill) document.getElementById('bill-preview')?.close();
   voiceApi.characterId = language.characterId;
+  language.billVoiceName = snapshot.billVoiceName;
   language.platform = snapshot.speechPlatform ?? 'win32';
   deliveryCard.hidden = language.platform !== 'win32' || language.characterId !== 'capri';
   calculatorCard.hidden = language.platform !== 'win32';

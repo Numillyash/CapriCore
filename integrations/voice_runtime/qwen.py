@@ -1,4 +1,4 @@
-"""Local Qwen3-TTS, conditioned on the verified Capri reference.
+"""Local Qwen3-TTS, conditioned on a verified character voice.
 
 This separate runtime does not load the architecture-specific Turbo LoRA.
 No model source, audio URL, remote Python code or user transcript is accepted.
@@ -64,7 +64,14 @@ class QwenVoice:
         local_environment()
         torch.set_num_threads(config['cpuThreads'])
         self.russian = model_id == RUSSIAN_QWEN_ID
-        if self.russian:
+        self.bill = config.get('characterId') == 'bill-cipher'
+        if self.bill:
+            if not self.russian or not config.get('billQwen') or config.get('characterRussianVoice'):
+                raise ValueError('Bill requires an isolated Qwen A profile')
+            from . import bill
+            folder, reference, weights = bill.load_assets(root, config['profilePath'])
+            self.bill_seed = bill.specification()['seed']
+        elif self.russian:
             from . import russian_qwen
             folder, accent_folder, pack, base_sha = russian_qwen.load_assets(
                 root, pack=config.get('characterRussianVoice'), character=config.get('characterId', 'capri'))
@@ -84,7 +91,11 @@ class QwenVoice:
         with torch.inference_mode():
             if accelerated:
                 self.engine.model.speech_tokenizer.model.decoder.float()
-            if self.russian:
+            if self.bill:
+                self.prompt = self.engine.create_voice_clone_prompt(
+                    ref_audio=reference, ref_text=None, x_vector_only_mode=True)
+                bill.attach(self.engine.model.talker, weights)
+            elif self.russian:
                 self.prompt = russian_qwen.load_prompt(self.engine, pack, base_sha, config.get('characterId', 'capri'))
                 self.accentuator = russian_qwen.load_accentuator(accent_folder)
             else:
@@ -157,16 +168,18 @@ class QwenVoice:
             check_cancelled(cancelled)
             # A separate, fixed preset prevents the short-phrase repetition
             # observed with Turbo's sampling seed in this multilingual model.
-            options = {}
-            if self.russian:
+            options = dict(do_sample=True, temperature=.7, repetition_penalty=1.2)
+            if getattr(self, 'bill', False):
+                # Training used the pinned generation_config, no external accentuator.
+                options = dict(non_streaming_mode=True)
+            elif self.russian:
                 from .russian_qwen import mark_stress
                 text = mark_stress(self.accentuator, text)
                 options['non_streaming_mode'] = True
             generation_started = time.monotonic()
-            torch.manual_seed(417 if self.russian else 42)
+            torch.manual_seed(self.bill_seed if getattr(self, 'bill', False) else (417 if self.russian else 42))
             wavs, rate = self.engine.generate_voice_clone(text=text, language=LANGUAGES[language],
-                voice_clone_prompt=self.prompt, max_new_tokens=self.limit, do_sample=True,
-                temperature=.7, repetition_penalty=1.2, **options)
+                voice_clone_prompt=self.prompt, max_new_tokens=self.limit, **options)
             generation_seconds = time.monotonic() - generation_started
             check_cancelled(cancelled)
             if len(wavs) != 1 or not isinstance(rate, (int, float)) or not 8000 <= rate <= 96000:
@@ -176,6 +189,10 @@ class QwenVoice:
                 raise RuntimeError('Invalid or excessive synthesized audio')
             if rate != 24000:
                 audio = soxr.resample(audio, rate, 24000)
+            if getattr(self, 'bill', False):
+                from .bill_effects import process
+                audio = process(audio, lambda: check_cancelled(cancelled))
+                check_cancelled(cancelled)
             device_metrics = self.measure_device(trim=True)
             self.last_metrics = dict(
                 totalMs=round((time.monotonic() - self.started) * 1000, 2),

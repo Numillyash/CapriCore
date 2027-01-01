@@ -44,7 +44,7 @@ def load_and_warm(config, language, cancelled=None, startup=None):
         startup.record('voice-device')
     selected = selected_voice(language, character_id=config.get('characterId', 'capri'),
                               validate_turbo=config.get('validateTurbo', False),
-                              stock_voice=config.get('stockVoice', False))
+                              stock_voice=config.get('stockVoice', False), bill_qwen=config.get('billQwen', False))
     if config.get('computeDevice') != 'cpu' and selected['backend'] != 'qwen3-tts':
         from .compatibility import require_cuda
         require_cuda(torch)
@@ -85,7 +85,7 @@ def serve(language='en', validate_turbo=False, startup=None):
     if validate_turbo:
         config['validateTurbo'] = True
     selected = selected_voice(language, character_id=config.get('characterId', 'capri'),
-                              validate_turbo=validate_turbo, stock_voice=config.get('stockVoice', False))
+                              validate_turbo=validate_turbo, stock_voice=config.get('stockVoice', False), bill_qwen=config.get('billQwen', False))
     if selected['backend'] == 'qwen3-tts':
         config['qwenGpuAutomatic'] = os.environ.get('CAPRI_VOICE_COMPUTE_DEVICE', 'auto') == 'auto'
         if not (getattr(torch.version, 'hip', None) or torch.version.cuda):

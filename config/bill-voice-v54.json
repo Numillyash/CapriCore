@@ -1,0 +1,15 @@
+{
+  "id": "bill-cipher-ru-qwen-a-v54",
+  "language": "ru",
+  "engine": "qwen3-tts-1.7b-capri-ru",
+  "baseRevision": "c16b3af3db3095120efc1ebb73f6522442bcb3b1",
+  "adapter": "adapter.safetensors",
+  "adapterSha256": "6330d069ef91e73d8a2e973351ee6bbfd92284c7dec1bdd971187b4e9ae7f71b",
+  "references": {
+    "neutral": {
+      "file": "reference.wav",
+      "sha256": "4ec01c504b4d72bdc0a7a2bc8d16854d66f5664c7ec3ac9bfb04f739ab57258e"
+    }
+  },
+  "seed": 42029
+}

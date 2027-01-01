@@ -429,7 +429,8 @@ class VoicePool:
             raise ValueError('The loaded character voice uses a different language')
         selected = selected_voice(language, character_id=character,
                                   validate_turbo=self.config.get('validateTurbo', False),
-                                  stock_voice=self.config.get('stockVoice', False))
+                                  stock_voice=self.config.get('stockVoice', False),
+                                  bill_qwen=self.config.get('billQwen', False))
         if language == 'zh' and self.language != 'zh' and selected['backend'] != 'qwen3-tts':
             # Selected-language installations may omit Chinese-only data.
             verified_model('chinese')

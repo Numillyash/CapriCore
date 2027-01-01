@@ -26,7 +26,7 @@ import { voiceDeviceLaunch } from '../../packages/runtime/src/hardware/model-dev
 import { readModelDevices } from '../../packages/runtime/src/model-device-settings.mjs';
 import { settings } from '../../packages/runtime/src/config/settings.mjs';
 import { voiceWorkerEnvironment } from './environment.mjs';
-import { billModel, characterVoiceBinding } from '../../packages/characters/src/voice-binding.mjs';
+import { selectedBillModel, characterVoiceBinding } from '../../packages/characters/src/voice-binding.mjs';
 import { openCharacterStore } from '../../packages/characters/src/store.mjs';
 
 export function companionVoiceSettings() {
@@ -43,9 +43,10 @@ export function companionVoiceSettings() {
 }
 export const companionVoiceUrl = () => `http://127.0.0.1:${companionVoiceSettings().port}`;
 export function companionVoiceInstalled(language) {
+  const character = openCharacterStore(root).snapshot().active?.characterId ?? 'capri';
   return language
-    ? speechModelsInstalled(root, language)
-    : LANGUAGE_PACKS.some((pack) => pack.speechReady && speechModelsInstalled(root, pack.id));
+    ? speechModelsInstalled(root, language, character)
+    : LANGUAGE_PACKS.some((pack) => pack.speechReady && speechModelsInstalled(root, pack.id, character));
 }
 export const companionVoiceHeaders = () => ({
   authorization: `Bearer ${readFileSync(path.join(root, 'data/speech/companion-voice-token'), 'utf8').trim()}`,
@@ -63,7 +64,7 @@ export async function startCompanionVoice({ language = 'en', signal, modelId } =
   const activeCharacter = openCharacterStore(root).snapshot().active?.characterId;
   const preferred = modelId
     ? { id: modelId, backend: 'chatterbox-turbo' }
-    : activeCharacter === 'bill-cipher' ? billModel
+    : activeCharacter === 'bill-cipher' ? selectedBillModel(root)
     : activeCharacter === 'johnny'
       ? selectedJohnnyVoiceModel(root, language)
       : selectedVoiceModel(root, language);

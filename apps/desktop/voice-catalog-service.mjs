@@ -107,6 +107,9 @@ function qwenVoiceSpec(configRoot, model) {
 
 export function qwenVoiceFilesInstalled(root, configRoot, model, characterId = 'capri') {
   const spec = qwenVoiceSpec(configRoot, model);
+  if (characterId === 'bill-cipher')
+    return model.id === RUSSIAN_QWEN_ID && model.voiceIdentity === 'bill-qwen-a-v54' &&
+      voiceFilesInstalled(root, spec);
   if (characterId === 'johnny' && model.id === RUSSIAN_QWEN_ID)
     return [spec, spec.accent].every((group) => voiceFilesInstalled(root, group));
   const packaged =
@@ -248,6 +251,11 @@ export function voiceRuntimes(root, model, platform = process.platform) {
 export function voiceRuntime(root, model, deviceKey = 'auto', platform = process.platform) {
   const runtimes = voiceRuntimes(root, model, platform);
   if (deviceKey === 'auto' || model.backend !== 'qwen3-tts') return runtimes[0];
+  // A CUDA PyTorch installation can also execute a user-requested CPU voice.
+  // The host passes the requested compute device separately from the interpreter.
+  if (model.voiceIdentity === 'bill-qwen-a-v54' && deviceKey === 'cpu' &&
+      !existsSync(runtimePython(root, 'qwen-tts-venv', platform)) && runtimes[0]?.backend === 'cuda')
+    return runtimes[0];
   const runtime = runtimes.find(({ backend }) => backend === deviceKey.split(':', 1)[0]);
   if (!runtime)
     throw new Error(

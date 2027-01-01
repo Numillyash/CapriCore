@@ -52,6 +52,16 @@ def settings():
     if stock_voice:
         if english or russian:
             raise ValueError('The standard multilingual voice cannot load a character voice pack')
+    elif bill and os.environ.get('CAPRI_BILL_QWEN'):
+        from .bill import PROFILE_DIR, verified_profile
+        from .profile_settings import no_links
+        no_links(ROOT / PROFILE_DIR)
+        folder = inside(ROOT, PROFILE_DIR)
+        profile = verified_profile(folder)
+        if (os.environ['CAPRI_BILL_QWEN'] != profile['id'] or
+                os.environ.get('CAPRI_BILL_REFERENCE') != profile['references']['neutral']['sha256']):
+            raise ValueError('Bill voice binding changed during startup')
+        value.update(profilePath=folder, billQwen=True)
     elif bill:
         folder = inside(ROOT, 'data/voices/bill-cipher/ru')
         profile = json.loads((folder / 'voice-profile.json').read_text(encoding='utf-8'))

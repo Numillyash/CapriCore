@@ -7,8 +7,10 @@ from .qwen_provision import RUSSIAN_QWEN_ID
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def selected_voice(language, root=ROOT, *, character_id='capri', validate_turbo=False, stock_voice=False):
+def selected_voice(language, root=ROOT, *, character_id='capri', validate_turbo=False, stock_voice=False, bill_qwen=False):
     catalog = json.loads((root / 'config/tts-catalog.json').read_text(encoding='utf-8'))
+    if bill_qwen and (character_id != 'bill-cipher' or validate_turbo):
+        raise ValueError('Bill voice profile mismatch')
     if validate_turbo:
         if language != 'en':
             raise ValueError('Turbo validation requires English')
@@ -16,7 +18,7 @@ def selected_voice(language, root=ROOT, *, character_id='capri', validate_turbo=
     elif character_id == 'bill-cipher':
         if language != 'ru' or stock_voice:
             raise ValueError('Bill requires a Russian reference')
-        selected = 'chatterbox-multilingual-v3'
+        selected = RUSSIAN_QWEN_ID if bill_qwen else 'chatterbox-multilingual-v3'
     elif character_id == 'johnny':
         # A character's bound voice has its own backend. The shared Capri
         # preference must never change Johnny's model or device preflight.

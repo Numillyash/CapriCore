@@ -106,3 +106,34 @@ test('Local rift takes priority over synthetic audio', async t => {
   assert.deepEqual(urls, ['/ui-sounds/bill-rift.wav']);
   assert.equal(node.buffer, decoded);
 });
+
+import { billModel, billQwenModel, billQwenDir, billProfile, selectedBillModel }
+  from '../packages/characters/src/voice-binding.mjs';
+import { voiceRuntime, voiceRuntimeKind } from '../apps/desktop/voice-catalog-service.mjs';
+import { speechModelsInstalled } from '../apps/desktop/language-models.mjs';
+import bill54 from '../config/bill-voice-v54.json' with { type: 'json' };
+
+test('Bill selects only a published Qwen profile and rejects an invalid reference', t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'bill-qwen-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, billQwenDir);
+  mkdirSync(path.join(dir, '../staging/pack'), { recursive: true });
+  assert.equal(selectedBillModel(root), billModel);
+  mkdirSync(dir);
+  assert.equal(selectedBillModel(root), billQwenModel);
+  assert.equal(billQwenModel.id, bill54.engine);
+  assert.equal(voiceRuntimeKind(billQwenModel), 'qwen3-tts-ru-lora');
+  writeFileSync(path.join(dir, 'voice-profile.json'), JSON.stringify(bill54));
+  writeFileSync(path.join(dir, 'reference.wav'), 'invalid');
+  assert.throws(() => billProfile(root), /Invalid local Bill Qwen profile/);
+  assert.equal(speechModelsInstalled(root, 'ru', 'bill-cipher', 'win32'), false);
+  assert.equal(speechModelsInstalled(root, 'en', 'bill-cipher', 'win32'), false);
+  assert.equal(selectedBillModel(root), billQwenModel);
+  const cuda = path.join(root, '.runtime/qwen-tts-cuda-venv');
+  mkdirSync(path.join(cuda, 'Scripts'), { recursive: true });
+  writeFileSync(path.join(cuda, 'cuda-ready.json'), '{"schemaVersion":1,"backend":"cu128"}');
+  const python = path.join(cuda, 'Scripts/python.exe');
+  writeFileSync(python, '');
+  for (const device of ['cpu', 'auto', 'cuda:0'])
+    assert.equal(voiceRuntime(root, billQwenModel, device, 'win32').python, python);
+});

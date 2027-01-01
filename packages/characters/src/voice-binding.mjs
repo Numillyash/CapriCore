@@ -3,23 +3,53 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import { openCharacterStore } from './store.mjs';
+import { isDeepStrictEqual } from 'node:util';
+import bill54 from '../../../config/bill-voice-v54.json' with { type: 'json' };
 import catalog from '../../../config/tts-catalog.json' with { type: 'json' };
 
 const multilingual = catalog.models.find(({ id }) => id === 'chatterbox-multilingual-v3');
 export const billProfileDir = 'data/voices/bill-cipher/ru';
-export const billModel = { ...multilingual, voiceIdentity: 'bill-reference', languages: ['ru'] };
+export const billModel = { ...multilingual, name: 'Bill Cipher · Chatterbox Multilingual v3', voiceIdentity: 'bill-reference', languages: ['ru'] };
 
-export function billProfile(root) {
-  const folder = path.resolve(root, billProfileDir);
+export const billQwenDir = 'data/voices/bill-cipher/qwen-a-v54';
+export const billQwenModel = {
+  ...catalog.models.find(({ id }) => id === bill54.engine),
+  name: 'Bill Cipher · Qwen 1.7B RU · A · v54',
+  voiceIdentity: 'bill-qwen-a-v54',
+};
+
+// A staged installation is never visible here. A damaged installed profile must
+// fail closed instead of silently switching characters or running another model.
+export function selectedBillModel(root) {
+  return lstatSync(path.resolve(root, billQwenDir), { throwIfNoEntry: false })
+    ? billQwenModel : billModel;
+}
+
+export function billProfile(root, model = selectedBillModel(root)) {
+  const relative = model === billQwenModel ? billQwenDir : billProfileDir;
+  const folder = path.resolve(root, relative);
   const read = (file, max) => {
     const location = path.join(folder, file);
     const stat = lstatSync(location);
     if (!stat.isFile() || stat.nlink !== 1 || !stat.size || stat.size > max ||
-        realpathSync(location) !== path.join(realpathSync(root), billProfileDir, file))
+        realpathSync(location) !== path.join(realpathSync(root), relative, file))
       throw Error('Invalid local Bill voice file.');
     return readFileSync(location);
   };
   const profile = JSON.parse(read('voice-profile.json', 4096));
+  if (model === billQwenModel) {
+    if (!isDeepStrictEqual(profile, bill54) ||
+        createHash('sha256').update(read('reference.wav', 6000000)).digest('hex') !==
+          bill54.references.neutral.sha256)
+      throw Error('Invalid local Bill Qwen profile.');
+    const adapter = path.join(folder, bill54.adapter);
+    const stat = lstatSync(adapter);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size < 8 || stat.size > 16000000 ||
+        realpathSync(adapter) !== path.join(realpathSync(root), relative, bill54.adapter))
+      throw Error('Invalid Bill Qwen adapter.');
+    // The worker verifies both SHA-256 values before loading any adapter tensor.
+    return profile;
+  }
   const ref = profile.references?.neutral;
   if (profile.id !== 'bill-cipher-ru' || profile.language !== 'ru' || profile.engine !== billModel.id ||
       ref?.file !== 'reference.wav' || createHash('sha256').update(read('reference.wav', 1440044))
@@ -64,13 +94,17 @@ export function characterVoiceBinding(
   const store = openCharacterStore(root);
   const active = store.snapshot().active;
   if (active?.characterId === 'bill-cipher') {
-    if (language !== 'ru' || modelId !== billModel.id) throw Error('Bill requires Russian Chatterbox.');
-    const ref = billProfile(root).references.neutral.sha256;
+    const model = selectedBillModel(root);
+    if (language !== 'ru' || modelId !== model.id) throw Error('Bill requires his local Russian voice.');
+    const profile = billProfile(root, model);
+    const ref = profile.references.neutral.sha256;
+    const qwen = model === billQwenModel;
     const key = createHash('sha256').update(JSON.stringify([
-      'bill-cipher', active.revision, language, billModel.id, device, ref,
+      'bill-cipher', active.revision, language, model.id, device, ref, profile.id, profile.adapterSha256,
     ])).digest('hex');
-    return { model: billModel, key, profileDir: billProfileDir, environment: {
+    return { model, key, profile, profileDir: qwen ? billQwenDir : billProfileDir, environment: {
       CAPRI_TTS_CHARACTER: 'bill-cipher', CAPRI_CHARACTER_VOICE_BINDING: key, CAPRI_BILL_REFERENCE: ref,
+      ...(qwen && { CAPRI_BILL_QWEN: profile.id }),
     } };
   }
   if (active?.characterId === 'johnny') {
