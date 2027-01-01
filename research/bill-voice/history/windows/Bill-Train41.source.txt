@@ -1,0 +1,664 @@
+raise SystemExit("Source for review only. Use the complete Bill-Train41.py from the private archive.")
+# -*- coding: utf-8 -*-
+"""Bill-Train41. Run with Python 3.10+ on Windows. The embedded ZIP contains code,
+model manifests, transcripts and the user's WAV files. Keep this script private.
+--extract unpacks it for inspection without installing packages or using the GPU."""
+
+import argparse
+import base64
+import hashlib
+import html
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+import zipfile
+from pathlib import Path
+from urllib.parse import quote
+
+VERSION = "abc70dc5722ad782eee38848a4e8a56a71b7562c79e28f533d2841acb2171865"
+NAMES = {"mtl": "Chatterbox Multilingual v3", "qwen": "Qwen3-TTS 1.7B RU"}
+GROUPS = ["base", "A", "B", "C"]
+
+
+def digest(p):
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(4 * 1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def get(p):
+    return json.loads(p.read_text("utf8")) if p.is_file() else {}
+
+
+def log(*args):
+    s = " ".join(map(str, args))
+    print(s, flush=True)
+    if LOG:
+        with LOG.open("a", encoding="utf8") as fp:
+            print(s, file=fp)
+
+
+def unpack(d):
+    data = base64.b64decode(PAYLOAD)
+    if hashlib.sha256(data).hexdigest() != VERSION:
+        raise RuntimeError("Damaged package")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for item in z.namelist():
+            p = d / item
+            if not p.resolve().is_relative_to(d.resolve()):
+                raise ValueError(item)
+            raw = z.read(item)
+            if p.exists() and p.read_bytes() == raw:
+                continue
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(p.suffix + ".tmp")
+            tmp.write_bytes(raw)
+            tmp.replace(p)
+
+
+def call(cmd, cwd=None):
+    env = os.environ.copy()
+    env.update(
+        PYTHONUTF8="1",
+        PYTHONNOUSERSITE="1",
+        PIP_DISABLE_PIP_VERSION_CHECK="1",
+        HF_HUB_OFFLINE="1",
+        HF_HUB_DISABLE_TELEMETRY="1",
+        TOKENIZERS_PARALLELISM="false",
+        OMP_NUM_THREADS="2",
+        MKL_NUM_THREADS="2",
+        OPENBLAS_NUM_THREADS="2",
+        TQDM_DISABLE="1",
+        NUMBA_CACHE_DIR=str(HOME / "numba"),
+        TMP=str(HOME / "tmp"),
+        TEMP=str(HOME / "tmp"),
+    )
+    with subprocess.Popen(
+        list(map(str, cmd)),
+        cwd=cwd or HOME,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf8",
+        errors="replace",
+    ) as p:
+        try:
+            for line in p.stdout:
+                if (
+                    line.strip()
+                    and "russian_text_stresser not available" not in line
+                    and "Setting " + chr(96) + "pad_token_id" not in line
+                ):
+                    log(line.rstrip())
+            if p.wait():
+                raise RuntimeError(
+                    "Process failed " + str(p.returncode) + " " + str(cmd[0])
+                )
+        except BaseException:
+            if p.poll() is None:
+                p.terminate()
+            raise
+
+
+def py(exe, *args):
+    return [str(exe), "-I", "-B", "-X", "utf8", "-u", *args]
+
+
+def basepython(a):
+    choices = (
+        [[a.python]]
+        if a.python
+        else [
+            [a.repo / ".runtime/voice-training-venv/Scripts/python.exe"],
+            [sys.executable],
+            ["py", "-3.11"],
+            ["py", "-3.12"],
+            *[
+                [
+                    Path(os.getenv("LOCALAPPDATA", ""))
+                    / "Programs/Python"
+                    / ("Python" + v)
+                    / "python.exe"
+                ]
+                for v in ["311", "312"]
+            ],
+        ]
+    )
+    for c in choices:
+        try:
+            out = subprocess.check_output(
+                [
+                    *map(str, c),
+                    "-I",
+                    "-c",
+                    'import sys,struct;assert sys.version_info[:2] in [(3,11),(3,12)] and struct.calcsize("P")==8; print(sys._base_executable)',
+                ],
+                stderr=subprocess.DEVNULL,
+                timeout=12,
+                text=True,
+            ).strip()
+            if Path(out).is_file():
+                return Path(out)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if a.python:
+        raise RuntimeError("Need Python 3.11 or 3.12 x64")
+    dest = HOME / "tools"
+    if not (dest / "uv/uv.exe").exists() and not (dest / "bin/uv.exe").exists():
+        call(
+            py(
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--only-binary=:all:",
+                "--target",
+                dest,
+                "uv==0.8.22",
+            )
+        )
+    uv = next(dest.rglob("uv.exe"))
+    target = HOME / "interpreters"
+    out = subprocess.check_output(
+        [str(uv), "python", "install", "3.11", "--install-dir", str(target), "--no-bin"]
+    )
+    return next(target.glob("cpython-3.11*/python.exe"))
+
+
+def setup(a, source):
+    try:
+        g = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.free,memory.total,driver_version,compute_cap",
+                "--format=csv,noheader,nounits",
+            ],
+            text=True,
+            timeout=15,
+        ).strip()
+        log("NVIDIA", g)
+        major = int(g.splitlines()[0].split(",")[-1].strip().split(".")[0])
+    except Exception:
+        log("Cannot query compute capability. Checking CUDA through torch.")
+        major = 8
+    cuda = "cu128" if major >= 10 else "cu124"
+    torchv = "2.8.0" if major >= 10 else "2.6.0"
+    d = HOME / ("env-" + cuda)
+    exe = d / "Scripts/python.exe"
+    deps = source / "requirements.txt"
+    flag = d / "verified.txt"
+    sig = digest(deps) + "-cb017-q011-" + torchv
+    if not exe.exists() or not (d / "Lib/site-packages/pip").exists():
+        base = basepython(a)
+        log("Python", base)
+        call(py(base, "-m", "venv", d))
+    if not flag.exists() or flag.read_text() != sig:
+        log("Installing private environment", d, torchv, cuda)
+
+        def pip(*args):
+            call(
+                py(
+                    exe,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--no-input",
+                    "--retries",
+                    "5",
+                    "--timeout",
+                    "120",
+                    "--no-cache-dir",
+                    *args,
+                )
+            )
+
+        pip("pip==25.3", "wheel", "setuptools==80.10.2")
+        pip(
+            "--index-url",
+            "https://download.pytorch.org/whl/" + cuda,
+            "--no-deps",
+            "torch==" + torchv + "+" + cuda,
+            "torchaudio==" + torchv + "+" + cuda,
+        )
+        pip("--prefer-binary", "-r", deps)
+        # Pin the tested common backend. The frontends have conflicting optional UI dependencies.
+        pip("--no-deps", "chatterbox-tts==0.1.7", "qwen-tts==0.1.1")
+        call(
+            py(
+                exe,
+                "-c",
+                "from chatterbox.mtl_tts import ChatterboxMultilingualTTS; from qwen_tts import Qwen3TTSModel; import soundfile, librosa",
+            )
+        )
+        flag.write_text(sig)
+    call(
+        py(
+            exe,
+            "-c",
+            'import torch; assert torch.cuda.is_available(), "CUDA unavailable"; print(torch.__version__,torch.cuda.get_device_name(0)); print(torch.ones(1,device="cuda").sum().item())',
+        )
+    )
+    return exe
+
+
+def modeldir(a, source, key):
+    s = get(source / "models.json")[key]
+    rev = s["revision"]
+    cache = Path(
+        os.environ.get(
+            "HF_HUB_CACHE",
+            Path(os.environ.get("HF_HOME", Path.home() / ".cache/huggingface")) / "hub",
+        )
+    )
+    local = HOME / "weights" / key / rev
+    choices = [
+        a.repo / s["directory"],
+        a.root / "Qwen15" / rev,
+        cache / ("models--" + s["model"].replace("/", "--")) / "snapshots" / rev,
+        local,
+    ]
+    chosen = {}
+    for d in choices:
+        if not d.is_dir():
+            continue
+        log("Checking SHA-256", d)
+        count = 0
+        for e in s["files"]:
+            name = e["file"]
+            p = d / name
+            if not p.is_file() or ("bytes" in e and p.stat().st_size != e["bytes"]):
+                continue
+            if digest(p) == e["sha256"]:
+                chosen[name] = p
+                count += 1
+        if count == len(s["files"]):
+            return d
+    for e in s["files"]:
+        name = e["file"]
+        p = local / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if chosen.get(name) == p:
+            continue
+        tmp = p.with_name(p.name + ".partial")
+        if name in chosen:
+            shutil.copyfile(chosen[name], tmp)
+        else:
+            url = (
+                "https://huggingface.co/"
+                + s["model"]
+                + "/resolve/"
+                + rev
+                + "/"
+                + quote(name)
+            )
+            log(
+                "Download",
+                name,
+                (str(round(e["bytes"] / 1e6)) + " MB") if "bytes" in e else "(ASR)",
+            )
+            for n in range(3):
+                if tmp.exists() and digest(tmp) == e["sha256"]:
+                    break
+                if n > 0 or (
+                    "bytes" in e and tmp.exists() and tmp.stat().st_size >= e["bytes"]
+                ):
+                    tmp.unlink(missing_ok=True)
+                ret = subprocess.run(
+                    [
+                        "curl.exe",
+                        "--fail",
+                        "--location",
+                        "--retry",
+                        "3",
+                        "--connect-timeout",
+                        "25",
+                        "--speed-limit",
+                        "100",
+                        "--speed-time",
+                        "120",
+                        "-C",
+                        "-",
+                        "--output",
+                        str(tmp),
+                        url,
+                    ]
+                )
+                if ret.returncode == 0 and tmp.is_file() and digest(tmp) == e["sha256"]:
+                    break
+                time.sleep(2)
+        if not tmp.is_file() or digest(tmp) != e["sha256"]:
+            raise RuntimeError("Download or checksum failed " + name)
+        tmp.replace(p)
+    return local
+
+
+def complete(d):
+    return (
+        (d / "complete.json").exists()
+        and (d / "tests.json").exists()
+        and all(
+            (d / g / file).exists()
+            for g in "ABC"
+            for file in ["best.safetensors", "last.safetensors", "metrics.json"]
+        )
+        and all(
+            (d / sub / (g + "-" + case + ".wav")).exists()
+            for sub in ["samples", "listen"]
+            for g in GROUPS
+            for case in ["34", "new"]
+        )
+    )
+
+
+def report(source, out):
+    asr = get(out / "asr.json")
+    content = []
+    add = content.append
+    esc = html.escape
+    add("""<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Билл • эксперимент 41</title><style>
+body{background:#121820;color:#eef2f6;font:16px/1.5 system-ui;max-width:1060px;margin:auto;padding:2rem 5%}h1{font-size:clamp(2rem,4vw,3.8rem);line-height:1.04}h2{border-top:1px solid #495568;padding-top:24px;margin-top:3rem}
+h3{margin-top:0;font-size:1.45rem}p,small{color:#c3ceda}b{color:#f5cc7d}strong{color:#82e3c9}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+article{background:#202b39;border-radius:16px;padding:20px}audio{width:100%;height:38px;margin-block:8px}summary{cursor:pointer;color:#90deef}label{display:block;color:#9ddbd8;font-size:.94rem;margin-top:14px}small{display:block;margin-bottom:8px}code{color:#9ddbd8}</style>
+<header>ЛОКАЛЬНЫЙ ЭКСПЕРИМЕНТ &nbsp; / &nbsp; 41</header><h1>Голос Билла</h1>
+<p>База использует тот же образец голоса №8. A — 29 исходных записей, B — те же 29 после обработки, C — 15 из B, отобранных по регистру. Для каждого варианта заново инициализировали LoRA. Записи в плеерах приведены к близкой громкости.</p>""")
+    audit = get(source / "audit.json")["summary"]
+    add(
+        "<details><summary>Проверка разборчивости обучающих записей</summary><p>До обучения Whisper Base на русском без подсказки текста показал WER "
+        + " · ".join(g + " " + format(audit[g]["wer"], ".1%") for g in "ABC")
+        + ". На одинаковых фразах из A и B после обработки ошибок стало больше в "
+        + str(audit["worse_after"])
+        + " случаях, меньше в "
+        + str(audit["better_after"])
+        + ", столько же в "
+        + str(audit["equal"])
+        + ". Состав C отличается. Этот тест характеризует распознавание, а не тембр и качество обученных моделей. Расшифровки находятся в audit.json.</p></details>"
+    )
+    data = get(source / "data.json")
+    add(
+        "<p><b>Контрольная реплика №34</b> &nbsp; "
+        + esc(data["items"]["34"]["text"])
+        + "</p><section>"
+    )
+
+    def player(path, asrkey):
+        add('<audio controls preload="none" src="' + path + '"></audio>')
+        if asrkey in asr:
+            r = asr[asrkey]
+            add(
+                "<small>Whisper · WER "
+                + format(r["wer"], ".0%")
+                + " &nbsp; "
+                + esc(r["text"])
+                + "</small>"
+            )
+
+    for tag in "ab":
+        name = "ref-" + tag + ".wav"
+        shutil.copyfile(source / tag / "34.wav", out / name)
+        add("<article>" + ("До очистки" if tag == "a" else "После очистки"))
+        player(name, tag + "/34.wav")
+        add("</article>")
+    add("</section><p><b>Новый текст</b> &nbsp; Сделка закрыта. Где мои ключи?</p>")
+    add(
+        "<details><summary>Как читать результаты</summary><p>На шагах 29, 58 и 87 считали среднюю ошибку предсказания токенов CE на №3 и №108 в обеих обработках. Сохранены лучший из трёх шагов и последний шаг. Отрицательная разница с базой означает меньшую ошибку. Положительная разница предупреждает о возможном ухудшении. Сравнивать CE можно только внутри одной модели.</p><p>№34 не участвовала в подборе. WER показывает долю ошибок автоматического распознавания. Сам распознаватель может ошибаться. Указаны продолжительность, число внутренних пауз от 120 мс и приблизительная медиана периодичности YIN. Эти измерения не доказывают сходство с актёром. Для каждой фразы использован один и тот же seed во всех вариантах.</p></details>"
+    )
+    short = []
+    for k, title in NAMES.items():
+        stats = {g: get(out / k / g / "metrics.json") for g in "ABC"}
+        if not all(stats.values()):
+            continue
+        choice = min(stats, key=lambda g: stats[g]["delta"])
+        a = asr.get(k + "/samples/" + choice + "-new.wav", {})
+        b = asr.get(k + "/samples/base-new.wav", {})
+        detail = "Выбор по наименьшей ошибке среди трёх адаптеров."
+        if stats[choice]["delta"] >= 0:
+            detail = "На проверке база лучше или равна выбранному адаптеру."
+        if a and b:
+            detail += (
+                " WER на новом тексте у базы "
+                + format(b["wer"], ".0%")
+                + ", у адаптера "
+                + format(a["wer"], ".0%")
+                + "."
+            )
+        path = k + "/listen/" + choice + "-new.wav"
+        if (out / path).exists():
+            short.append((k, title, choice, detail, path))
+    if short:
+        add("<h2>Что послушать в первую очередь</h2><section>")
+        for k, title, choice, detail, path in short:
+            add("<article><b>" + title + " · " + choice + "</b><p>" + detail + "</p>")
+            player(path, k + "/samples/" + choice + "-new.wav")
+            add("</article>")
+        add("</section>")
+    for k, title in NAMES.items():
+        d = out / k
+        if not d.exists():
+            continue
+        add("<h2>" + title + ("" if complete(d) else " · неполный запуск") + "</h2>")
+        t = get(d / "tests.json")
+        rows = {g: get(d / g / "metrics.json") for g in "ABC"}
+        if all(rows.values()):
+            top = min(rows, key=lambda g: rows[g]["delta"])
+            add(
+                "<p>"
+                + (
+                    "Минимальная CE на проверке у адаптера <strong>"
+                    + top
+                    + "</strong>."
+                    if rows[top]["delta"] < 0
+                    else "<b>Ни один адаптер не улучшил проверочную CE относительно базы.</b>"
+                )
+                + "</p>"
+            )
+        add("<section>")
+        for g in GROUPS:
+            add(
+                "<article><h3>"
+                + ("Без обучения" if g == "base" else "Вариант " + g)
+                + "</h3>"
+            )
+            if g != "base" and rows[g]:
+                r = rows[g]
+                tag = "strong" if r["delta"] < 0 else "b"
+                add(f"<{tag}>Шаг {r['best']['step']} · Δ CE {r['delta']:+.4f}</{tag}>")
+            if g == "base" and get(d / "base.json"):
+                vals = list(get(d / "base.json").values())
+                add(f"Проверочная CE {sum(vals) / len(vals):.4f}")
+            for label in ("34", "new"):
+                fname = g + "-" + label + ".wav"
+                if not (d / "listen" / fname).exists():
+                    continue
+                add(
+                    "<label>" + ("№34" if label == "34" else "Новый текст") + "</label>"
+                )
+                player(k + "/listen/" + fname, k + "/samples/" + fname)
+                r = t.get(g, {}).get(label, {})
+                if "seconds" in r:
+                    dup = g != "base" and r["sha256"] == t.get("base", {}).get(
+                        label, {}
+                    ).get("sha256")
+                    add(
+                        f"<small>{r['seconds']:.2f} с · пауз {len(r['gaps'])} · YIN {r['yin_p50']} Гц</small>"
+                    )
+                    if dup:
+                        add("<b>Звук побитно совпал с базой</b>")
+            add("</article>")
+        add("</section>")
+    add(
+        '<script>document.addEventListener("play",e=>document.querySelectorAll("audio").forEach(a=>{if(a!==e.target)a.pause()}),true)</script></html>'
+    )
+    page = out / "Bill-41.html"
+    page.write_text("\n".join(content), "utf8")
+    dest = out / "Bill-Results41.zip"
+    with zipfile.ZipFile(dest.with_suffix(".tmp"), "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(out.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(out)
+            if "tokens" in rel.parts or p.suffix not in [
+                ".html",
+                ".json",
+                ".wav",
+                ".txt",
+            ]:
+                continue
+            if p.name.startswith("speech-"):
+                continue
+            z.write(p, rel.as_posix())
+        z.write(source / "audit.json", "audit.json")
+        z.write(source / "data.json", "data.json")
+        z.write(source / "models.json", "models.json")
+    dest.with_suffix(".tmp").replace(dest)
+    log("HTML", page)
+    log("ZIP", dest)
+    downloads = Path(__file__).resolve().parent
+    if downloads.name.lower() == "downloads":
+        copy = downloads / ("Bill-Results41-" + VERSION[:8] + ".zip")
+        try:
+            if not copy.exists() or digest(copy) == get(out.parent / "copied.json").get(
+                "digest"
+            ):
+                shutil.copyfile(dest, copy)
+                (out.parent / "copied.json").write_text(
+                    json.dumps(dict(digest=digest(copy)))
+                )
+                log("COPY", copy)
+        except OSError:
+            log("Results remain in", out)
+
+
+def main():
+    global LOG, HOME
+    p = argparse.ArgumentParser(description="Bill 41 / adapter training")
+    p.add_argument("--root", type=Path, default=Path("M:/AI/BillDataset"))
+    p.add_argument("--repo", type=Path, default=Path("M:/AI/CapriCore-Bill"))
+    p.add_argument("--python", type=Path)
+    p.add_argument("--only", choices=list(NAMES))
+    p.add_argument("--no-asr", action="store_true")
+    p.add_argument("--say")
+    p.add_argument("--group", choices=GROUPS, default="B")
+    p.add_argument("--extract", action="store_true")
+    p.add_argument("--report", action="store_true")
+    a = p.parse_args()
+    if a.say and not a.only:
+        p.error("--say requires --only mtl or --only qwen")
+    if sys.platform != "win32" and not (a.extract or a.report):
+        p.error("Training target is Windows + NVIDIA")
+    if a.python:
+        a.python = a.python.resolve()
+    a.root = a.root.resolve()
+    a.repo = a.repo.resolve()
+    HOME = a.root / "Train41"
+    run = HOME / VERSION[:8]
+    source = run / "source"
+    out = run / "results"
+    for d in [out, HOME / "tmp"]:
+        d.mkdir(parents=True, exist_ok=True)
+    guard = (HOME / "active.lock").open("a+b")
+    if os.name == "nt":
+        import msvcrt
+
+        guard.seek(0)
+        try:
+            msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            sys.exit("Train41 is already running")
+    LOG = run / "run.log"
+    log("Bill 41", VERSION[:8], time.ctime(), "OUTPUT", out)
+    unpack(source)
+    if a.extract:
+        log("SOURCE", source)
+        return
+    if a.report:
+        report(source, out)
+        return
+    log("Free disk %.1f GiB" % (shutil.disk_usage(HOME).free / 2**30))
+    tasks = [a.only] if a.only else list(NAMES)
+    exe = None
+    errors = []
+    if os.name == "nt":
+        import ctypes
+
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+    try:
+        for k in tasks:
+            if not a.say and complete(out / k):
+                log("Already complete", k)
+                continue
+            if (
+                a.say
+                and a.group != "base"
+                and not (out / k / a.group / "best.safetensors").exists()
+            ):
+                raise RuntimeError("No saved adapter for " + k + " " + a.group)
+            if not exe:
+                exe = setup(a, source)
+            try:
+                model = modeldir(a, source, k)
+                cmd = py(exe, source / "engine.py", k, source, model, out)
+                if a.say:
+                    cmd += ["--say", a.say, "--group", a.group]
+                log("START", k)
+                call(cmd, source)
+                if not a.say and not complete(out / k):
+                    raise RuntimeError("Missing output files")
+                log("DONE", k)
+            except Exception:
+                errors.append(k)
+                log(traceback.format_exc())
+        if not a.say and not a.no_asr and any(out.glob("*/samples/*.wav")):
+            try:
+                if not exe:
+                    exe = setup(a, source)
+                call(
+                    py(
+                        exe,
+                        source / "check.py",
+                        source,
+                        modeldir(a, source, "asr"),
+                        out,
+                    ),
+                    source,
+                )
+            except Exception:
+                log(
+                    "ASR unavailable. Audio and adapters are kept.",
+                    traceback.format_exc(),
+                )
+                errors.append("asr")
+    finally:
+        if os.name == "nt":
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
+        if not a.say:
+            (out / "status.json").write_text(
+                json.dumps({k: complete(out / k) for k in NAMES})
+            )
+            report(source, out)
+        log("LOG", LOG)
+    if errors:
+        sys.exit(
+            "Incomplete: " + ", ".join(errors) + ". Rerun the same command to resume."
+        )
+    log("DONE", out)
+
+
+LOG = None
+PAYLOAD = b''
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit("Stopped. Rerun to resume.")
+    except Exception:
+        log(traceback.format_exc())
+        sys.exit(1)

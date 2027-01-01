@@ -1,0 +1,23 @@
+from finish import *
+def display(files):
+ plt.rcParams.update({'text.color':'#eef3fc','axes.labelcolor':'#cbd5e1','axes.edgecolor':'#1f2937','xtick.color':'#bfc9dc','ytick.color':'#bfc9dc','font.size':11,'axes.facecolor':'#0d131e','figure.facecolor':'#111923'})
+ fig=plt.figure(figsize=(12,10))
+ gs=fig.add_gridspec(4,1,height_ratios=[1,1,1,1.2],hspace=.48,left=.08,right=.958,top=.875,bottom=.07)
+ fig.text(.08,.962,'Как звучат три «так»',fontsize=20,weight='bold',va='center')
+ fig.text(.08,.93,'Отсчёт от начала первого «т»   /   одинаковый масштаб времени и уровня   /   окно 40 мс',color='#bfc9dc')
+ u=fig.add_subplot(gs[3,0])
+ for i,(tag,label,start,col,times) in enumerate(files):
+  a=fig.add_subplot(gs[i,0]);x=read(W/(tag+'.wav'))
+  f,t,z=st(x)
+  a.imshow(z,extent=(-start,t[-1]-start,0,12),origin='lower',aspect='auto',cmap='inferno',vmin=-75,vmax=-26,interpolation='bilinear')
+  a.set_ylim(0,5.25);a.set_xlim(-.025,1.235)
+  a.set_yticks([1,2,3,4,5]);a.set_ylabel('кГц');a.set_xticks(np.arange(0,1.21,.1))
+  a.set_title(label,loc='left',color=col,fontweight='bold',fontsize=12)
+  a.set_title('Время, с',loc='right',color='#adbacb',fontsize=10)
+  a.axhspan(3.15,3.55,ec='#91f4ff',lw=.8,alpha=.55,facecolor='none')
+  v=envdb(ltas(x,times),16);u.plot(np.arange(len(v))*.01,v,color=col,label=label.split('   ')[0],lw=2.2)
+ u.set_title('Спектральная огибающая на гласных «а»',loc='left',fontsize=12,fontweight='bold',pad=10)
+ u.set_ylabel('Отн. дБ');u.set_xlim(.25,5.15);u.set_ylim(-57,-17);u.set_xticks(np.arange(.5,5.1,.5))
+ u.set_xlabel('Частота, кГц');u.axvspan(3.15,3.55,color='#91f4ff',alpha=.1);u.grid(alpha=.12);u.legend(loc='lower left',frameon=False,ncol=3,fontsize=10)
+ fig.savefig('t45/spectra.png',dpi=123)
+if __name__=='__main__':display([('original','Оригинал   /   №34',.385,'#76e0d1',TA),('old-34','Версия 44   /   ×5',.065,'#fdb957',TQ),('match','Версия 45Б   /   ×5, тембр, высота и ритм',.065,'#beadff',TC)])

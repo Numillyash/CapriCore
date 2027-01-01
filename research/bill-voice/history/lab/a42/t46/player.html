@@ -1,0 +1,73 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Билл • 46</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f7fc;background:#0d141e;font:16px/1.5 system-ui,sans-serif;--mint:#83e3d1;--sub:#b3c2d5;--gold:#ffca76}
+main{width:min(810px,94%);margin:4vh auto}header,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+b{color:var(--mint)}header{color:var(--sub);margin-bottom:20px}button,select{border:1px solid #3c485b;border-radius:10px;background:#232f40;color:inherit;padding:12px;font:inherit;cursor:pointer}select{max-width:100%;font-size:15px}button:hover,select:hover{border-color:var(--mint)}:focus-visible{outline:2px solid var(--mint)}
+article{background:#161f2c;border:1px solid #293648;border-radius:17px;padding:24px;margin:12px 0}
+h1{font-size:clamp(22px,4vw,27px);line-height:1.26;letter-spacing:-.4px;margin:5px 0 11px}h2{font-size:18px;margin:0 0 12px}
+p,small,footer,summary,label{color:var(--sub);font-size:14px}small{display:block}p{margin:5px 0}#note{min-height:42px}
+#play{background:var(--mint);color:#09221d;font-weight:650;min-width:132px;border:none}#time{margin-right:auto;font-variant-numeric:tabular-nums;color:var(--sub);font-size:14px}
+#back{color:var(--gold);font-size:15px}label,summary{cursor:pointer}input{accent-color:var(--mint)}
+#track{height:80px;position:relative;margin:15px 0 10px}canvas,input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0}input[type=range]{opacity:0;cursor:pointer}#track:focus-within{outline:1px solid var(--mint)}
+#presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}#presets button{font-weight:600;font-size:17px}#presets small{font-weight:400;font-size:13px}
+button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#3d3224}button[aria-pressed=true] small{color:inherit}#modes{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}#modes button{font-size:14px;padding:9px 13px}#modes [aria-pressed=true]{background:#183632;color:var(--mint);border-color:#65b5a9}
+details{margin:14px 0;padding:0 4px}summary{font-size:16px}details p{margin:12px 0}
+@media(max-width:600px){main{margin:14px auto}article{padding:16px}header{margin-bottom:12px}#presets{grid-template-columns:1fr 1fr}#play{min-width:110px}.bar{gap:7px}#back{width:100%}#track{height:57px}h1{font-size:20px}#modes button{flex-grow:1}}
+</style>
+<main><header><b>Билл &nbsp;/&nbsp; 46</b><select id="cases" aria-label="Запись"></select></header>
+<article><small id="id"></small><h1 id="words"></h1><p id="note"></p>
+<div id="track"><canvas id="wave"></canvas><input id="seek" aria-label="Позиция" type="range" min="0" max="1" step=".001"></div>
+<div class="bar"><button id="play">Слушать</button><span id="time"></span><label><input id="loop" type="checkbox"> Повтор</label><button id="back">Сравнить с 45А</button></div>
+</article><article><h2>Сила многоголосия</h2><div id="presets"></div>
+<p id="info"></p><div id="modes"></div></article>
+<footer>Переключай во время речи. Пробел — пуск и пауза. Клавиша A — сравнить с 45А. Для наушников и одного динамика.</footer>
+<details><summary>Чем отличаются варианты</summary>
+<p>44 — нижняя копия на три полутона ниже, сила ×5. В 45А эквалайзер, насыщение и шумовая составляющая действовали на всю смесь. На четырёх дублях вклад нижней копии после обработки оказался примерно на 11–13 дБ ниже основного голоса.</p>
+<p>В 46 основной голос обрабатывается отдельно. К нему подмешиваются два голоса. Ближний повышен на 0,76 полутона, нижний понижен на 3 полутона. Они вступают с небольшими разными задержками. Для 46Б их уровни относительно основной дорожки около −5,7 и −4,6 дБ по RMS. Суммарная громкость примеров выровнена. Кнопка «Только эффект» воспроизводит дополнительные дорожки 46Б отдельно с повышением громкости до уровня остальных примеров.</p>
+<p>В записях группы B у 98 из 102 реплик чаще встречаются пары пиков, отстоящие на 68–85 центов, чем в среднем по двум соседним полосам. В остальных 48 репликах это встречается один раз. На 79 репликах группы B за пределами первых 23 признак есть в 75 случаях. Интервал выбран по первым 23. Группы уже выделены по акустике. Знак сдвига, уровень и число дорожек этот подсчёт не определяет.</p>
+<p>Для подсчёта использованы локальные спектральные пики в полосе примерно 1,29–6,06 кГц. Окно 60 мс, шаг 10 мс. Вес пары равен геометрическому среднему амплитуд. Из сглаженной плотности расстояний в 68–85 центах вычтено среднее по 43–56 и 100–113 центам.</p>
+<p>Синтез и его обработки переключаются синхронно. Если оригинал из серии отличается по длительности, при переходе к нему и обратно воспроизведение начинается с начала. Сравнение пригодно для оценки эффекта и разборчивости. Акустическое совпадение не доказывает точную реконструкцию студийной цепочки.</p></details><p id="err" role="alert"></p></main>
+<script>
+const data=__DATA__, $=x=>document.getElementById(x),sr=24000;
+const names={'45':['45А','Предыдущая'],'46A':['46А','Умеренно'],'46B':['46Б','Сильно'],'46C':['46В','Предельно'],dry:['Вход'],wet:['Только эффект'],ref:['Из серии'],'44':['44 · ×5']};
+const descr={'45':'Версия с прежней обработкой всей смеси.','46A':'Добавлен близкий по высоте голос. Уровень нижнего голоса остался на ×5.','46B':'Оба добавочных голоса звучат отчётливее. К ним добавлены короткое отражение и насыщение.','46C':'Громкость добавочных дорожек ещё на 3,9 дБ выше относительно основной. Согласные могут теряться.',dry:'Исходная запись до добавления новых эффектов.',wet:'Только дополнительные дорожки 46Б. Основной голос выключен.',ref:'Запись из серии. В ней остался фон сцены.','44':'Прежняя версия ×5 до коррекции тембра.'};
+let ctx,src,gain,curr,mode='46B',other='46B',pos=0,from=0,dur=0,buf={},raf=0,env=[];
+function decode(k){if(buf[k])return buf[k];let s=atob(curr.audio[k]),a=new Uint8Array(s.length);for(let i=0;i<s.length;++i)a[i]=s.charCodeAt(i);let v=Float32Array.from(new Int16Array(a.buffer),x=>x/32768);return buf[k]=v}
+function time(){return src?Math.min(dur,Math.max(0,ctx.currentTime-from)):pos}
+function paint(){
+ const c=$('wave'),u=c.getContext('2d'),h=c.height,t=time(),p=t/dur*c.width;
+ u.clearRect(0,0,c.width,h);for(let i=0;i<env.length;i++){u.fillStyle=i*8<p?'#83e3d1':'#657990';let v=Math.max(2,h*.94*env[i]);u.fillRect(i*8,(h-v)/2,5,v)}
+ u.fillStyle='#ffcb73';u.fillRect(Math.min(c.width-3,p),0,3,h);$('seek').value=t;$('time').textContent=t.toFixed(1)+' / '+dur.toFixed(1)+' с';$('play').textContent=src?'Пауза':'Слушать';cancelAnimationFrame(raf);if(src)raf=requestAnimationFrame(paint)
+}
+function wave(){
+ let x=decode(mode),c=$('wave');dur=x.length/sr;c.width=2*c.clientWidth;c.height=2*c.clientHeight;$('seek').max=dur;env=[];
+ let n=Math.ceil(c.width/8);for(let i=0;i<n;++i){let v=0;for(let j=Math.floor(i*x.length/n);j<Math.floor((i+1)*x.length/n);++j)v=Math.max(v,Math.abs(x[j]));env.push(v)}
+ let peak=Math.max(...env)||1;env=env.map(v=>Math.pow(v/peak,.66));paint()
+}
+function cut(){if(!src)return;pos=time();src.onended=null;let t=ctx.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(0,t,.003);src.stop(t+.017);src=null;paint()}
+function play(){
+ try{if(!ctx)ctx=new AudioContext();ctx.resume();if(pos>=dur-.003)pos=0;
+ let x=decode(mode),b=ctx.createBuffer(1,x.length,sr);b.copyToChannel(x,0);
+ let s=ctx.createBufferSource();s.buffer=b;gain=ctx.createGain();s.connect(gain);gain.connect(ctx.destination);
+ let now=ctx.currentTime;gain.gain.setValueAtTime(0,now);gain.gain.setTargetAtTime(1,now,.003);src=s;
+ s.onended=()=>{if(src!==s)return;src=null;pos=0;if($('loop').checked)play();else paint()};s.start(now,pos);from=now-pos;paint()
+ }catch(e){$('err').textContent=e.message}
+}
+function select(k){
+ let active=!!src;cut();if((mode==='ref'||k==='ref')&&decode(k).length!==decode(mode).length)pos=0;
+ mode=k;if(k.startsWith('46'))other=k;
+ document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ $('back').textContent=mode==='45'?'Вернуть '+names[other][0]:'Сравнить с 45А';$('info').textContent=descr[k];$('id').textContent=curr.by+'   /   '+names[k][0];wave();if(active)play()
+}
+function change(){
+ let active=!!src;cut();curr=data[+$('cases').value];buf={};pos=0;mode='46B';other=mode;
+ $('note').textContent=curr.note;$('words').textContent=curr.text;
+ for(const [id,keys] of [['presets',['45','46A','46B','46C']],['modes',['dry','44','wet','ref']]]){
+ $(id).replaceChildren();for(const k of keys)if(curr.audio[k]){let b=document.createElement('button');b.textContent=names[k][0];if(names[k][1]){let s=document.createElement('small');s.textContent=names[k][1];b.append(s)}b.dataset.k=k;b.onclick=()=>select(k);$(id).append(b)}}
+ select(mode);if(active)play()
+}
+data.forEach((g,i)=>$('cases').add(new Option(g.name,i)));$('cases').onchange=change;$('play').onclick=()=>src?cut():play();
+$('back').onclick=()=>select(mode==='45'?other:'45');$('seek').oninput=e=>{let v=+e.target.value,r=!!src;cut();pos=v;if(r)play();else paint()};
+window.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.tagName==='SELECT')return;if(e.code==='Space'&&e.target.type!=='checkbox'){e.preventDefault();$('play').click()}if(e.code==='KeyA')$('back').click()};
+window.onresize=wave;change()
+</script></html>

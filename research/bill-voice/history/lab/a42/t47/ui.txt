@@ -1,0 +1,49 @@
+<style>
+#presets button{padding:10px 6px}#presets{margin-bottom:20px}#words{font-size:clamp(20px,3vw,25px)}header{gap:6px}#track{height:56px}#modes{gap:6px}#modes button{font-size:13px}#info{min-height:44px}#pic{width:100%;border-radius:16px;display:block;margin:16px 0 8px}article{padding:20px}#part{margin:12px 0 0;width:100%;font-size:15px}#back{color:var(--mint)}#id{color:var(--gold)}#scroll{overflow:auto}#pic{min-width:610px}footer{margin-top:9px}
+</style>
+<main><header><b>Билл &nbsp;/&nbsp; 47</b><small>Qwen A · 42029 · №130</small></header>
+<article><small id="id"></small><h1 id="words">Круг работает, только если взяться за руки! И при этом здесь все, кто для меня опасен, так что я всех разом и уничтожу!</h1>
+<div id="presets"></div>
+<p id="info"></p>
+<select aria-label="Участок" id="part"><option>Вся реплика</option><option>Круг работает…</option><option>Только если взяться за руки</option><option>И при этом здесь все…</option><option>Кто для меня опасен</option><option>Так что я всех разом и уничтожу!</option></select>
+<div id="track"><canvas id="wave"></canvas><input id="seek" aria-label="Позиция" type="range" min="0" max="1" step=".001"></div>
+<div class="bar"><button id="play">Слушать</button><span id="time"></span><label><input id="loop" type="checkbox"> Повтор</label><button id="back">К оригиналу</button></div>
+<details><summary>Остальные версии и голос без многоголосия</summary><div id="modes"></div></details>
+<footer>Пробел — пуск и пауза. Клавиша A — переключение между оригиналом и выбранной записью. Позиция пересчитывается по участкам фразы, приблизительно до слова.</footer></article>
+<article><h2>Где расходится интонация</h2>
+<p>На «взяться за руки» и «разом» голос из серии поднимается. В присланном дубле на этих местах он уходит вниз. В 47Б скорректированы высота и длительность отдельных звуков. Концовка оригинала содержит заметный фон, поэтому её оценки менее надёжны.</p>
+<div id="scroll"><img id="pic" src="data:image/png;base64,__PIC__" alt="Спектрограммы и сравнение высоты по восьми участкам оригинала, версии 46Б и версии 47Б"></div>
+<p>Шкала спектрограмм общая, от −75 до −26 дБ, окно 40 мс с шагом 5 мс. По горизонтали время в секундах. На нижнем графике показаны медианы по речевым участкам, а не непрерывная мелодия фразы.</p>
+<details><summary>Проверка эффекта и ограничения</summary>
+<p>Из архива использованы именно файлы 46A, 46B, 46C и предыдущие миксы. Вклад эффекта в 46Б оценён по wet.wav и основной дорожке, восстановленной из dry.wav с эквализацией версии 46. Линейная смесь двух дорожек воспроизводит присланный 46Б с остатком ниже −110 дБ по отношению к миксу. Эффект по RMS тише основы на 1,66 дБ, на последнем слове — примерно на 1,8 дБ.</p>
+<p>В 47А и 47Б исходный синтез один. Интонация изменена в Praat методом наложения соседних периодов сигнала. Дубли для многоголосия сделаны заново на этой основе. В 47Б два добавочных голоса, сдвинутые на −3 и +0,76 полутона, задержаны в среднем на 5,1 и 4 мс. Задержка плавно меняется, в смеси есть короткое отражение и мягкое насыщение. До итогового эквалайзера суммарный эффект тише основного голоса на 2,1 дБ. Сигнал из серии не подмешивался.</p>
+<p>У исходной фразы 23 слова. Whisper Small распознал их все в 46А, 46Б, 47А и 47Б при сравнении без пунктуации, регистра и различия е/ё. В 45 и 46В вместо «Круг» выдал «Хрук». Это результат автоматической проверки, а не доказательство слышимого дефекта. Громкость воспроизведения приведена примерно к −22,5 LUFS.</p>
+<p>Высота оценена по сумме выраженности гармоник в окнах с ясным тоном. В многоголосии алгоритм иногда выбирает соседнюю дорожку. Второй расчёт, по автокорреляции в Praat, подтверждает направление изменений и даёт несколько другие числа. Параметры 47 настроены на этой реплике. Близость графиков ожидаема и не предсказывает результат на другом тексте.</p>
+</details></article><p id="err" role="alert"></p></main>
+<script>
+const data=__DATA__, $=x=>document.getElementById(x),sr=24000;
+const names={ref:['Оригинал','Из серии'],'46B':['46Б','Присланный'],nA:['47А','Новый ритм'],nB:['47Б','Ритм и тембр'],dry:['Вход Qwen'],nlead:['47 без дублей'],'44':['44 ×5'],'45':['45А'],'46A':['46А'],'46C':['46В']};
+const descr={ref:'Оригинальная вырезка S02E21. В финале слышен фон сцены.','46B':'Присланный сильный вариант. Обе дополнительные дорожки остаются в миксе до последнего слова.',nA:'Изменены мелодика и ритм. На скорректированном голосе повторена схема эффектов 46Б.',nB:'Мелодика и ритм как у 47А. Изменены задержки дублей, их уровни и частотный баланс.',dry:'Выход Qwen A из архива до добавления эффектов.',nlead:'Основной голос после изменения высоты, ритма и спектральной огибающей. Добавочные голоса отключены.','44':'Нижняя копия ×5.','45':'Тембровая коррекция всей смеси ×5.','46A':'Умеренное многоголосие из архива.','46C':'Максимальное многоголосие из архива.'};
+let ctx,src,gain,curr={audio:data},mode='nB',other='nB',pos=0,from=0,dur=0,buf={},raf=0,env=[],offset=0;
+const spans=k=>k==='ref'?[0,.966,2.638,3.98,5.115,8.30]:k.startsWith('n')?[0,.760,2.465,3.79,4.90,7.334]:[0,.68,2.11,3.335,4.435,6.40];
+function convert(t,a,b){
+ let i=0;while(i<4 && t>=a[i+1])i++;
+ return b[i]+Math.min(1,Math.max(0,(t-a[i])/(a[i+1]-a[i])))*(b[i+1]-b[i])
+}
+__COMMON__
+function select(k,reset=false){
+ let active=!!src;cut();let i=$('part').selectedIndex,ends=spans(k),a=i?ends[i-1]:0,b=i?ends[i]:ends[5];
+ pos=reset?0:Math.max(0,convert(pos+offset,spans(mode),ends)-a);
+ mode=k;offset=a;if(k!=='ref')other=k;
+ document.querySelectorAll('[data-k]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.k===k));
+ $('back').textContent=k==='ref'?'Вернуться к '+names[other][0]:'К оригиналу';$('info').textContent=descr[k];$('id').textContent=names[k][0]+'   /   '+(i?'Фрагмент '+i:'Вся реплика');
+ let x=decode(k);curr.slice=x.subarray(Math.round(a*sr),Math.round(b*sr));pos=Math.min(pos,curr.slice.length/sr);wave();if(active)play()
+}
+for(const [id,keys] of [['presets',['ref','46B','nA','nB']],['modes',['dry','44','45','46A','46C','nlead']]]){
+ for(const k of keys){let b=document.createElement('button');b.textContent=names[k][0];b.dataset.k=k;if(names[k][1]){let s=document.createElement('small');s.textContent=names[k][1];b.append(s)}b.onclick=()=>select(k);$(id).append(b)}}
+$('part').onchange=()=>select(mode,true);
+$('play').onclick=()=>src?cut():play();
+$('back').onclick=()=>select(mode==='ref'?other:'ref');$('seek').oninput=e=>{let v=+e.target.value,r=!!src;cut();pos=v;if(r)play();else paint()};
+window.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;if(e.code==='Space'&&e.target.type!=='checkbox'&&e.target.tagName!=='SELECT'){e.preventDefault();$('play').click()}if(e.code==='KeyA')$('back').click()};
+window.onresize=wave;select(mode,true)
+</script></html>

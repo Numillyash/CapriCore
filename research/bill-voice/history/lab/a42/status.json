@@ -1,0 +1,31 @@
+{
+  "counts": {
+    "qwen-base": 12,
+    "qwen-A": 12,
+    "mtl-base": 12,
+    "mtl-A": 12,
+    "mtl-C": 12
+  },
+  "errors_and_words": {
+    "qwen-base": [
+      9,
+      96
+    ],
+    "qwen-A": [
+      11,
+      96
+    ],
+    "mtl-base": [
+      32,
+      96
+    ],
+    "mtl-A": [
+      40,
+      96
+    ],
+    "mtl-C": [
+      30,
+      96
+    ]
+  }
+}

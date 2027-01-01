@@ -1,0 +1,77 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Билл • Пять реплик</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101620;color:#f5f7fa;font:16px/1.48 system-ui,sans-serif;--muted:#b0c1d5;--mint:#85e6cc;--gold:#ffcb78}
+main{width:min(868px,94%);margin:5vh auto}header,.row,.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}header b{font-size:18px;color:var(--mint)}small,footer,aside,p{color:var(--muted);font-size:14px}button{cursor:pointer;color:inherit;background:#212e40;border-radius:10px;border:1px solid #3b4b62;font:inherit;padding:11px 15px}
+button:hover{border-color:var(--mint)}button:focus-visible,#track:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+#lines{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#lines button{font-size:14px;text-align:left;line-height:1.28;padding:11px 13px}#lines b{display:block;color:var(--muted);margin:0 0 6px;font-weight:450;font-size:12px}
+#lines button[aria-pressed=true]{color:var(--mint);background:#193433;border-color:var(--mint)}#lines button[aria-pressed=true] b{color:inherit}
+article{background:#17212f;border:1px solid #2a384a;border-radius:18px;margin:14px 0;padding:24px}
+h1{font-size:clamp(23px,3vw,29px);line-height:1.24;letter-spacing:-.4px;margin:8px 0 21px;min-height:2.55em}
+#source{color:var(--gold)}#modes{display:flex;gap:7px;flex-wrap:wrap}#modes button{flex:1;white-space:nowrap;font-size:15px}
+#modes button[aria-pressed=true]{background:#3d3224;color:var(--gold);border-color:var(--gold)}
+[hidden]{display:none!important}
+#track{height:80px;position:relative;margin:15px 0 8px}canvas,input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0}input[type=range]{opacity:0;cursor:pointer}
+#play{background:var(--mint);font-weight:680;min-width:126px;border:none;color:#09221d}#progress{font-variant-numeric:tabular-nums;margin-right:auto}
+label{cursor:pointer;color:var(--muted);font-size:14px}input{accent-color:var(--mint)}#note{margin:22px 0 0;padding-top:16px;border-top:1px solid #354153}
+footer{line-height:1.6}#all{color:var(--mint);font-size:14px;padding:8px 13px}#all[aria-pressed=true]{background:var(--mint);color:#082725}
+#refmsg{margin-top:10px;font-size:13px}#warn{color:var(--gold)} .nav button{padding:4px 11px;font-size:16px}
+@media(max-width:670px){main{margin:18px auto}#lines{display:flex;overflow:auto;gap:6px;padding:3px}#lines button{flex:none;padding:9px 11px!important}#lines b{display:inline;margin-right:5px}#modes{display:grid;grid-template-columns:1fr 1fr}#modes button{padding:10px 6px;font-size:14px}article{padding:16px}#track{height:60px}.row{gap:9px}#play{min-width:103px}h1{font-size:21px}#source{font-size:12px}.nav{gap:5px}.nav button{padding:4px 8px}#note{margin-top:13px;padding-top:12px}}
+</style>
+<main><header><b>Билл &nbsp; / &nbsp; 52</b><button id="all" aria-pressed="false">Слушать все пять</button></header>
+<nav id="lines" aria-label="Реплики"></nav>
+<article><div class="row"><small id="source"></small><div class="nav"><button aria-label="Предыдущая реплика" id="prev">←</button><button aria-label="Следующая реплика" id="next">→</button></div></div>
+<h1 id="words"></h1>
+<div id="modes"><button data-mode="mix">С эффектами</button><button data-mode="voice">Ведущий голос</button><button data-mode="raw">Чистый Qwen</button><button data-mode="ref">Из серии</button></div>
+<aside id="refmsg"></aside>
+<div id="track"><canvas id="wave"></canvas><input id="seek" aria-label="Позиция в записи" type="range" min="0" max="1" step=".001"></div>
+<div class="row"><button id="play">Слушать</button><small id="progress"></small><label><input id="loop" type="checkbox"> Повтор</label></div>
+<p id="note"></p><aside id="warn" role="alert"></aside></article>
+<footer>В «Ведущем голосе» поправлены высота, форманты, ритм и громкость отдельных слогов. В режиме «С эффектами» добавлены два голоса, насыщение и реверберация.<br><br>Пробел — запуск и пауза. Клавиши 1–4 переключают дорожки, стрелки влево и вправо — реплики. При смене дорожки позиция пересчитывается приблизительно по словам. Громкость выровнена до −22,5 LUFS. Все записи встроены в плеер.</footer>
+</main>
+<script>
+const data=__DATA__, $=k=>document.getElementById(k), sr=24000, modes=['mix','voice','raw','ref'],mem={};
+let idx=0,mode='mix',seq=false,ctx,src,amp,begin=0,pos=0,dur=0,raf,env=[];
+function pcm(){let id=idx+mode;if(!mem[id]){let str=atob(data[idx].audio[mode]),b=Uint8Array.from(str,c=>c.charCodeAt(0));mem[id]=Float32Array.from(new Int16Array(b.buffer),v=>v/32768)}return mem[id]}
+function current(){return src?Math.min(dur,Math.max(0,ctx.currentTime-begin)):pos}
+function paint(){
+ const c=$('wave'),u=c.getContext('2d'),h=c.height,t=current(),p=t/dur*c.width;
+ u.clearRect(0,0,c.width,h);for(let i=0;i<env.length;i++){u.fillStyle=i*8<p?'#83e3d1':'#657990';let v=Math.max(2,h*.94*env[i]);u.fillRect(i*8,(h-v)/2,5,v)}
+ u.fillStyle='#ffcb73';u.fillRect(Math.min(c.width-3,p),0,3,h);$('seek').value=t;$('progress').textContent=t.toFixed(1)+' / '+dur.toFixed(1)+' с';$('play').textContent=src?'Пауза':'Слушать';cancelAnimationFrame(raf);if(src)raf=requestAnimationFrame(paint)
+}
+function wave(){
+ let x=pcm(),c=$('wave');dur=x.length/sr;c.width=2*c.clientWidth;c.height=2*c.clientHeight;$('seek').max=dur;env=[];
+ let n=Math.ceil(c.width/8);for(let i=0;i<n;++i){let v=0;for(let j=Math.floor(i*x.length/n);j<Math.floor((i+1)*x.length/n);++j)v=Math.max(v,Math.abs(x[j]));env.push(v)}
+ let peak=Math.max(...env)||1;env=env.map(v=>Math.pow(v/peak,.66));paint()
+}
+function cut(){if(!src)return;pos=current();src.onended=null;let t=ctx.currentTime;amp.gain.cancelScheduledValues(t);amp.gain.setTargetAtTime(0,t,.003);src.stop(t+.017);src=null;paint()}
+function auto(v){seq=v;$('all').setAttribute('aria-pressed',v);$('all').textContent=v?'Остановить серию':'Слушать все пять';if(v)$('loop').checked=false}
+function play(){
+ try{if(!ctx)ctx=new AudioContext();ctx.resume();if(pos>=dur-.003)pos=0;
+ let x=pcm(),b=ctx.createBuffer(1,x.length,sr);b.copyToChannel(x,0);
+ let s=ctx.createBufferSource();s.buffer=b;amp=ctx.createGain();s.connect(amp);amp.connect(ctx.destination);
+ let now=ctx.currentTime;amp.gain.setValueAtTime(0,now);amp.gain.setTargetAtTime(1,now,.003);src=s;
+ s.onended=()=>{if(src!==s)return;src=null;pos=0;if(seq && idx<4){load(idx+1,'mix');play()}else{auto(false);if($('loop').checked)play();else paint()}};s.start(now,pos);begin=now-pos;paint()
+ }catch(e){$('warn').textContent=e.message}
+}
+function load(n,m,p=0){
+ idx=(n+5)%5;let r=data[idx];mode=r.audio[m]?m:'mix';pos=p;
+ $('source').textContent=r.source;$('words').textContent=r.text;$('note').textContent=r.note;
+ $('refmsg').textContent=r.audio.ref?'Для сравнения доступна вырезка из серии с остаточным фоном.':'Авторская тестовая реплика. Оригинала из серии нет.';
+ for(let el of document.querySelectorAll('[data-mode]')){el.hidden=!r.audio[el.dataset.mode];el.setAttribute('aria-pressed',el.dataset.mode===mode)}
+ Array.from($('lines').children).forEach((el,i)=>el.setAttribute('aria-pressed',idx===i));
+ let nav=$('lines'),btn=nav.children[idx];if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=btn.offsetLeft-nav.offsetLeft-16;
+ wave()
+}
+function line(n){let active=!!src;cut();auto(false);load(n,mode);if(active)play()}
+function select(m){let r=data[idx];if(!r.audio[m]||m===mode)return;let active=!!src;cut();auto(false);let a=r.points[mode],b=r.points[m],i=0;while(i<a.length-2&&pos>a[i+1])i++;let t=b[i]+(pos-a[i])/(a[i+1]-a[i])*(b[i+1]-b[i]);load(idx,m,t);if(active)play()}
+for(let [i,r] of data.entries()){let b=document.createElement('button');b.innerHTML='<b>0'+(i+1)+'</b>'+r.title;b.onclick=()=>line(i);$('lines').append(b)}
+for(let b of document.querySelectorAll('[data-mode]'))b.onclick=()=>select(b.dataset.mode);
+$('prev').onclick=()=>line(idx-1);$('next').onclick=()=>line(idx+1);
+$('play').onclick=()=>src?cut():play();
+$('all').onclick=()=>{cut();if(seq){auto(false);return}auto(true);load(0,'mix');play()};
+$('loop').onchange=()=>auto(false);
+$('seek').oninput=e=>{let v=+e.target.value,r=!!src;cut();pos=v;if(r)play();else paint()};
+window.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;if(e.code==='Space'&&e.target.type!=='checkbox'){e.preventDefault();$('play').click()}if(e.target.type!=='range'&&['ArrowLeft','ArrowRight'].includes(e.key))line(idx+(e.key==='ArrowRight'?1:-1));if(/^[1-4]$/.test(e.key))select(modes[+e.key-1])};
+window.onresize=wave;load(0,'mix')
+</script></html>

@@ -1,0 +1,67 @@
+def main():
+    global np, signal, nd, binpath, sf
+    parser = argparse.ArgumentParser(description='Qwen A 42029, one long take, all effects and offline A/B.')
+    g=parser.add_mutually_exclusive_group()
+    g.add_argument('--wav',type=Path,help='24 kHz mono source without postprocessing')
+    g.add_argument('--say',help='Alternative text, up to 130 characters')
+    parser.add_argument('--out',type=Path,default=DS/'Voice46')
+    parser.add_argument('--ffmpeg',type=Path)
+    parser.add_argument('--seed',type=int,default=42029)
+    args=parser.parse_args()
+    if os.name=='nt' and E.exists() and Path(sys.executable).resolve()!=E.resolve():
+        return subprocess.call([str(E),'-I','-B','-X','utf8','-u',str(Path(__file__).resolve()),*sys.argv[1:]],env={**os.environ,'HF_HUB_OFFLINE':'1','TOKENIZERS_PARALLELISM':'false'})
+    os.environ.update(HF_HUB_OFFLINE='1',HF_HUB_DISABLE_TELEMETRY='1')
+    import numpy as np, soundfile as sf
+    from scipy import signal, ndimage as nd
+    print('[1/5] Checking FFmpeg + Rubber Band',flush=True)
+    binpath=str(args.ffmpeg) if args.ffmpeg else shutil.which('ffmpeg')
+    if not binpath or 'rubberband' not in subprocess.check_output([binpath,'-hide_banner','-filters'],text=True,errors='ignore'):
+        parser.error('Need FFmpeg with rubberband. Use --ffmpeg PATH')
+    ref=args.wav is None and args.say is None
+    txt=DEFAULT if ref else args.say if args.say is not None else 'Готовая запись'
+    if not txt.strip() or len(txt)>130:parser.error('Use 1 to 130 characters')
+    if args.wav is None:
+        print('[2/5] Qwen A / seed',args.seed,'| model check and synthesis',flush=True)
+        x,sr=render(txt,args.seed)
+    else:
+        print('[2/5] Loading WAV',args.wav,flush=True)
+        x,sr=sf.read(args.wav)
+    x=x.astype(float)
+    if sr!=24000 or x.ndim!=1 or len(x)<4800 or not np.isfinite(x).all() or rms(x)<.00001:
+        raise ValueError('Expected non-silent mono at 24 kHz')
+    args.out.mkdir(exist_ok=True,parents=True)
+    d=Path(tempfile.mkdtemp(prefix='Bill46-',dir=args.out))
+    print('OUTPUT',d,flush=True)
+    sf.write(d/'dry.wav',x,24000,subtype='FLOAT')
+    print('[3/5] Rendering 44 / 45A / 46A / 46B / 46C from one take',round(len(x)/S,2),'s',flush=True)
+    out=voices(x)
+    levels={}
+    for k in ['44','45','46A','46B','46C','wet']:
+        z=gain(out[k])
+        if not np.all(np.isfinite(z)) or len(z)!=len(x) or max(abs(z))>.946:raise ValueError('Check '+k)
+        levels[k]=round(float(loudness(z)),2)
+        sf.write(d/(k+'.wav'),z,S,subtype='PCM_24')
+        print('  ',k,levels[k],'LUFS',flush=True)
+    if ref:
+        out['ref'],rate=sf.read(io.BytesIO(base64.b64decode(REF)))
+        assert rate==S
+    print('[4/5] Building comparison page',flush=True)
+    data=[dict(name='№130 · Круг работает…' if ref else 'Сравнение',by='Qwen A · '+str(args.seed) if args.wav is None else 'WAV',text=txt,note='Один дубль на все варианты. Кнопка «Из серии» включает оригинал с тем же текстом.' if ref else 'Один дубль на все варианты обработки.',audio=encoded(out))]
+    page=d/(d.name+'.html')
+    page.write_text(fill(HTML,data),encoding='utf8')
+    (d/'run.json').write_text(json.dumps(dict(seed=args.seed if args.wav is None else None,text=txt if not args.wav else None,ref130=ref,levels=levels,seconds=len(x)/S),ensure_ascii=False,indent=2),encoding='utf8')
+    print('[5/5] Packing audio results',flush=True)
+    archive=d/(d.name+'.zip')
+    with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        for p in list(d.glob('*.wav'))+[d/'run.json']:z.write(p,p.name)
+    print('PLAYER',page)
+    print('RESULT',archive,flush=True)
+    if os.name=='nt' and ref:
+        for f in [page,archive]:
+            dest=Path(__file__).resolve().parent/f.name
+            try:
+                with dest.open('xb') as outfp,f.open('rb') as infp:shutil.copyfileobj(infp,outfp)
+                print('COPY',dest,flush=True)
+            except OSError as exc:print('Copy skipped:',exc)
+    print('DONE',flush=True)
+    return 0

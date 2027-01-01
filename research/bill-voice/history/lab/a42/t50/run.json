@@ -1,0 +1,606 @@
+{
+  "model": "Qwen A / Train41 abc70dc5",
+  "reference": 130,
+  "guides": {
+    "first": [
+      2.44,
+      [
+        372,
+        352,
+        400,
+        416
+      ]
+    ],
+    "middle": [
+      2.43,
+      [
+        328,
+        342,
+        428,
+        386
+      ]
+    ],
+    "end": [
+      2.78,
+      [
+        374,
+        392,
+        400,
+        416
+      ]
+    ],
+    "whole": [
+      7.68,
+      [
+        372,
+        352,
+        400,
+        416,
+        328,
+        342,
+        428,
+        386,
+        374,
+        392,
+        400,
+        416
+      ]
+    ]
+  },
+  "rows": [
+    {
+      "key": "01-whole-42029",
+      "group": "whole",
+      "seed": 42029,
+      "text": "Круг работает, только если взяться за руки! И при этом здесь все, кто для меня опасен, так что я всех разом и уничтожу!",
+      "wav": "01-whole-42029.wav",
+      "seconds": 6.4,
+      "pcm_sha256": "02ad2869fb6e4d82673cd0efb4d4a31c9f12401bcb60b7b5ab7b0e7a3b31acbd",
+      "cost": 6.948,
+      "active_seconds": 6.275,
+      "hz": [
+        396,
+        337,
+        312,
+        284,
+        336,
+        300,
+        296,
+        301,
+        300,
+        280,
+        262,
+        266
+      ],
+      "tail_db": 1.18,
+      "voiced_share": 0.569,
+      "pauses_s": [
+        [
+          4.305,
+          0.2
+        ]
+      ],
+      "peak": 0.21973
+    },
+    {
+      "key": "02-whole-42029",
+      "group": "whole",
+      "seed": 42029,
+      "text": "Круг работает, только если взяться за руки! И при этом здесь все, кто для меня опасен, так что я всех разом и... уничтожу!",
+      "wav": "02-whole-42029.wav",
+      "seconds": 7.44,
+      "pcm_sha256": "c58408daa32bc1f598b44f82abd9afd38f8340a2d45ba47a296437e3d5372758",
+      "cost": 3.806,
+      "active_seconds": 7.185,
+      "hz": [
+        364,
+        380,
+        378,
+        372,
+        330,
+        340,
+        294,
+        396,
+        328,
+        352,
+        323,
+        322
+      ],
+      "tail_db": -2.8,
+      "voiced_share": 0.544,
+      "pauses_s": [
+        [
+          3.23,
+          0.13
+        ],
+        [
+          4.625,
+          0.16
+        ],
+        [
+          5.86,
+          0.29
+        ],
+        [
+          6.325,
+          0.15
+        ]
+      ],
+      "peak": 0.2793
+    },
+    {
+      "key": "03-first-42029",
+      "group": "first",
+      "seed": 42029,
+      "text": "Круг работает, только если взяться за руки!",
+      "wav": "03-first-42029.wav",
+      "seconds": 2.24,
+      "pcm_sha256": "ba5a05eb0bd650abd69f22b276968f7917705d716356f9c72ae2f904d72ad8ce",
+      "cost": 3.74,
+      "active_seconds": 2.175,
+      "hz": [
+        346,
+        324,
+        304,
+        316
+      ],
+      "tail_db": 0.2,
+      "voiced_share": 0.605,
+      "pauses_s": [],
+      "peak": 0.20703
+    },
+    {
+      "key": "04-middle-42029",
+      "group": "middle",
+      "seed": 42029,
+      "text": "И при этом здесь все, кто для меня опасен!",
+      "wav": "04-middle-42029.wav",
+      "seconds": 2.16,
+      "pcm_sha256": "6f1c96636f7e10a20c1e80382eeb95acaebaa242e023c1f5767f1dbf15ec1ea4",
+      "cost": 6.133,
+      "active_seconds": 2.025,
+      "hz": [
+        282,
+        286,
+        278,
+        258
+      ],
+      "tail_db": 1.27,
+      "voiced_share": 0.626,
+      "pauses_s": [],
+      "peak": 0.21777
+    },
+    {
+      "key": "05-end-42029",
+      "group": "end",
+      "seed": 42029,
+      "text": "Так что я всех разом и уничтожу!",
+      "wav": "05-end-42029.wav",
+      "seconds": 2.16,
+      "pcm_sha256": "823bb95f59de2ce0b8aedb98fd33f967549be2090bccd4af6e7401f319d3d636",
+      "cost": 9.303,
+      "active_seconds": 2.045,
+      "hz": [
+        246,
+        302,
+        298,
+        278
+      ],
+      "tail_db": 0.03,
+      "voiced_share": 0.633,
+      "pauses_s": [],
+      "peak": 0.26562
+    },
+    {
+      "key": "06-end-42029",
+      "group": "end",
+      "seed": 42029,
+      "text": "Так что я всех разом и... уничтожу!",
+      "wav": "06-end-42029.wav",
+      "seconds": 2.8,
+      "pcm_sha256": "8389f6efd04ae618f861f05821e4154d66e2d45e6e9a5825285b0bee207fe33b",
+      "cost": 8.63,
+      "active_seconds": 2.57,
+      "hz": [
+        237,
+        238,
+        282,
+        285
+      ],
+      "tail_db": -0.32,
+      "voiced_share": 0.503,
+      "pauses_s": [
+        [
+          1.21,
+          0.255
+        ],
+        [
+          1.695,
+          0.14
+        ]
+      ],
+      "peak": 0.26367
+    },
+    {
+      "key": "07-whole-42053",
+      "group": "whole",
+      "seed": 42053,
+      "text": "Круг работает, только если взяться за руки! И при этом здесь все, кто для меня опасен, так что я всех разом и... уничтожу!",
+      "wav": "07-whole-42053.wav",
+      "seconds": 7.84,
+      "pcm_sha256": "6c88bbcf18cb10fb1a9e3b33e7e352244a4af11e47d26d6eb027a77f3397c6b1",
+      "cost": 5.823,
+      "active_seconds": 7.63,
+      "hz": [
+        332,
+        298,
+        286,
+        273,
+        314,
+        325,
+        294,
+        272,
+        283,
+        264,
+        300,
+        304
+      ],
+      "tail_db": -0.47,
+      "voiced_share": 0.537,
+      "pauses_s": [
+        [
+          2.52,
+          0.355
+        ],
+        [
+          4.825,
+          0.305
+        ],
+        [
+          6.575,
+          0.385
+        ]
+      ],
+      "peak": 0.19043
+    },
+    {
+      "key": "08-first-42053",
+      "group": "first",
+      "seed": 42053,
+      "text": "Круг работает, только если взяться за руки!",
+      "wav": "08-first-42053.wav",
+      "seconds": 2.4,
+      "pcm_sha256": "b9a33b35d1f2ce452825ffbdbe47a2d9b8690a938cdccb60e68c684f9d175592",
+      "cost": 4.803,
+      "active_seconds": 2.21,
+      "hz": [
+        318,
+        292,
+        290,
+        306
+      ],
+      "tail_db": 0.43,
+      "voiced_share": 0.619,
+      "pauses_s": [],
+      "peak": 0.26758
+    },
+    {
+      "key": "09-middle-42053",
+      "group": "middle",
+      "seed": 42053,
+      "text": "И при этом здесь все, кто для меня опасен!",
+      "wav": "09-middle-42053.wav",
+      "seconds": 2.56,
+      "pcm_sha256": "4c407322a78de136088d7a8c852e43f1cdbd4d445cbad8d7145fe390ca67ff0e",
+      "cost": 2.202,
+      "active_seconds": 2.29,
+      "hz": [
+        337,
+        324,
+        344,
+        340
+      ],
+      "tail_db": 0.5,
+      "voiced_share": 0.572,
+      "pauses_s": [],
+      "peak": 0.24219
+    },
+    {
+      "key": "10-end-42053",
+      "group": "end",
+      "seed": 42053,
+      "text": "Так что я всех разом и уничтожу!",
+      "wav": "10-end-42053.wav",
+      "seconds": 2.64,
+      "pcm_sha256": "737d960c423b43d60441216daa153c8531676b780fc24ffb5d3f50df7aae2b33",
+      "cost": 5.011,
+      "active_seconds": 2.205,
+      "hz": [
+        341,
+        348,
+        346,
+        364
+      ],
+      "tail_db": 1.15,
+      "voiced_share": 0.547,
+      "pauses_s": [],
+      "peak": 0.24902
+    },
+    {
+      "key": "11-end-42053",
+      "group": "end",
+      "seed": 42053,
+      "text": "Так что я всех разом и... уничтожу!",
+      "wav": "11-end-42053.wav",
+      "seconds": 2.72,
+      "pcm_sha256": "9950a67faf6c8f82c0ff8ea7439f4d873f082955412d472812657666f9987d2e",
+      "cost": 6.362,
+      "active_seconds": 2.265,
+      "hz": [
+        352,
+        330,
+        256,
+        332
+      ],
+      "tail_db": -0.39,
+      "voiced_share": 0.507,
+      "pauses_s": [
+        [
+          1.415,
+          0.195
+        ]
+      ],
+      "peak": 0.28516
+    },
+    {
+      "key": "12-whole-42017",
+      "group": "whole",
+      "seed": 42017,
+      "text": "Круг работает, только если взяться за руки! И при этом здесь все, кто для меня опасен, так что я всех разом и... уничтожу!",
+      "wav": "12-whole-42017.wav",
+      "seconds": 7.6,
+      "pcm_sha256": "c790bfdddce16e2d8517e336867ab9fb03c3eb59577814af94ae5a2d508df75b",
+      "cost": 3.623,
+      "active_seconds": 7.395,
+      "hz": [
+        372,
+        352,
+        346,
+        349,
+        318,
+        309,
+        336,
+        328,
+        314,
+        324,
+        388,
+        442
+      ],
+      "tail_db": 0.81,
+      "voiced_share": 0.639,
+      "pauses_s": [],
+      "peak": 0.33398
+    },
+    {
+      "key": "13-first-42017",
+      "group": "first",
+      "seed": 42017,
+      "text": "Круг работает, только если взяться за руки!",
+      "wav": "13-first-42017.wav",
+      "seconds": 3.76,
+      "pcm_sha256": "79ba85ec3ddaa93d9e3af68b3891edaef2a906cf44c3522c0b4aacfd055dd443",
+      "cost": 4.049,
+      "active_seconds": 3.505,
+      "hz": [
+        366,
+        356,
+        332,
+        334
+      ],
+      "tail_db": 2.15,
+      "voiced_share": 0.662,
+      "pauses_s": [
+        [
+          1.52,
+          0.29
+        ]
+      ],
+      "peak": 0.2373
+    },
+    {
+      "key": "14-middle-42017",
+      "group": "middle",
+      "seed": 42017,
+      "text": "И при этом здесь все, кто для меня опасен!",
+      "wav": "14-middle-42017.wav",
+      "seconds": 2.72,
+      "pcm_sha256": "08581f2331463a0451cea59ff6aa3b0123a4cc9b737f8db60e02d59bce41a876",
+      "cost": 2.856,
+      "active_seconds": 2.48,
+      "hz": [
+        288,
+        332,
+        334,
+        316
+      ],
+      "tail_db": -1.29,
+      "voiced_share": 0.551,
+      "pauses_s": [],
+      "peak": 0.32422
+    },
+    {
+      "key": "15-end-42017",
+      "group": "end",
+      "seed": 42017,
+      "text": "Так что я всех разом и уничтожу!",
+      "wav": "15-end-42017.wav",
+      "seconds": 2.0,
+      "pcm_sha256": "c08467d7c4ca91e5a442c85b58e6a826dcd8a579e05a2bf76df0b335fb9713ca",
+      "cost": 5.809,
+      "active_seconds": 1.795,
+      "hz": [
+        348,
+        358,
+        352,
+        377
+      ],
+      "tail_db": 0.96,
+      "voiced_share": 0.56,
+      "pauses_s": [],
+      "peak": 0.21777
+    },
+    {
+      "key": "16-end-42017",
+      "group": "end",
+      "seed": 42017,
+      "text": "Так что я всех разом и... уничтожу!",
+      "wav": "16-end-42017.wav",
+      "seconds": 2.48,
+      "pcm_sha256": "ddcd9c4f37bdad88b0bba6df28b247af95689ee992245bde64a8e50f834b5422",
+      "cost": 5.27,
+      "active_seconds": 2.24,
+      "hz": [
+        333,
+        332,
+        358,
+        348
+      ],
+      "tail_db": 1.31,
+      "voiced_share": 0.524,
+      "pauses_s": [
+        [
+          1.055,
+          0.28500000000000003
+        ]
+      ],
+      "peak": 0.23535
+    },
+    {
+      "key": "17-middle-42029",
+      "group": "middle",
+      "seed": 42029,
+      "text": "И при этом здесь ВСЕ, кто для меня опасен!",
+      "wav": "17-middle-42029.wav",
+      "seconds": 2.48,
+      "pcm_sha256": "395ecff5e0da9b331f433c28ae401e3ac51d803d38284a1b7f2db2c67b2c4641",
+      "cost": 2.791,
+      "active_seconds": 2.38,
+      "hz": [
+        304,
+        332,
+        308,
+        322
+      ],
+      "tail_db": 0.65,
+      "voiced_share": 0.603,
+      "pauses_s": [],
+      "peak": 0.27148
+    },
+    {
+      "key": "18-end-42029",
+      "group": "end",
+      "seed": 42029,
+      "text": "Так что я всех разом и — УНИЧТОЖУ!",
+      "wav": "18-end-42029.wav",
+      "seconds": 2.72,
+      "pcm_sha256": "662daf323e5c968b0081e5f385fec47c65ebf0bf85309db0969fdd44a5a0e4d4",
+      "cost": 19.445,
+      "active_seconds": 2.67,
+      "hz": [
+        240,
+        252,
+        319,
+        249
+      ],
+      "tail_db": -20.0,
+      "voiced_share": 0.507,
+      "pauses_s": [
+        [
+          2.07,
+          0.47000000000000003
+        ]
+      ],
+      "peak": 0.33203
+    },
+    {
+      "key": "19-middle-42053",
+      "group": "middle",
+      "seed": 42053,
+      "text": "И при этом здесь ВСЕ, кто для меня опасен!",
+      "wav": "19-middle-42053.wav",
+      "seconds": 2.72,
+      "pcm_sha256": "1eb9f76c1ec34a37ede3bc4b5b75f82d23428b59cd1b0b0cdb85c9fbd8e52fb7",
+      "cost": 2.512,
+      "active_seconds": 2.385,
+      "hz": [
+        350,
+        327,
+        336,
+        329
+      ],
+      "tail_db": -1.84,
+      "voiced_share": 0.561,
+      "pauses_s": [
+        [
+          0.925,
+          0.18
+        ]
+      ],
+      "peak": 0.28711
+    },
+    {
+      "key": "20-end-42053",
+      "group": "end",
+      "seed": 42053,
+      "text": "Так что я всех разом и — УНИЧТОЖУ!",
+      "wav": "20-end-42053.wav",
+      "seconds": 2.24,
+      "pcm_sha256": "807d65d5a30b4680c21b30dd84985ffea8ac1dc60fbd9de80957a080b77ec28e",
+      "cost": 6.383,
+      "active_seconds": 2.06,
+      "hz": [
+        331,
+        353,
+        326,
+        314
+      ],
+      "tail_db": 0.9,
+      "voiced_share": 0.628,
+      "pauses_s": [],
+      "peak": 0.2168
+    }
+  ],
+  "planned": 20,
+  "note": "Lower cost is better within group only. No ASR or verification of emotion.",
+  "control_matches_46": true,
+  "ranking": {
+    "first": [
+      "03-first-42029",
+      "13-first-42017",
+      "08-first-42053"
+    ],
+    "middle": [
+      "09-middle-42053",
+      "19-middle-42053",
+      "17-middle-42029",
+      "14-middle-42017",
+      "04-middle-42029"
+    ],
+    "end": [
+      "10-end-42053",
+      "16-end-42017",
+      "15-end-42017",
+      "11-end-42053",
+      "20-end-42053",
+      "06-end-42029",
+      "05-end-42029",
+      "18-end-42029"
+    ],
+    "whole": [
+      "12-whole-42017",
+      "02-whole-42029",
+      "07-whole-42053",
+      "01-whole-42029"
+    ]
+  }
+}

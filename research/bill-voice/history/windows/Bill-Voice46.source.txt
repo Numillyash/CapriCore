@@ -1,0 +1,332 @@
+raise SystemExit("Source for review only. Use the complete Bill-Voice46.py from the private archive.")
+"""Bill-Voice46. Uses the user's existing Train41 setup. No installs or uploads."""
+import io, base64, zipfile
+import argparse, sys, os, subprocess, shutil, tempfile, hashlib, importlib.util, json
+from pathlib import Path
+
+DS = Path("M:/AI/BillDataset")
+ROOT = DS / "Train41"
+R = ROOT / "abc70dc5"
+E = ROOT / "env-cu124/Scripts/python.exe"
+SOURCE = R / "source"
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for b in iter(lambda: f.read(4 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def render(txt, seed):
+    for fn, expected in [
+        (
+            "engine.py",
+            "af76e22582e6dc095eec0aef1dc4eb24e0ffb787ffa7898d1fb43826e1c3305b",
+        ),
+        (
+            "models.json",
+            "12cd639298e68ebcff3053d4db92744a5d4cd0c027e0be044cae6942e2faa3b9",
+        ),
+        ("b/8.wav", "4ec01c504b4d72bdc0a7a2bc8d16854d66f5664c7ec3ac9bfb04f739ab57258e"),
+    ]:
+        if digest(SOURCE / fn) != expected:
+            raise RuntimeError("Unexpected source " + fn)
+    ck = R / "results/qwen/A/best.safetensors"
+    if digest(ck) != "6330d069ef91e73d8a2e973351ee6bbfd92284c7dec1bdd971187b4e9ae7f71b":
+        raise RuntimeError("Need adapter from experiment 42")
+    spec = importlib.util.spec_from_file_location("engine", SOURCE / "engine.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    meta = json.loads((SOURCE / "models.json").read_text("utf8"))["qwen"]
+    for p in (
+        DS / "Qwen15" / meta["revision"],
+        DS.parent / "CapriCore-Bill" / meta["directory"],
+        ROOT / "weights/qwen" / meta["revision"],
+    ):
+        if p.is_dir() and all(
+            (p / f["file"]).exists() and digest(p / f["file"]) == f["sha256"]
+            for f in meta["files"]
+        ):
+            break
+    else:
+        raise RuntimeError("Qwen 1.7B RU weights not found")
+    m.torch.set_num_threads(2)
+    m.seed(41001)
+    v = m.Qwen(p, SOURCE / "b/8.wav", "cuda:0")
+    v.restore(m.load_file(str(ck)))
+    m.seed(seed)
+    y, sr = v.synth(txt)
+    return np.asarray(y, dtype="float32").reshape(-1), sr
+
+
+def layer(x, offset=-3):
+    sr = 24000
+    r = 2 ** (offset / 12)
+    padded = np.pad(x, (4800, 4800))
+    out = subprocess.run(
+        [
+            binpath,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-threads",
+            "1",
+            "-f",
+            "f32le",
+            "-ac",
+            "1",
+            "-ar",
+            str(sr),
+            "-i",
+            "pipe:0",
+            "-af",
+            "rubberband=pitch=%.10f:transients=mixed:formant=shifted:pitchq=quality"
+            % r,
+            "-ar",
+            str(sr),
+            "-f",
+            "f32le",
+            "pipe:1",
+        ],
+        input=padded.astype("<f4").tobytes(),
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    y = np.frombuffer(out.stdout, dtype="<f4").astype(float)
+
+    def filt(v, lo, hi):
+        return signal.sosfiltfilt(
+            signal.butter(3, [lo, hi], fs=sr, btype="bandpass", output="sos"), v
+        )
+
+    def env(v):
+        return np.sqrt(np.maximum(0, nd.uniform_filter1d(v**2, 480)))
+
+    def centered(v):
+        return np.diff(nd.gaussian_filter1d(env(v)[::24], 3))
+
+    a, b = centered(padded), centered(y)
+    cor = signal.correlate(b, a)
+    lags = signal.correlation_lags(len(b), len(a))
+    lag = lags[np.argmax(cor * (abs(lags) < 50))]
+    pos = 4800 + int(lag) * 24
+    y = filt(y[pos : pos + len(x)], 120, 5600)
+    # attenuate the duplicate during consonants, breath and silence
+    lo = env(filt(x, 100, 1550))
+    hi = env(filt(x, 3900, 10000))
+    gate = lo / (lo + hi * 1.6 + lo.max() * 0.012 + 1.0e-9)
+    gate = nd.gaussian_filter1d(gate[::12], 12)
+    gate = np.interp(np.arange(len(x)) / 12, np.arange(len(gate)), gate)
+    return y * gate
+
+
+def mix(x, y, g, delay):
+    n = int(delay * 24)
+    v = np.pad(y, (n, 0))[: len(x)]
+    z = x + g * v
+    return z * min(0.965 / max(abs(z)), np.linalg.norm(x) / np.linalg.norm(z))
+
+
+S=24000
+def rms(x):return np.sqrt(np.mean(x*x)+1e-14)
+def band(x,lo,hi):return signal.sosfiltfilt(signal.butter(3,[lo,hi],fs=S,btype='bandpass',output='sos'),x)
+def same(x,y):return y*min(.965/max(abs(y).max(),1e-12),rms(x)/rms(y))
+def timbre(x,warp=.074,drive=.17,room=.32,shine=1):
+    # smooth spectral envelope shift only. No F0 shift or resampling
+    f,t,Z=signal.stft(x,S,nperseg=768,noverlap=672,nfft=1536)
+    p=abs(Z)**2
+    strength=p[(f>240)&(f<3800)].sum(axis=0)
+    air=p[(f>4500)&(f<10000)].sum(axis=0)
+    g=nd.gaussian_filter1d(strength/(strength+air*2+strength.max()*.004+1e-15),2)
+    if warp or shine:
+        E=nd.gaussian_filter1d(p,180/(f[1]-f[0]),axis=0)
+        E=10*np.log10(E+E.max()*.0001+1e-14)
+        shifted=f/(1+warp*np.interp(f,[0,450,1250,3000,4200,6400],[0,0,.72,1,.85,0]))
+        idx=shifted/f[1]
+        a=np.floor(idx).astype(int).clip(0,len(f)-2)
+        d=(idx-a)[:,None]
+        boost=np.clip((1-d)*E[a]+d*E[a+1]-E,-4,5)
+        eq=np.interp(f,[0,140,500,980,1480,1930,2480,2770,3220,3600,4200,4750,5300,6100,9100,12000],[0,0,0,-1.,1.3,0,-.8,-1,1.3,2.4,1.8,1,-1.7,-2.8,-3.3,-3])
+        Z*=10**((boost+shine*eq[:,None])*g/20)
+        y=signal.istft(Z,S,nperseg=768,noverlap=672,nfft=1536)[1][:len(x)]
+        y=same(x,y)
+    else:y=x.copy()
+    # Parallel nonlinear branch, oversampled. Derive new highs from the speech itself.
+    if drive:
+        u=band(y,230,3700)
+        u=signal.resample_poly(u,2,1)
+        level=np.sqrt(np.maximum(0,nd.uniform_filter1d(u*u,2400))+.16*rms(u)**2+1e-15)
+        u=u/level
+        sat=level*(np.tanh(.94*u+.18)-np.tanh(.18)-.52*u)
+        exc=band(signal.resample_poly(sat,1,2),1300,5200)
+        exc*=np.interp(np.arange(len(y))/S,t,g)
+        y=y+drive*(exc+1.5*band(exc,3350,5300))
+    if room:
+        # deterministic diffuse tail
+        ix=np.arange(round(S*.097))
+        h=np.random.default_rng(45).normal(size=len(ix))*np.exp(-ix/(S*.034))*np.clip((ix/S-.006)/.015,0,1)
+        tail=signal.fftconvolve(band(y,320,5300),h)[:len(y)]
+        tail=tail*rms(y)/rms(tail)
+        y=y+room*tail
+    return same(x,y)
+
+def scatter(x,spread=.14):
+    # Add a weak stochastic component shaped by the local speech spectrum.
+    f,t,Z=signal.stft(x,S,nperseg=600,noverlap=504,nfft=600)
+    env=nd.gaussian_filter(np.abs(Z)**2,(2.3,1.9))
+    rng=np.random.default_rng(451)
+    P=(rng.standard_normal(env.shape)+1j*rng.standard_normal(env.shape))*np.sqrt(.5*env)
+    P*=np.interp(f,[0,200,600,2000,3800,5000,7500],[0,.05,.6,1,1.25,1.12,0])[:,None]
+    u=signal.istft(P,S,nperseg=600,noverlap=504,nfft=600)[1][:len(x)]
+    return same(x,x+spread*rms(x)/rms(u)*u)
+
+def process(x,mode='full'):
+    if mode=='envelope':return timbre(x,.078,0,0,1.10)
+    if mode=='texture':return scatter(timbre(x,0,.42,.14,0),.174)
+    if mode=='full':return scatter(timbre(x,.078,.42,.14,1.10),.174)
+    raise ValueError(mode)
+
+# Reference procedure used to create the pitch.wav intermediate before final EQ.
+# Praat randomizes some unvoiced segments. The default B route uses the cached take.
+
+match=same
+
+def power(x,ms):
+    return np.sqrt(np.maximum(0,nd.uniform_filter1d(x*x,int(ms*24)))+1e-15)
+def hold(x,y):
+    # Gentle correction over syllables only. Keep the consonant reduction inside layer().
+    ref=power(band(x,150,3450),125)
+    coef=np.clip((ref+.18*rms(x))/(power(y,125)+.18*rms(x)),.66,1.96)
+    coef=nd.uniform_filter1d(coef,960)
+    z=y*coef
+    return z*rms(x)/rms(z)
+def lagged(x,ms,wobble,rate):
+    t=np.arange(len(x))
+    return np.interp(t-24*(ms+wobble*np.sin(t*(rate*2*np.pi/S))),t,x,left=0,right=0)
+def grit(x):
+    # Parallel nonlinear branch without clipping the main voice.
+    v=band(x,360,4000)
+    lev=power(v,74)+.43*rms(v)
+    u=signal.resample_poly(v/lev,2,1)
+    v=signal.resample_poly(np.tanh(1.7*u+.2)-np.tanh(.2)-.76*u,1,2)*lev
+    y=band(v,1600,5600)
+    return y*rms(x)/rms(y)
+def voices(x):
+    low=layer(x,-3)
+    high=layer(x,.76)
+    # Retain exact old coefficient as a checkpoint.
+    old=mix(x,low,.475,0)
+    # Shape the lead before introducing either supporting voice.
+    lead=process(x,'envelope')
+    near=hold(x,high)
+    deep=hold(x,low)
+    a=lagged(near,4.5,.22,1.04)
+    b=lagged(deep,11.0,.37,.79)
+    echo=lagged(band(.66*near+.63*deep,480,4120),39,.27,.54)
+    wet=.53*a+.60*b+.152*echo
+    wet+=.118*grit(lead+wet)
+    mild=match(x,lead+.475*lagged(low,9,.16,.71)+.37*a+.06*echo)
+    bold=match(x,lead+wet)
+    maxed=match(x,lead+1.57*wet)
+    return {'dry':x,'44':old,'45':process(old),'46A':mild,'46B':bold,'46C':maxed,'lead':lead,'wet':wet,'low':low,'near':a}
+
+def loudness(x):
+    # ITU-style K-weighting filter at 24 kHz. Relative and absolute gates.
+    t=np.tan(np.pi*1681.97445/24000)
+    q=.70717524
+    a=1+t/q+t*t
+    g=10**(3.99984/20)
+    v=g**.49966677*t/q
+    y=signal.lfilter(np.array([g+v+t*t,2*(t*t-g),g-v+t*t])/a,[1,2*(t*t-1)/a,(1-t/q+t*t)/a],x)
+    u=np.tan(np.pi*38.13547/24000)
+    q=.500327
+    a=1+u/q+u*u
+    y=signal.lfilter([1,-2,1],[1,2*(u*u-1)/a,(1-u/q+u*u)/a],y)
+    if len(y)<9600:
+        y=np.pad(y,(0,9600-len(y)))
+    e=np.mean(np.lib.stride_tricks.sliding_window_view(y,9600)[::2400]**2,axis=1)
+    e=e[e>10**((-70+.691)/10)]
+    if not len(e):raise ValueError("No audio above gate")
+    return 10*np.log10(e[e>=e.mean()/10].mean())-.691
+def gain(x,target=-22.5):
+    return x*min(.945/(max(abs(x))+1.e-10),10**((target-loudness(x))/20))
+def encoded(o):
+    return {k:base64.b64encode(np.rint(gain(x)*32767).astype('<i2').tobytes()).decode() for k,x in o.items() if k not in ('low','near','lead')}
+def fill(html,groups):
+    return html.replace('__DATA__',json.dumps(groups,ensure_ascii=False).replace('</','<\\/'))
+
+def main():
+    global np, signal, nd, binpath, sf
+    parser = argparse.ArgumentParser(description='Qwen A 42029, one long take, all effects and offline A/B.')
+    g=parser.add_mutually_exclusive_group()
+    g.add_argument('--wav',type=Path,help='24 kHz mono source without postprocessing')
+    g.add_argument('--say',help='Alternative text, up to 130 characters')
+    parser.add_argument('--out',type=Path,default=DS/'Voice46')
+    parser.add_argument('--ffmpeg',type=Path)
+    parser.add_argument('--seed',type=int,default=42029)
+    args=parser.parse_args()
+    if os.name=='nt' and E.exists() and Path(sys.executable).resolve()!=E.resolve():
+        return subprocess.call([str(E),'-I','-B','-X','utf8','-u',str(Path(__file__).resolve()),*sys.argv[1:]],env={**os.environ,'HF_HUB_OFFLINE':'1','TOKENIZERS_PARALLELISM':'false'})
+    os.environ.update(HF_HUB_OFFLINE='1',HF_HUB_DISABLE_TELEMETRY='1')
+    import numpy as np, soundfile as sf
+    from scipy import signal, ndimage as nd
+    print('[1/5] Checking FFmpeg + Rubber Band',flush=True)
+    binpath=str(args.ffmpeg) if args.ffmpeg else shutil.which('ffmpeg')
+    if not binpath or 'rubberband' not in subprocess.check_output([binpath,'-hide_banner','-filters'],text=True,errors='ignore'):
+        parser.error('Need FFmpeg with rubberband. Use --ffmpeg PATH')
+    ref=args.wav is None and args.say is None
+    txt=DEFAULT if ref else args.say if args.say is not None else 'Готовая запись'
+    if not txt.strip() or len(txt)>130:parser.error('Use 1 to 130 characters')
+    if args.wav is None:
+        print('[2/5] Qwen A / seed',args.seed,'| model check and synthesis',flush=True)
+        x,sr=render(txt,args.seed)
+    else:
+        print('[2/5] Loading WAV',args.wav,flush=True)
+        x,sr=sf.read(args.wav)
+    x=x.astype(float)
+    if sr!=24000 or x.ndim!=1 or len(x)<4800 or not np.isfinite(x).all() or rms(x)<.00001:
+        raise ValueError('Expected non-silent mono at 24 kHz')
+    args.out.mkdir(exist_ok=True,parents=True)
+    d=Path(tempfile.mkdtemp(prefix='Bill46-',dir=args.out))
+    print('OUTPUT',d,flush=True)
+    sf.write(d/'dry.wav',x,24000,subtype='FLOAT')
+    print('[3/5] Rendering 44 / 45A / 46A / 46B / 46C from one take',round(len(x)/S,2),'s',flush=True)
+    out=voices(x)
+    levels={}
+    for k in ['44','45','46A','46B','46C','wet']:
+        z=gain(out[k])
+        if not np.all(np.isfinite(z)) or len(z)!=len(x) or max(abs(z))>.946:raise ValueError('Check '+k)
+        levels[k]=round(float(loudness(z)),2)
+        sf.write(d/(k+'.wav'),z,S,subtype='PCM_24')
+        print('  ',k,levels[k],'LUFS',flush=True)
+    if ref:
+        out['ref'],rate=sf.read(io.BytesIO(base64.b64decode(REF)))
+        assert rate==S
+    print('[4/5] Building comparison page',flush=True)
+    data=[dict(name='№130 · Круг работает…' if ref else 'Сравнение',by='Qwen A · '+str(args.seed) if args.wav is None else 'WAV',text=txt,note='Один дубль на все варианты. Кнопка «Из серии» включает оригинал с тем же текстом.' if ref else 'Один дубль на все варианты обработки.',audio=encoded(out))]
+    page=d/(d.name+'.html')
+    page.write_text(fill(HTML,data),encoding='utf8')
+    (d/'run.json').write_text(json.dumps(dict(seed=args.seed if args.wav is None else None,text=txt if not args.wav else None,ref130=ref,levels=levels,seconds=len(x)/S),ensure_ascii=False,indent=2),encoding='utf8')
+    print('[5/5] Packing audio results',flush=True)
+    archive=d/(d.name+'.zip')
+    with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        for p in list(d.glob('*.wav'))+[d/'run.json']:z.write(p,p.name)
+    print('PLAYER',page)
+    print('RESULT',archive,flush=True)
+    if os.name=='nt' and ref:
+        for f in [page,archive]:
+            dest=Path(__file__).resolve().parent/f.name
+            try:
+                with dest.open('xb') as outfp,f.open('rb') as infp:shutil.copyfileobj(infp,outfp)
+                print('COPY',dest,flush=True)
+            except OSError as exc:print('Copy skipped:',exc)
+    print('DONE',flush=True)
+    return 0
+
+DEFAULT='Круг работает, только если взяться за руки! И при этом здесь все, кто для меня опасен, так что я всех разом и уничтожу!'
+HTML='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Билл • 46</title>\n<style>\n*{box-sizing:border-box}body{margin:0;color:#f5f7fc;background:#0d141e;font:16px/1.5 system-ui,sans-serif;--mint:#83e3d1;--sub:#b3c2d5;--gold:#ffca76}\nmain{width:min(810px,94%);margin:4vh auto}header,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}\nb{color:var(--mint)}header{color:var(--sub);margin-bottom:20px}button,select{border:1px solid #3c485b;border-radius:10px;background:#232f40;color:inherit;padding:12px;font:inherit;cursor:pointer}select{max-width:100%;font-size:15px}button:hover,select:hover{border-color:var(--mint)}:focus-visible{outline:2px solid var(--mint)}\narticle{background:#161f2c;border:1px solid #293648;border-radius:17px;padding:24px;margin:12px 0}\nh1{font-size:clamp(22px,4vw,27px);line-height:1.26;letter-spacing:-.4px;margin:5px 0 11px}h2{font-size:18px;margin:0 0 12px}\np,small,footer,summary,label{color:var(--sub);font-size:14px}small{display:block}p{margin:5px 0}#note{min-height:42px}\n#play{background:var(--mint);color:#09221d;font-weight:650;min-width:132px;border:none}#time{margin-right:auto;font-variant-numeric:tabular-nums;color:var(--sub);font-size:14px}\n#back{color:var(--gold);font-size:15px}label,summary{cursor:pointer}input{accent-color:var(--mint)}\n#track{height:80px;position:relative;margin:15px 0 10px}canvas,input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0}input[type=range]{opacity:0;cursor:pointer}#track:focus-within{outline:1px solid var(--mint)}\n#presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}#presets button{font-weight:600;font-size:17px}#presets small{font-weight:400;font-size:13px}\nbutton[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#3d3224}button[aria-pressed=true] small{color:inherit}#modes{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}#modes button{font-size:14px;padding:9px 13px}#modes [aria-pressed=true]{background:#183632;color:var(--mint);border-color:#65b5a9}\ndetails{margin:14px 0;padding:0 4px}summary{font-size:16px}details p{margin:12px 0}\n@media(max-width:600px){main{margin:14px auto}article{padding:16px}header{margin-bottom:12px}#presets{grid-template-columns:1fr 1fr}#play{min-width:110px}.bar{gap:7px}#back{width:100%}#track{height:57px}h1{font-size:20px}#modes button{flex-grow:1}}\n</style>\n<main><header><b>Билл &nbsp;/&nbsp; 46</b><select id="cases" aria-label="Запись"></select></header>\n<article><small id="id"></small><h1 id="words"></h1><p id="note"></p>\n<div id="track"><canvas id="wave"></canvas><input id="seek" aria-label="Позиция" type="range" min="0" max="1" step=".001"></div>\n<div class="bar"><button id="play">Слушать</button><span id="time"></span><label><input id="loop" type="checkbox"> Повтор</label><button id="back">Сравнить с 45А</button></div>\n</article><article><h2>Сила многоголосия</h2><div id="presets"></div>\n<p id="info"></p><div id="modes"></div></article>\n<footer>Переключай во время речи. Пробел — пуск и пауза. Клавиша A — сравнить с 45А. Для наушников и одного динамика.</footer>\n<details><summary>Чем отличаются варианты</summary>\n<p>44 — нижняя копия на три полутона ниже, сила ×5. В 45А эквалайзер, насыщение и шумовая составляющая действовали на всю смесь. На четырёх дублях вклад нижней копии после обработки оказался примерно на 11–13 дБ ниже основного голоса.</p>\n<p>В 46 основной голос обрабатывается отдельно. К нему подмешиваются два голоса. Ближний повышен на 0,76 полутона, нижний понижен на 3 полутона. Они вступают с небольшими разными задержками. Для 46Б их уровни относительно основной дорожки около −5,7 и −4,6 дБ по RMS. Суммарная громкость примеров выровнена. Кнопка «Только эффект» воспроизводит дополнительные дорожки 46Б отдельно с повышением громкости до уровня остальных примеров.</p>\n<p>В записях группы B у 98 из 102 реплик чаще встречаются пары пиков, отстоящие на 68–85 центов, чем в среднем по двум соседним полосам. В остальных 48 репликах это встречается один раз. На 79 репликах группы B за пределами первых 23 признак есть в 75 случаях. Интервал выбран по первым 23. Группы уже выделены по акустике. Знак сдвига, уровень и число дорожек этот подсчёт не определяет.</p>\n<p>Для подсчёта использованы локальные спектральные пики в полосе примерно 1,29–6,06 кГц. Окно 60 мс, шаг 10 мс. Вес пары равен геометрическому среднему амплитуд. Из сглаженной плотности расстояний в 68–85 центах вычтено среднее по 43–56 и 100–113 центам.</p>\n<p>Синтез и его обработки переключаются синхронно. Если оригинал из серии отличается по длительности, при переходе к нему и обратно воспроизведение начинается с начала. Сравнение пригодно для оценки эффекта и разборчивости. Акустическое совпадение не доказывает точную реконструкцию студийной цепочки.</p></details><p id="err" role="alert"></p></main>\n<script>\nconst data=__DATA__, $=x=>document.getElementById(x),sr=24000;\nconst names={\'45\':[\'45А\',\'Предыдущая\'],\'46A\':[\'46А\',\'Умеренно\'],\'46B\':[\'46Б\',\'Сильно\'],\'46C\':[\'46В\',\'Предельно\'],dry:[\'Вход\'],wet:[\'Только эффект\'],ref:[\'Из серии\'],\'44\':[\'44 · ×5\']};\nconst descr={\'45\':\'Версия с прежней обработкой всей смеси.\',\'46A\':\'Добавлен близкий по высоте голос. Уровень нижнего голоса остался на ×5.\',\'46B\':\'Оба добавочных голоса звучат отчётливее. К ним добавлены короткое отражение и насыщение.\',\'46C\':\'Громкость добавочных дорожек ещё на 3,9 дБ выше относительно основной. Согласные могут теряться.\',dry:\'Исходная запись до добавления новых эффектов.\',wet:\'Только дополнительные дорожки 46Б. Основной голос выключен.\',ref:\'Запись из серии. В ней остался фон сцены.\',\'44\':\'Прежняя версия ×5 до коррекции тембра.\'};\nlet ctx,src,gain,curr,mode=\'46B\',other=\'46B\',pos=0,from=0,dur=0,buf={},raf=0,env=[];\nfunction decode(k){if(buf[k])return buf[k];let s=atob(curr.audio[k]),a=new Uint8Array(s.length);for(let i=0;i<s.length;++i)a[i]=s.charCodeAt(i);let v=Float32Array.from(new Int16Array(a.buffer),x=>x/32768);return buf[k]=v}\nfunction time(){return src?Math.min(dur,Math.max(0,ctx.currentTime-from)):pos}\nfunction paint(){\n const c=$(\'wave\'),u=c.getContext(\'2d\'),h=c.height,t=time(),p=t/dur*c.width;\n u.clearRect(0,0,c.width,h);for(let i=0;i<env.length;i++){u.fillStyle=i*8<p?\'#83e3d1\':\'#657990\';let v=Math.max(2,h*.94*env[i]);u.fillRect(i*8,(h-v)/2,5,v)}\n u.fillStyle=\'#ffcb73\';u.fillRect(Math.min(c.width-3,p),0,3,h);$(\'seek\').value=t;$(\'time\').textContent=t.toFixed(1)+\' / \'+dur.toFixed(1)+\' с\';$(\'play\').textContent=src?\'Пауза\':\'Слушать\';cancelAnimationFrame(raf);if(src)raf=requestAnimationFrame(paint)\n}\nfunction wave(){\n let x=decode(mode),c=$(\'wave\');dur=x.length/sr;c.width=2*c.clientWidth;c.height=2*c.clientHeight;$(\'seek\').max=dur;env=[];\n let n=Math.ceil(c.width/8);for(let i=0;i<n;++i){let v=0;for(let j=Math.floor(i*x.length/n);j<Math.floor((i+1)*x.length/n);++j)v=Math.max(v,Math.abs(x[j]));env.push(v)}\n let peak=Math.max(...env)||1;env=env.map(v=>Math.pow(v/peak,.66));paint()\n}\nfunction cut(){if(!src)return;pos=time();src.onended=null;let t=ctx.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(0,t,.003);src.stop(t+.017);src=null;paint()}\nfunction play(){\n try{if(!ctx)ctx=new AudioContext();ctx.resume();if(pos>=dur-.003)pos=0;\n let x=decode(mode),b=ctx.createBuffer(1,x.length,sr);b.copyToChannel(x,0);\n let s=ctx.createBufferSource();s.buffer=b;gain=ctx.createGain();s.connect(gain);gain.connect(ctx.destination);\n let now=ctx.currentTime;gain.gain.setValueAtTime(0,now);gain.gain.setTargetAtTime(1,now,.003);src=s;\n s.onended=()=>{if(src!==s)return;src=null;pos=0;if($(\'loop\').checked)play();else paint()};s.start(now,pos);from=now-pos;paint()\n }catch(e){$(\'err\').textContent=e.message}\n}\nfunction select(k){\n let active=!!src;cut();if((mode===\'ref\'||k===\'ref\')&&decode(k).length!==decode(mode).length)pos=0;\n mode=k;if(k.startsWith(\'46\'))other=k;\n document.querySelectorAll(\'[data-k]\').forEach(b=>b.setAttribute(\'aria-pressed\',b.dataset.k===k));\n $(\'back\').textContent=mode===\'45\'?\'Вернуть \'+names[other][0]:\'Сравнить с 45А\';$(\'info\').textContent=descr[k];$(\'id\').textContent=curr.by+\'   /   \'+names[k][0];wave();if(active)play()\n}\nfunction change(){\n let active=!!src;cut();curr=data[+$(\'cases\').value];buf={};pos=0;mode=\'46B\';other=mode;\n $(\'note\').textContent=curr.note;$(\'words\').textContent=curr.text;\n for(const [id,keys] of [[\'presets\',[\'45\',\'46A\',\'46B\',\'46C\']],[\'modes\',[\'dry\',\'44\',\'wet\',\'ref\']]]){\n $(id).replaceChildren();for(const k of keys)if(curr.audio[k]){let b=document.createElement(\'button\');b.textContent=names[k][0];if(names[k][1]){let s=document.createElement(\'small\');s.textContent=names[k][1];b.append(s)}b.dataset.k=k;b.onclick=()=>select(k);$(id).append(b)}}\n select(mode);if(active)play()\n}\ndata.forEach((g,i)=>$(\'cases\').add(new Option(g.name,i)));$(\'cases\').onchange=change;$(\'play\').onclick=()=>src?cut():play();\n$(\'back\').onclick=()=>select(mode===\'45\'?other:\'45\');$(\'seek\').oninput=e=>{let v=+e.target.value,r=!!src;cut();pos=v;if(r)play();else paint()};\nwindow.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.tagName===\'SELECT\')return;if(e.code===\'Space\'&&e.target.type!==\'checkbox\'){e.preventDefault();$(\'play\').click()}if(e.code===\'KeyA\')$(\'back\').click()};\nwindow.onresize=wave;change()\n</script></html>\n'
+REF=''
+if __name__=="__main__":
+    sys.exit(main())

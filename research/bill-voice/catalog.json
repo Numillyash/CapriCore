@@ -1,0 +1,800 @@
+[
+  {
+    "file": "Bill-42.png",
+    "part": 1,
+    "bytes": 971160,
+    "sha256": "a7e79d44a1a194fcf11776add53a5b7300d1c2fd78ef02e5804af9633195472d"
+  },
+  {
+    "file": "Bill-42.wav",
+    "part": 1,
+    "bytes": 715724,
+    "sha256": "910031645558f33f1a4841f0e7c03eedb98da510d9786fdb904785edaf0400d1"
+  },
+  {
+    "file": "Bill-42029-x5.wav",
+    "part": 3,
+    "bytes": 311084,
+    "sha256": "012f1a40c009ae55f7cd4acb571ed2e1cd5c2d87368aeb4a9558b184ed2cf5d0"
+  },
+  {
+    "file": "Bill-45-ABC.wav",
+    "part": 3,
+    "bytes": 306116,
+    "sha256": "7e682c1705e1ccfef171c4f632cf032b29f6af7af52d73cd90ddcc41fd0ddf2d"
+  },
+  {
+    "file": "Bill-45A.wav",
+    "part": 3,
+    "bytes": 311084,
+    "sha256": "c2c3e8e79808b7075bc6ee1ffcbacb75dcc63dd34e6dce374e1c1d1fa84b7de5"
+  },
+  {
+    "file": "Bill-45B.wav",
+    "part": 3,
+    "bytes": 343130,
+    "sha256": "9068676676e518944f8bd4ed1f74952fcdccae5c35fe2d576d593150454f6611"
+  },
+  {
+    "file": "Bill-46B.wav",
+    "part": 3,
+    "bytes": 725804,
+    "sha256": "e3dcadc639768b34e48490b6e2f64cf0656564ce3d667faf3f570fa54c83f1bd"
+  },
+  {
+    "file": "Bill-47A.wav",
+    "part": 3,
+    "bytes": 528092,
+    "sha256": "bb7b9947899cf792d28773f08175862825716e584a0508e0241871d9dbafdd93"
+  },
+  {
+    "file": "Bill-47B.wav",
+    "part": 3,
+    "bytes": 528092,
+    "sha256": "8f52a42d8b2a15867b4b6ccdb9c8437e45b663d499311be6d44f13c3449a8c01"
+  },
+  {
+    "file": "Bill-48B.wav",
+    "part": 3,
+    "bytes": 528092,
+    "sha256": "0d1dae9672f6ec3cec271c363115a49262af6b82cfd7fa8b623a9c2e1b918aae"
+  },
+  {
+    "file": "Bill-49.wav",
+    "part": 3,
+    "bytes": 527928,
+    "sha256": "3c67c5af206b3828c9bb19e50f79e631929fbc2f7146bd6e9e796f7c8ba9cbbf"
+  },
+  {
+    "file": "Bill-50.wav",
+    "part": 3,
+    "bytes": 571946,
+    "sha256": "acaccc149b593e2426cd22736c91e01d4a0a76a3bfd3d8c62170ef6e9f339718"
+  },
+  {
+    "file": "Bill-51.wav",
+    "part": 3,
+    "bytes": 573036,
+    "sha256": "29162d3561ccef7e377465c8319fa7ebe57dd7b8e3bce3d74ce2fe2441623339"
+  },
+  {
+    "file": "Bill-52.wav",
+    "part": 3,
+    "bytes": 1542918,
+    "sha256": "3e6eb38946703cd865d0a365438ff24a3e4418c95a1ceb3f9271df8e3bd83781"
+  },
+  {
+    "file": "Bill-53.wav",
+    "part": 3,
+    "bytes": 1542918,
+    "sha256": "7316723eea101efcebc85b48e1ab0ddcde0a8c1a5485ed64e652e770be0f03be"
+  },
+  {
+    "file": "Bill-54.wav",
+    "part": 3,
+    "bytes": 1542918,
+    "sha256": "4c88f36035e4e5d68dfa33ea4000fdff7d46da5fe4c61a7e8c12bd4acdd4c08d"
+  },
+  {
+    "file": "Bill-ABC04.wav",
+    "part": 1,
+    "bytes": 2198204,
+    "sha256": "f75fc96f48e39687e9644ebb439ecb266a8f383b673b204c24b35809976d4685"
+  },
+  {
+    "file": "Bill-AD05.wav",
+    "part": 1,
+    "bytes": 1494284,
+    "sha256": "c0509988d6c193173d5725b1f1b55a30ec5678c53d49059a44d1448aae08d289"
+  },
+  {
+    "file": "Bill-ADE06.wav",
+    "part": 1,
+    "bytes": 2198204,
+    "sha256": "cc3bd5385a4769f9c6a1806b71030793cafc2553b77d605cc9a91c0d519cc6e2"
+  },
+  {
+    "file": "Bill-Acoustics23.html",
+    "part": 1,
+    "bytes": 26724202,
+    "sha256": "ce78583434c7150c85971f6ffd2d915bb6752748f446bf23de4fb08229101b8c"
+  },
+  {
+    "file": "Bill-Acoustics23.zip",
+    "part": 1,
+    "bytes": 635599,
+    "sha256": "68b80c552950cb4399b7c391708b5f26ebf37fd3e2cef787d14689cd8d10f117"
+  },
+  {
+    "file": "Bill-Analysis34.html",
+    "part": 3,
+    "bytes": 1309061,
+    "sha256": "d1fb7eb2ad79b1d1b918773417a4bebc9ad20cfbc1cd8dbe7ca2f56872affafc"
+  },
+  {
+    "file": "Bill-Analysis35.html",
+    "part": 3,
+    "bytes": 1839560,
+    "sha256": "740db955e719ce3820037d80c7ba4665b1a93dbb01987a3c2a93abf34a869d1e"
+  },
+  {
+    "file": "Bill-Analysis36.html",
+    "part": 3,
+    "bytes": 5362699,
+    "sha256": "235f3554d20eb8ab7c7bd071fcd4869d1f9797b801e03c5799ed42282ed7715c"
+  },
+  {
+    "file": "Bill-Analysis37.html",
+    "part": 3,
+    "bytes": 478836,
+    "sha256": "a622bef8a189ce3d6cc2b014e4f41a5fb7cae31bf065a795cb78daa086279fb3"
+  },
+  {
+    "file": "Bill-Analysis38.html",
+    "part": 3,
+    "bytes": 11214548,
+    "sha256": "adad30d773a2b3768821fc67fc13daacaffd2efd21fb007c462d669ff328f5a3"
+  },
+  {
+    "file": "Bill-Analysis39.html",
+    "part": 3,
+    "bytes": 2160174,
+    "sha256": "e718df89b6cd1d7fbfe92fc4bd6fdca1a3a58669918e0029b144f8babf6eec0c"
+  },
+  {
+    "file": "Bill-Analysis41.html",
+    "part": 3,
+    "bytes": 4804553,
+    "sha256": "28b0f7d5d22e20519a041285e3a5a14902da6be030d24bad393fa84562b9d7e7"
+  },
+  {
+    "file": "Bill-Analysis42.html",
+    "part": 3,
+    "bytes": 16637573,
+    "sha256": "6b6ec2c1873d21800d32ef3b8bfea8647c8e7ecc70de0e6c086ea15d57af5fa4"
+  },
+  {
+    "file": "Bill-Audit27.html",
+    "part": 2,
+    "bytes": 18955394,
+    "sha256": "c5a5280fefc0438237aef6b5d7ae538420675e43e964bde1a54a8a9c667cadf9"
+  },
+  {
+    "file": "Bill-Bench40.zip",
+    "part": 3,
+    "bytes": 10077913,
+    "sha256": "91930250c7f6afd9cb9e8658ee4b98be659fc89add5731e5418a31a8550e11dc"
+  },
+  {
+    "file": "Bill-Casting49.py",
+    "part": 3,
+    "bytes": 9945,
+    "sha256": "7533757dc3acbc4e3fc5588a188229fad4c915e71ab5c02778572ee1f7313ffa"
+  },
+  {
+    "file": "Bill-Check42.py",
+    "part": 3,
+    "bytes": 10253,
+    "sha256": "984122acf6ffc76cd311a2dc4f3c43c85bb03af6bc84b0cc4b95ab5c4926eedc"
+  },
+  {
+    "file": "Bill-Checks37.zip",
+    "part": 3,
+    "bytes": 2083215,
+    "sha256": "b9ae5f0f2ba94a514e852ef1f974297896704c65ab3c2d989b44b676992e2750"
+  },
+  {
+    "file": "Bill-Codec14.zip",
+    "part": 1,
+    "bytes": 8867469,
+    "sha256": "2fd91d820d925be96a86440f3c56c895241ee1a3048013ae968597cbf08f6da6"
+  },
+  {
+    "file": "Bill-Compare04.zip",
+    "part": 1,
+    "bytes": 5725925,
+    "sha256": "51754b07f3fa032f0b8b657be57521098a13ee7fc63f108d92fa96470cda11e9"
+  },
+  {
+    "file": "Bill-Compare05.zip",
+    "part": 1,
+    "bytes": 3890926,
+    "sha256": "1480911c7644bfa5f3c0793df972c9b12aea7ef31bcd1e4d7433c76ddd4887d6"
+  },
+  {
+    "file": "Bill-Compare12.wav",
+    "part": 1,
+    "bytes": 2593484,
+    "sha256": "2b627f25b32c84f5925f363847fdeda92fcd32d576572c2d88ec1b36a448c687"
+  },
+  {
+    "file": "Bill-Compare13.wav",
+    "part": 1,
+    "bytes": 5083724,
+    "sha256": "d139a0c1741d0a76957c3f33a8746407e1d04cb503a953198f176df02b3646d7"
+  },
+  {
+    "file": "Bill-Compare14.wav",
+    "part": 1,
+    "bytes": 1952204,
+    "sha256": "21f4f1fc5ac317fbd42ba3b3e9e3a420577eb0fcf2e452081013ade019ba3900"
+  },
+  {
+    "file": "Bill-Compare40.html",
+    "part": 3,
+    "bytes": 7025759,
+    "sha256": "e3196290e177535b9a7fbdbdd9d54a78c580a5c8970ed1c0d1f6f793582fa837"
+  },
+  {
+    "file": "Bill-Compare46.html",
+    "part": 3,
+    "bytes": 11361549,
+    "sha256": "207c71bb87ab64c9bdb3122aabe44f597a591bee5e3bdc480bb81f20d562b530"
+  },
+  {
+    "file": "Bill-Compare47.html",
+    "part": 3,
+    "bytes": 6104826,
+    "sha256": "e92c12af53eebdc87c74e93c20a3035cb7b2ea5f53e47ad880d0fca6dbd21f5b"
+  },
+  {
+    "file": "Bill-Compare48.html",
+    "part": 3,
+    "bytes": 3770721,
+    "sha256": "50e2c3f306c524cb29329bef129548d51f476f8059ecba8e630cf299e1937b95"
+  },
+  {
+    "file": "Bill-Compare50.html",
+    "part": 3,
+    "bytes": 4555265,
+    "sha256": "522fb93a1038d2395f0128ce514df1f689fff9926b62831506803892cd72c176"
+  },
+  {
+    "file": "Bill-Compare51.html",
+    "part": 3,
+    "bytes": 2094191,
+    "sha256": "e8cfef6d4690677c7d39ae2b3a01062bed9457236e64353f64088090fc87abd4"
+  },
+  {
+    "file": "Bill-Compare52.html",
+    "part": 3,
+    "bytes": 4293758,
+    "sha256": "e9f6f8e0d785c97296e5351e46683b38df80787d1310bd20ed10bdd5633d1aeb"
+  },
+  {
+    "file": "Bill-Compare53.html",
+    "part": 3,
+    "bytes": 7333438,
+    "sha256": "406913fe4c86fda91b1322ddb483e09ac32eb94083017211cf3727a0581894a1"
+  },
+  {
+    "file": "Bill-Compare54.html",
+    "part": 3,
+    "bytes": 7471467,
+    "sha256": "771299760609bf6ef056d08c1ad1c1da2402b36c8ffc00bee982dae082fd9ca7"
+  },
+  {
+    "file": "Bill-Control27-uypeca9p.zip",
+    "part": 2,
+    "bytes": 2442086,
+    "sha256": "ac6b13af1231c03bb75a65f1d2c8050240582f8be20cb2bf81df533ceecd6718"
+  },
+  {
+    "file": "Bill-Control27.py",
+    "part": 2,
+    "bytes": 8851,
+    "sha256": "9bb5b97b7e52336998b700a793a0873acd53a59a2e6bad2c121f47475b6595ac"
+  },
+  {
+    "file": "Bill-DEF.wav",
+    "part": 1,
+    "bytes": 736844,
+    "sha256": "68e238b389ec78a4e17d5d26bd96d085b67f66ede79e8d6606a29318250016d4"
+  },
+  {
+    "file": "Bill-DeFX26.html",
+    "part": 2,
+    "bytes": 24227322,
+    "sha256": "0096527df5d0d6f0ef039d860f7968437ebe9444c92a332fddf2622b0466cc53"
+  },
+  {
+    "file": "Bill-DeFX28.html",
+    "part": 2,
+    "bytes": 15696364,
+    "sha256": "4a27e3c7fbc385bdfe1b1f15ee8b5affa31262eb0076b3edcf56dcfd89b16d3f"
+  },
+  {
+    "file": "Bill-F.wav",
+    "part": 1,
+    "bytes": 223724,
+    "sha256": "4981e58b9563a0a5652a9506ef45f83afbf6f419abd1f94eef76dead720a79e7"
+  },
+  {
+    "file": "Bill-FX16.wav",
+    "part": 1,
+    "bytes": 2427404,
+    "sha256": "aea87c5e2a1db38d6f6a6cdf3252659e3b1f598ff4d502585f5501f75fb9a475"
+  },
+  {
+    "file": "Bill-FX17.html",
+    "part": 1,
+    "bytes": 4339830,
+    "sha256": "d222745714959f24797e6daa66a60ccff1a1558d9a1ef7615b2499bc3b5c30e3"
+  },
+  {
+    "file": "Bill-FX17.wav",
+    "part": 1,
+    "bytes": 4349324,
+    "sha256": "16c44ed1829d9d40389431ba6a55eb60d0c09a57148a45e8487abf33f8674432"
+  },
+  {
+    "file": "Bill-FX18.html",
+    "part": 1,
+    "bytes": 4327928,
+    "sha256": "5b51b860c1c660eb5727dabf643937d8762a1b9dbd298f4b62626abb5f82e436"
+  },
+  {
+    "file": "Bill-FX18.wav",
+    "part": 1,
+    "bytes": 4340204,
+    "sha256": "3dc3152dc4d6a0e91920378d883cfdbad216b056b4cffabe9c4b120dfdc7dd46"
+  },
+  {
+    "file": "Bill-FX19.html",
+    "part": 1,
+    "bytes": 4456399,
+    "sha256": "15a78f7e73bb3851a694051f76f7eeeb19a1d2e5f748ed985b932cc32d31c95b"
+  },
+  {
+    "file": "Bill-FX19.wav",
+    "part": 1,
+    "bytes": 4436528,
+    "sha256": "120f4bbe571f7f8331e07e9e023e7407373daa3c74164144010e7abc567f9b7f"
+  },
+  {
+    "file": "Bill-FX20-spectrum.png",
+    "part": 1,
+    "bytes": 725120,
+    "sha256": "20589a13039a845d83895c8eaac94cbbd2bf8b7cb1bb0bff014002da696ec894"
+  },
+  {
+    "file": "Bill-FX20.html",
+    "part": 1,
+    "bytes": 4488777,
+    "sha256": "d2fd2c2aa3c3a1a0979e3382389b04df8f5591c35676023cffe123be1cb10bb1"
+  },
+  {
+    "file": "Bill-FX20.wav",
+    "part": 1,
+    "bytes": 4460792,
+    "sha256": "b43e2ba20efda3ab8907424c257b6b9090e070e689b329db1e88521a018e63f6"
+  },
+  {
+    "file": "Bill-FX22-Spectrum.html",
+    "part": 1,
+    "bytes": 14948902,
+    "sha256": "400b02b2e856e2f58ee57647f7b382c171cc3bad84b18584627f306f0b318991"
+  },
+  {
+    "file": "Bill-FX22-Tak.png",
+    "part": 1,
+    "bytes": 580656,
+    "sha256": "d62451e27efb9f1bf426f497ea23261fd1fdb44a4062e0a33e7af9970e62a6fc"
+  },
+  {
+    "file": "Bill-FX22.html",
+    "part": 1,
+    "bytes": 7470655,
+    "sha256": "f75d4a3914fba098746eb0c33b70323a032be3698720c7831a0dd7c017d026a9"
+  },
+  {
+    "file": "Bill-FX22.wav",
+    "part": 1,
+    "bytes": 7479404,
+    "sha256": "9de13e5800001df411febecf1c41f4e652b9ed9bdfd2548a92ad7a93afa5a5ab"
+  },
+  {
+    "file": "Bill-FX25.html",
+    "part": 1,
+    "bytes": 19574594,
+    "sha256": "b16a0379ff0c0e31222e006f403a7d2c67496e9577f54cf68cde5ca6f2e7f3f4"
+  },
+  {
+    "file": "Bill-FX44.html",
+    "part": 3,
+    "bytes": 11132216,
+    "sha256": "9e665929b51a91b9df2b17c221165b9e842f1b958f16681e19bc996d921fa58f"
+  },
+  {
+    "file": "Bill-Index01.zip",
+    "part": 1,
+    "bytes": 194312,
+    "sha256": "ad64de848e3833117bbf62c6b5c2523af0595e744f55a010ea6e8fa3a1ebb0a6"
+  },
+  {
+    "file": "Bill-Intervals23.png",
+    "part": 1,
+    "bytes": 149036,
+    "sha256": "4c3bb95876d97ba2ab04f45303c2d803a7d2210ba8e4702e2f4819d78e09b4a2"
+  },
+  {
+    "file": "Bill-Layers35.zip",
+    "part": 3,
+    "bytes": 36017886,
+    "sha256": "15bac4808c22264382ef96b9c6e3f49708f6e019cd8b974016e54e7abf199b4c"
+  },
+  {
+    "file": "Bill-Pairs03.zip",
+    "part": 1,
+    "bytes": 19728331,
+    "sha256": "dce1bd7a71ab4c254e5c1111521ea6a67f7008acd500d2acef2670c8eace1195"
+  },
+  {
+    "file": "Bill-Qwen-AB.zip",
+    "part": 1,
+    "bytes": 560047,
+    "sha256": "93c569c7e91dd6acc6e9d78dc6763eafc492866a854ecd7a97ddb0d9bdd0d618"
+  },
+  {
+    "file": "Bill-RU-Cuts03.zip",
+    "part": 1,
+    "bytes": 26577786,
+    "sha256": "a0fad2515b4edf24897c8319ae55f6f16c21baac50da7e71e6d1c8762535e966"
+  },
+  {
+    "file": "Bill-RU-effects.wav",
+    "part": 1,
+    "bytes": 494444,
+    "sha256": "25fea9e661de160c1e382d5100225be191c76e42c026e71bc28a663359569e9a"
+  },
+  {
+    "file": "Bill-RU-reference.wav",
+    "part": 1,
+    "bytes": 298124,
+    "sha256": "f140744eea36a86acb4927819b59465ffea2b33343a52681b3088c6d6bb5af4d"
+  },
+  {
+    "file": "Bill-RU-v2.zip",
+    "part": 1,
+    "bytes": 569568,
+    "sha256": "283b4cca552e3013ff29ad32118ed16d64c0db1f8b532caee1b799afae546dd6"
+  },
+  {
+    "file": "Bill-RU-v3.zip",
+    "part": 1,
+    "bytes": 568844,
+    "sha256": "954047ac2d753cfa79df5570fc77361541c81e31c436e43ff24824847694125d"
+  },
+  {
+    "file": "Bill-RU-voice-ABC.wav",
+    "part": 1,
+    "bytes": 579644,
+    "sha256": "7cc32e433f73de6173a4e781bbffbdd40f4b13b5ddfc412c62079fb04d5e2b71"
+  },
+  {
+    "file": "Bill-RU.zip",
+    "part": 1,
+    "bytes": 623768,
+    "sha256": "37fbf043ece0b337dba66cf23892f600e1c1d2e9ada26d4e647c73231a153e77"
+  },
+  {
+    "file": "Bill-Research32.html",
+    "part": 3,
+    "bytes": 272606,
+    "sha256": "eb72aeb718fa45cacceb871ea767d712574c05a3c225af6b51452e8b1b1ab58f"
+  },
+  {
+    "file": "Bill-Residual06.wav",
+    "part": 1,
+    "bytes": 742364,
+    "sha256": "d21c4e4d3d907bba6f728f406c630ce1c2b7026d2449fc6c87cfa88504d62229"
+  },
+  {
+    "file": "Bill-Restore36.zip",
+    "part": 3,
+    "bytes": 20070555,
+    "sha256": "d635fe836bb9c83f65b3ef8784a58f6d7279bc0f7124e983285b49bf4979a251"
+  },
+  {
+    "file": "Bill-Restore38.zip",
+    "part": 3,
+    "bytes": 35868856,
+    "sha256": "4bbe953973845c974cb9354ff3a718ae249c6228c6ed7dcdecd17badf2bd6e4d"
+  },
+  {
+    "file": "Bill-Results41-abc70dc5.zip",
+    "part": 3,
+    "bytes": 6141107,
+    "sha256": "b773e23448ac77a3cf29f3b9c889d1e2c405e9dc64de4ed2e1ad5cddba4cb066"
+  },
+  {
+    "file": "Bill-Results42-7cef5536.zip",
+    "part": 3,
+    "bytes": 15200608,
+    "sha256": "a95c5df27832729dd97eaf131e1d36e66e0d45dce2dc97ae072c6539c2fea921"
+  },
+  {
+    "file": "Bill-Review02.zip",
+    "part": 1,
+    "bytes": 47996778,
+    "sha256": "08ccf3c242595d39a7f1d986931deed3f4d130cc7c21db7d053d1dcf7b413f3b"
+  },
+  {
+    "file": "Bill-Roles32.py",
+    "part": 3,
+    "bytes": 17997,
+    "sha256": "56e92c18d5918c40b56458ffa664f187467e9423a57db1e48f7b590a21bc705c"
+  },
+  {
+    "file": "Bill-Roles33-8c3n3746.zip",
+    "part": 3,
+    "bytes": 11156611,
+    "sha256": "7b3f45265203a77b7e6ac66e3c44e778e34828fa6bb96ac2682d6f3a2bd59887"
+  },
+  {
+    "file": "Bill-Roles33.py",
+    "part": 3,
+    "bytes": 22570,
+    "sha256": "8ccd6985993ed81706cd49702aaf3de888c32c796d2c0f20184c983f3c0bf5e6"
+  },
+  {
+    "file": "Bill-Samples07.zip",
+    "part": 1,
+    "bytes": 2010522,
+    "sha256": "adb4003e47976fd0a953e44f401dfe7403c4aa7ec0e6c6565f47a080b272905b"
+  },
+  {
+    "file": "Bill-Samples13.zip",
+    "part": 1,
+    "bytes": 3725104,
+    "sha256": "592e2cf8ae188fa1e24083d0ff3d0e9f1790dc373a86da71ec85436b2b7a05fb"
+  },
+  {
+    "file": "Bill-Samples15.zip",
+    "part": 1,
+    "bytes": 3767792,
+    "sha256": "143df9d45d9ab8336ed964cf3f2bf22fc1e1abfac44adb608487fcfdd4728b11"
+  },
+  {
+    "file": "Bill-Samples21.zip",
+    "part": 1,
+    "bytes": 1993603,
+    "sha256": "c5523d17b45cd3ad9eb8db8e21e9d9ddb4b7f8fd5a6b877be32e82f8c4f3dc81"
+  },
+  {
+    "file": "Bill-Samples24.zip",
+    "part": 1,
+    "bytes": 4103826,
+    "sha256": "bbe838694cac78d54079f0076a9c33aea0b4da46883bce5a59b32fae4804002d"
+  },
+  {
+    "file": "Bill-Spectra45.html",
+    "part": 3,
+    "bytes": 4589594,
+    "sha256": "4cce2d6e24276d08b01f91119451fd3490ec6769fc1438a7157db185a7942412"
+  },
+  {
+    "file": "Bill-Stereo28-3l058btk.zip",
+    "part": 2,
+    "bytes": 12710387,
+    "sha256": "df270f49928b6489c4e6c32f0250beb2b84a6cfb54920c5ddd97d0c880115d03"
+  },
+  {
+    "file": "Bill-Stereo28.py",
+    "part": 2,
+    "bytes": 6489,
+    "sha256": "d62766ff5f28816346ec80861928268e981443abe5ad753a42cea1d1446b7e60"
+  },
+  {
+    "file": "Bill-Stereo29.html",
+    "part": 2,
+    "bytes": 59116308,
+    "sha256": "12e84094eccad02002342a514f39fefbff22a00057504617636596255b9b63b3"
+  },
+  {
+    "file": "Bill-Stereo29.zip",
+    "part": 2,
+    "bytes": 17781388,
+    "sha256": "f621d09972e7b6fa7d137ea6a877448810f7152c80532f33ac5415b5758b64be"
+  },
+  {
+    "file": "Bill-Train41.py",
+    "part": 3,
+    "bytes": 14370639,
+    "sha256": "ff21b64676509ceb84349a35cb0de58ee6bda4ce1d9ce731957175f4037e8d8a"
+  },
+  {
+    "file": "Bill-Turbo39.zip",
+    "part": 3,
+    "bytes": 15146277,
+    "sha256": "956875862e3ee7485114fa5ae6bbf9b355942ca917af0f0e64e551dde9db1712"
+  },
+  {
+    "file": "Bill-Voice30.html",
+    "part": 2,
+    "bytes": 57810996,
+    "sha256": "f4fafceda4f296c503d905b6d694e40ee196a2ad278bffdd081478cd0ffcc64e"
+  },
+  {
+    "file": "Bill-Voice30.zip",
+    "part": 2,
+    "bytes": 16374561,
+    "sha256": "7f12746e75716cbbc2d4cb9a3d65d9723850576e603ca6124ad42aee6cdf9ffd"
+  },
+  {
+    "file": "Bill-Voice31.html",
+    "part": 2,
+    "bytes": 77772579,
+    "sha256": "880e08717195d9aaa5ba240dfd3c0d7008539dd69a9a26481c46b1b570884f46"
+  },
+  {
+    "file": "Bill-Voice31.zip",
+    "part": 2,
+    "bytes": 43285352,
+    "sha256": "ac9e597a3c5ab6ce7603ed4bc2ee6a059bf5ef3754e5af85d88edb3e2c775437"
+  },
+  {
+    "file": "Bill-Voice43.zip",
+    "part": 3,
+    "bytes": 5912726,
+    "sha256": "4f94b7a13a9bdb17f1f058bf550c34965729bcb61c9c467a6d146c98aa61e938"
+  },
+  {
+    "file": "Bill-Voice44.zip",
+    "part": 3,
+    "bytes": 4375423,
+    "sha256": "fe883fe485e3e8b7612ebf39ea3d3fb1d56dd9fb4cea4d6e418954add9da657e"
+  },
+  {
+    "file": "Bill-Voice45.zip",
+    "part": 3,
+    "bytes": 7560491,
+    "sha256": "7d0886f5ea1da1c92b70ef92be736e62b2b8d11f1524333b28a6996b3d0c62c1"
+  },
+  {
+    "file": "Bill-Voice46.py",
+    "part": 3,
+    "bytes": 380594,
+    "sha256": "3ba06d4e1ee9eb6070ad570cc5b1777ebe259605a3f923f8b9b96607981cbb10"
+  },
+  {
+    "file": "Bill-effects.wav",
+    "part": 1,
+    "bytes": 576044,
+    "sha256": "4f4b0f1f6a0a1ffc505b6d72b04b7538c4f8066b3a20d7bfc22d6d8419d98184"
+  },
+  {
+    "file": "Bill-wake-preview.wav",
+    "part": 1,
+    "bytes": 349004,
+    "sha256": "867456caec3ee6373c7f50c5c4b432b83920f41db1591c474a3922410249515f"
+  },
+  {
+    "file": "Bill46-li3k7mwo.zip",
+    "part": 3,
+    "bytes": 2899078,
+    "sha256": "a4690978687abdb950d882a4a8c22d524221d91c104ba17736e577dea2fac66d"
+  },
+  {
+    "file": "Bill49-8i96wq7r.zip",
+    "part": 3,
+    "bytes": 3278920,
+    "sha256": "7283cd31a2a69670efd6e562551731a913bb44795ab3cb329f2b69c4f70cd8bc"
+  },
+  {
+    "file": "BillCodec14.py",
+    "part": 1,
+    "bytes": 2688,
+    "sha256": "a2aa11c6f2c267746d66aacaaead1af552c5b86a6a1aab36e5c19d1f2442bb56"
+  },
+  {
+    "file": "BillDataset01.py",
+    "part": 1,
+    "bytes": 6237,
+    "sha256": "225fdd71578ed98dcaf5b1845184b73aa3ce0b1ef9caebe24e065d1e3755bffc"
+  },
+  {
+    "file": "BillDataset02.py",
+    "part": 1,
+    "bytes": 5702,
+    "sha256": "080de5bcfaf742e54a12148b58693b4c4a6b3429cf297c68523ae2e0100ee2c5"
+  },
+  {
+    "file": "BillDataset03.py",
+    "part": 1,
+    "bytes": 2280,
+    "sha256": "d7d2113b9d09969632c3dd4e75f920022ef5cfc27d054f355bcf97d9de64d1d8"
+  },
+  {
+    "file": "BillDataset07.py",
+    "part": 1,
+    "bytes": 44536,
+    "sha256": "7d29f4777a5c315e2dd6a7a8e71721ff00c60e9b19ca1e3988dd3752ed947639"
+  },
+  {
+    "file": "BillDataset08.py",
+    "part": 1,
+    "bytes": 45760,
+    "sha256": "8e57b44a415936c5f8fe34d15b7eec7de4ff286314fe9cc752dc9444b9dae973"
+  },
+  {
+    "file": "BillDataset09.py",
+    "part": 1,
+    "bytes": 46128,
+    "sha256": "75029135c49d13006a0905632fbedbbc573d02c530225e9d394f4420c0d2ad1e"
+  },
+  {
+    "file": "BillDataset10.py",
+    "part": 1,
+    "bytes": 10342,
+    "sha256": "24b53ad6e07bfc70ede30bb941cabef7adbb77022fc5e4676532d64c3afa9857"
+  },
+  {
+    "file": "BillDataset11.py",
+    "part": 1,
+    "bytes": 11198,
+    "sha256": "480415fac48f4ca932a73490ca41e41899f56a909f9683283871f08f520e68d7"
+  },
+  {
+    "file": "BillQwen01.py",
+    "part": 1,
+    "bytes": 3845,
+    "sha256": "d868d1dc43afc3b248bb3cebd088c26cf8cdcb499b38a01e6c89f0a3b26faf42"
+  },
+  {
+    "file": "BillVoice12.py",
+    "part": 1,
+    "bytes": 3394,
+    "sha256": "b25b2c9a8b32e21c8bb866cf743a8ee2d757309643d2a68421ca3da7e71df152"
+  },
+  {
+    "file": "BillVoice13.py",
+    "part": 1,
+    "bytes": 8969,
+    "sha256": "86168b1c84ce0aa0cdb6c10da0b0056996ee72b791075f7cb701af4d47c7c0e9"
+  },
+  {
+    "file": "BillVoice15.py",
+    "part": 1,
+    "bytes": 6451,
+    "sha256": "311d7ce422d06b65fb57e42161cc5cfb3c74a96134e8356fb984c6510d8815d2"
+  },
+  {
+    "file": "BillVoice21.py",
+    "part": 1,
+    "bytes": 10443,
+    "sha256": "4e3fdf5e7534a3de6a1a475ffaffb60e8935194ea76b6cd641cedbe87ffaade4"
+  },
+  {
+    "file": "BillVoice24.py",
+    "part": 1,
+    "bytes": 378923,
+    "sha256": "0ae3cca4e951fe552bffef3bdc3baa54d2041cd706cc31e84a27e8237673ab99"
+  },
+  {
+    "file": "bill-ru.wav",
+    "part": 1,
+    "bytes": 203564,
+    "sha256": "c9df424b925ecf4320fec52a59d497b5e677f5ac5d6dc7bc1000bf7e165aa395"
+  }
+]
